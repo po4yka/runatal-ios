@@ -40,14 +40,6 @@ final class AppRootComponent: BootstrapComponent {
         }
     }
 
-    var dailyReminderNotificationDelegate: DailyReminderNotificationDelegate {
-        shared {
-            DailyReminderNotificationDelegate {
-                self.bootstrapViewModel.enqueue(DeepLink.openDailyQuote(script: nil).url)
-            }
-        }
-    }
-
     var widgetRefreshCoordinator: WidgetRefreshCoordinator {
         shared { WidgetRefreshCoordinator(reloader: SystemWidgetReloader()) }
     }

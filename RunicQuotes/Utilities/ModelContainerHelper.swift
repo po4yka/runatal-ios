@@ -96,6 +96,6 @@ enum ModelContainerError: LocalizedError {
     }
 
     var recoverySuggestion: String? {
-        "Try restarting the app. If the problem persists, you may need to reinstall the app."
+        "Check available storage and try to open the library again."
     }
 }

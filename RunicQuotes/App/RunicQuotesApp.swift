@@ -5,6 +5,7 @@
 //  Created by Claude on 30.09.25.
 //
 
+import Combine
 import os
 import SwiftData
 import SwiftUI
@@ -13,18 +14,94 @@ import UserNotifications
 @main
 @MainActor
 struct RunicQuotesApp: App {
-    // MARK: - Properties
+    @StateObject private var library: AppLibrary
+    private let featureDiscoveryController: FeatureDiscoveryController
 
+    init() {
+        registerProviderFactories()
+        UITestPersistentStoreConfigurator.prepareIfNeeded()
+        let library = AppLibrary()
+        _library = StateObject(wrappedValue: library)
+        self.featureDiscoveryController = FeatureDiscoveryController()
+        self.featureDiscoveryController.configureForLaunch(processInfo: .processInfo)
+    }
+
+    var body: some Scene {
+        WindowGroup {
+            Group {
+                if let root = self.library.root {
+                    LibraryView(
+                        rootComponent: root,
+                        featureDiscoveryController: self.featureDiscoveryController,
+                        bootstrapViewModel: root.bootstrapViewModel,
+                    )
+                } else {
+                    ContentUnavailableView {
+                        Label("Your library could not be opened", systemImage: "externaldrive.badge.exclamationmark")
+                            .accessibilityIdentifier("database_error_banner")
+                    } description: {
+                        Text("Check that your device is unlocked and has enough free space. Your library is unavailable until it can be opened.")
+                    } actions: {
+                        Button("Try again", action: self.library.open)
+                            .accessibilityIdentifier("database_retry_button")
+                    }
+                }
+            }
+            .onOpenURL { self.library.enqueue($0) }
+        }
+    }
+}
+
+/// Keep launch routes while the persistent store is unavailable. Only a real store can mount the library.
+@MainActor
+private final class AppLibrary: ObservableObject {
+    @Published private(set) var root: AppRootComponent?
+    private var pendingURLs: [URL] = []
+    private lazy var notificationDelegate = DailyReminderNotificationDelegate { [weak self] in
+        self?.enqueue(DeepLink.openDailyQuote(script: nil).url)
+    }
+
+    #if DEBUG
+        private var failFirstOpen = ProcessInfo.processInfo.environment["UI_TESTING"] == "1"
+            && ProcessInfo.processInfo.environment["UI_TEST_FAIL_FIRST_OPEN"] == "1"
+    #endif
+
+    init() {
+        UNUserNotificationCenter.current().delegate = self.notificationDelegate
+        self.open()
+    }
+
+    func open() {
+        guard self.root == nil else { return }
+        do {
+            #if DEBUG
+                if self.failFirstOpen {
+                    self.failFirstOpen = false
+                    throw ModelContainerError.containerNotAvailable
+                }
+            #endif
+            let root = try AppRootComponent(modelContainer: ModelContainerHelper.createMainContainer())
+            _ = root.widgetRefreshCoordinator
+            for url in self.pendingURLs { root.bootstrapViewModel.enqueue(url) }
+            self.pendingURLs.removeAll()
+            self.root = root
+        } catch {
+            Logger(subsystem: AppConstants.loggingSubsystem, category: "App").error("Failed to open the library: \(error.localizedDescription)")
+        }
+    }
+
+    func enqueue(_ url: URL) {
+        if let root { root.bootstrapViewModel.enqueue(url) } else { self.pendingURLs.append(url) }
+    }
+}
+
+private struct LibraryView: View {
     private static let logger = Logger(subsystem: AppConstants.loggingSubsystem, category: "App")
-
-    let modelContainer: ModelContainer
     let rootComponent: AppRootComponent
     let featureDiscoveryController: FeatureDiscoveryController
-    @StateObject private var bootstrapViewModel: AppBootstrapViewModel
+    @ObservedObject var bootstrapViewModel: AppBootstrapViewModel
     @AppStorage(AppConstants.onboardingCompletedKey) private var hasCompletedOnboarding = false
     @AppStorage(AppConstants.selectedThemeStorageKey) private var selectedThemeRaw = AppTheme.obsidian.rawValue
-    @State private var showDatabaseError = false
-    @State private var databaseErrorMessage = ""
     @State private var showOnboarding = false
     @State private var isMainTabMounted = false
     @State private var didFinishBootstrapPresentation = false
@@ -33,107 +110,50 @@ struct RunicQuotesApp: App {
         ProcessInfo.processInfo.environment["SKIP_ONBOARDING"] == "1"
     }
 
-    // MARK: - Initialization
-
-    init() {
-        registerProviderFactories()
-        UITestPersistentStoreConfigurator.prepareIfNeeded()
-        let featureDiscoveryController = FeatureDiscoveryController()
-        let initializedContainer: ModelContainer
-        let fallbackMessage: String?
-        do {
-            initializedContainer = try ModelContainerHelper.createMainContainer()
-            fallbackMessage = nil
-        } catch {
-            Self.logger.critical("Failed to create ModelContainer: \(error.localizedDescription)")
-            Self.logger.info("Attempting to create fallback in-memory container")
-            initializedContainer = ModelContainerHelper.createPlaceholderContainer()
-            fallbackMessage = "Using temporary database. Data will not be saved."
-        }
-
-        let initializedRoot = AppRootComponent(modelContainer: initializedContainer)
-        self.modelContainer = initializedContainer
-        self.rootComponent = initializedRoot
-        self.featureDiscoveryController = featureDiscoveryController
-        _bootstrapViewModel = StateObject(wrappedValue: initializedRoot.bootstrapViewModel)
-        if let fallbackMessage {
-            self.databaseErrorMessage = fallbackMessage
-            self.showDatabaseError = true
-        }
-        UNUserNotificationCenter.current().delegate = self.rootComponent.dailyReminderNotificationDelegate
-        _ = self.rootComponent.widgetRefreshCoordinator
-        self.featureDiscoveryController.configureForLaunch(processInfo: .processInfo)
-    }
-
-    // MARK: - Body
-
     private var selectedTheme: AppTheme {
         AppTheme.fromStorage(self.selectedThemeRaw)
     }
 
-    var body: some Scene {
-        WindowGroup {
-            ZStack {
-                switch self.bootstrapViewModel.phase {
-                case .loading:
-                    ProgressView("Preparing your library").accessibilityIdentifier("library_bootstrap_loading")
-                case .ready:
-                    self.rootComponent.makeMainTabView()
-                        .onAppear { self.isMainTabMounted = true; self.openQueuedURLsIfReady() }
-                        .onDisappear { self.isMainTabMounted = false }
-                case .failed(let message):
-                    VStack(spacing: DesignTokens.Spacing.md) {
-                        Text("Your library could not be prepared")
-                        Text(message)
-                        Button("Try again") { Task { await self.bootstrapViewModel.prepare() } }
-                    }.accessibilityIdentifier("library_bootstrap_error")
-                }
-
-                // Show error banner if database initialization failed
-                if self.showDatabaseError {
-                    VStack {
-                        HStack {
-                            Image(systemName: "exclamationmark.triangle.fill")
-                                .foregroundStyle(.yellow)
-                            Text(self.databaseErrorMessage)
-                                .font(.caption)
-                                .foregroundStyle(.white)
-                        }
-                        .accessibilityIdentifier("database_error_banner")
-                        .padding()
-                        .background(Color.black.opacity(0.8))
-                        .clipShape(.rect(cornerRadius: 8))
-                        .padding(.top, 50)
-
-                        Spacer()
-                    }
-                }
+    var body: some View {
+        ZStack {
+            switch self.bootstrapViewModel.phase {
+            case .loading:
+                ProgressView("Preparing your library").accessibilityIdentifier("library_bootstrap_loading")
+            case .ready:
+                self.rootComponent.makeMainTabView()
+                    .environmentObject(self.rootComponent.readingAppearanceController)
+                    .onAppear { self.isMainTabMounted = true; self.openQueuedURLsIfReady() }
+                    .onDisappear { self.isMainTabMounted = false }
+            case .failed(let message):
+                VStack(spacing: DesignTokens.Spacing.md) {
+                    Text("Your library could not be prepared")
+                    Text(message)
+                    Button("Try again") { Task { await self.bootstrapViewModel.prepare() } }
+                }.accessibilityIdentifier("library_bootstrap_error")
             }
-            .onOpenURL { self.bootstrapViewModel.enqueue($0) }
-            .onChange(of: self.bootstrapViewModel.pendingURLs) { _, _ in self.openQueuedURLsIfReady() }
-            .onChange(of: self.bootstrapViewModel.phase) { _, phase in
-                if phase == .ready {
-                    self.openQueuedURLsIfReady(); Task { await self.finishBootstrapPresentation() }
-                }
+        }
+        .onChange(of: self.bootstrapViewModel.pendingURLs) { _, _ in self.openQueuedURLsIfReady() }
+        .onChange(of: self.bootstrapViewModel.phase) { _, phase in
+            if phase == .ready {
+                self.openQueuedURLsIfReady(); Task { await self.finishBootstrapPresentation() }
             }
-            .modelContainer(self.modelContainer)
-            .environment(\.userPreferencesRepository, self.rootComponent.preferencesRepository)
-            .environment(\.runicTheme, self.selectedTheme)
-            .environmentObject(self.featureDiscoveryController)
-            .environmentObject(self.rootComponent.dailyReminderViewModel)
-            .environmentObject(self.rootComponent.navigationCoordinator)
-            .environmentObject(self.rootComponent.readingAppearanceController)
-            .animation(DesignTokens.Motion.themeTransition, value: self.selectedThemeRaw)
-            .task { await self.bootstrapViewModel.prepare() }
-            .onChange(of: self.hasCompletedOnboarding) { _, hasCompletedOnboarding in
-                self.featureDiscoveryController.updateOnboardingCompleted(hasCompletedOnboarding)
-            }
-            .fullScreenCover(isPresented: self.$showOnboarding) {
-                self.rootComponent.makeOnboardingView {
-                    self.hasCompletedOnboarding = true
-                    self.featureDiscoveryController.updateOnboardingCompleted(true)
-                    self.showOnboarding = false
-                }
+        }
+        .modelContainer(self.rootComponent.modelContainer)
+        .environment(\.userPreferencesRepository, self.rootComponent.preferencesRepository)
+        .environment(\.runicTheme, self.selectedTheme)
+        .environmentObject(self.featureDiscoveryController)
+        .environmentObject(self.rootComponent.dailyReminderViewModel)
+        .environmentObject(self.rootComponent.navigationCoordinator)
+        .animation(DesignTokens.Motion.themeTransition, value: self.selectedThemeRaw)
+        .task { await self.bootstrapViewModel.prepare() }
+        .onChange(of: self.hasCompletedOnboarding) { _, hasCompletedOnboarding in
+            self.featureDiscoveryController.updateOnboardingCompleted(hasCompletedOnboarding)
+        }
+        .fullScreenCover(isPresented: self.$showOnboarding) {
+            self.rootComponent.makeOnboardingView {
+                self.hasCompletedOnboarding = true
+                self.featureDiscoveryController.updateOnboardingCompleted(true)
+                self.showOnboarding = false
             }
         }
     }

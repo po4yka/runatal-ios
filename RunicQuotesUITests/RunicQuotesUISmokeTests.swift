@@ -24,6 +24,20 @@ final class RunicQuotesUISmokeTests: RunicQuotesUITestCase {
         self.assertNoFallbackBanner(in: app)
     }
 
+    func testFailedOpenBlocksWritesUntilRetryOpensTheLibrary() {
+        let app = self.launchApp(extraEnvironment: [
+            "UI_TEST_RESET_PERSISTENT_STORE": "1",
+            "UI_TEST_FAIL_FIRST_OPEN": "1",
+        ])
+        let retry = app.buttons["database_retry_button"]
+        XCTAssertTrue(retry.waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["quote_create_menu"].exists)
+        XCTAssertFalse(app.otherElements["quote_card"].exists)
+        self.tapElement(retry)
+        self.waitForQuoteCard(in: app, timeout: 8)
+        XCTAssertFalse(retry.exists)
+    }
+
     func testLegacyStoreMigratesAndShowsLegacyQuote() {
         let app = self.launchApp(extraEnvironment: [
             "UI_TEST_RESET_PERSISTENT_STORE": "1",
