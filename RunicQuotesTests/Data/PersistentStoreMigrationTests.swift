@@ -24,7 +24,7 @@ struct PersistentStoreMigrationTests {
             try savedData.write(to: library)
             let reset = ["UI_TEST_RESET_PERSISTENT_STORE": "1"]
             #expect(try UITestPersistentStoreConfigurator.prepareStore(environment: reset, baseDirectory: directory) == nil)
-            let testURL = try #require(UITestPersistentStoreConfigurator.prepareStore(environment: ["UI_TESTING": "1"], baseDirectory: directory))
+            let testURL = try #require(try UITestPersistentStoreConfigurator.prepareStore(environment: ["UI_TESTING": "1"], baseDirectory: directory))
             try savedData.write(to: testURL)
             let environment = ["UI_TESTING": "1", "UI_TEST_RESET_PERSISTENT_STORE": "1"]
             #expect(try UITestPersistentStoreConfigurator.prepareStore(environment: environment, baseDirectory: directory) == testURL)
