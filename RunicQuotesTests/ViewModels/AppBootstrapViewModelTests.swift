@@ -13,6 +13,22 @@ import Testing
 @Suite(.serialized, .tags(.viewModel))
 struct AppBootstrapViewModelTests {
     @Test
+    func closingTheFirstWindowDoesNotCancelPreparationForAnotherWindow() async {
+        let database = BootstrapDatabaseSpy()
+        let model = AppBootstrapViewModel(database: database)
+        let first = Task { await model.prepare() }
+        #expect(await waitForBootstrapCondition { await database.didStartSeed })
+        first.cancel()
+        let second = Task { await model.prepare(); return model.phase }
+        await database.finishSeeding()
+        #expect(await waitForBootstrapCondition { await database.didStartPurge })
+        await database.finishPurge()
+        await first.value
+        #expect(await second.value == .ready)
+        #expect(await waitForBootstrapCondition { await database.backfillCount == 1 })
+    }
+
+    @Test
     func readinessWaitsForSeedingAndPurgeAndRetainsColdLaunchRoute() async {
         let database = BootstrapDatabaseSpy()
         let model = AppBootstrapViewModel(database: database)

@@ -27,7 +27,7 @@ final class AppBootstrapViewModel: ObservableObject {
     @Published private(set) var phase: AppBootstrapPhase = .loading
     @Published private(set) var pendingURLs: [URL] = []
     private let database: any AppDatabasePreparing
-    private var isPreparing = false
+    private var preparation: Task<Void, Never>?
     private var maintenanceTask: Task<Void, Never>?
 
     init(database: any AppDatabasePreparing) {
@@ -35,22 +35,29 @@ final class AppBootstrapViewModel: ObservableObject {
     }
 
     func prepare() async {
-        guard !self.isPreparing, self.phase != .ready else { return }
-        self.isPreparing = true
+        guard self.phase != .ready else { return }
+        if let preparation {
+            await preparation.value
+            return
+        }
+
+        // Closing the window that started preparation must not strand the other windows.
+        let task = Task { await self.prepareLibrary() }
+        self.preparation = task
+        await task.value
+    }
+
+    private func prepareLibrary() async {
+        defer { self.preparation = nil }
         self.phase = .loading
-        defer { self.isPreparing = false }
         do {
             try await self.database.seedIfNeeded()
-            try Task.checkCancellation()
             try await self.database.purgeExpiredQuotes()
-            try Task.checkCancellation()
             self.phase = .ready
             let database = self.database
             self.maintenanceTask = Task(priority: .utility) {
                 await database.backfillTranslations()
             }
-        } catch is CancellationError {
-            self.phase = .loading
         } catch {
             self.phase = .failed(error.localizedDescription)
         }
@@ -61,7 +68,7 @@ final class AppBootstrapViewModel: ObservableObject {
     }
 
     func consumePendingURLs() -> [URL] {
-        guard self.phase == .ready else { return [] }
+        guard self.phase == .ready, !self.pendingURLs.isEmpty else { return [] }
         let queued = self.pendingURLs
         self.pendingURLs.removeAll()
         return queued
