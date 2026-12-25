@@ -46,7 +46,7 @@ enum PhotoLibraryImageSaveError: LocalizedError {
         case .accessDenied:
             "Allow Runatal to add photos in Settings, then try saving again."
         case .renderingFailed:
-            "The quote image could not be created. Please try again."
+            "The quote could not fit in an image. Use Share to send the text or shorten the quote."
         }
     }
 }

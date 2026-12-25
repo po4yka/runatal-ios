@@ -342,11 +342,7 @@ struct ShareQuoteView: View {
                 evidenceTier: evidenceTier,
                 primarySourceLabel: primarySourceLabel,
             )
-            .frame(width: AppConstants.shareSnapshotWidth)
-
-            let renderer = ImageRenderer(content: cardContent)
-            renderer.scale = self.displayScale
-            return renderer.uiImage
+            return cardContent.exportImage(displayScale: self.displayScale)
         }
     #endif
 

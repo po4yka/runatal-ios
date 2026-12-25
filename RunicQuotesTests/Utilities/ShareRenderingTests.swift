@@ -59,6 +59,27 @@
             self.add(attachment)
         }
 
+        func testMaximumLengthQuoteStaysWithinTheExportBudgetAtTripleScale() throws {
+            let text = String(repeating: "Sea ", count: AppConstants.maxQuoteLength / 4)
+            let card = ShareCardContent(
+                runicText: RunicTransliterator.transliterate(text, to: .elder).glyphOutput,
+                latinText: text, author: "Author", script: .elder, font: .noto, style: .light,
+                presentationSource: .storedTransliteration, evidenceTier: nil, primarySourceLabel: nil,
+            )
+            let image = try XCTUnwrap(card.exportImage(displayScale: 3)?.cgImage)
+            XCTAssertLessThanOrEqual(image.width * image.height, 8_000_000)
+            XCTAssertLessThanOrEqual(image.height, 8192)
+        }
+
+        func testExcessiveLineBreaksFallBackToTextBeforeBitmapAllocation() {
+            let text = String(repeating: "a\n", count: AppConstants.maxQuoteLength / 2)
+            let card = ShareCardContent(
+                runicText: "", latinText: text, author: "Author", script: .elder, font: .noto, style: .light,
+                presentationSource: .storedTransliteration, evidenceTier: nil, primarySourceLabel: nil,
+            )
+            XCTAssertNil(card.exportImage(displayScale: 3))
+        }
+
         private func render(runic: String, quote: QuoteCatalogEntry, script: RunicScript, style: ShareCardStyle) throws -> UIImage {
             let card = ShareCardContent(
                 runicText: runic,

@@ -6,6 +6,9 @@
 //
 
 import SwiftUI
+#if canImport(UIKit)
+    import UIKit
+#endif
 
 // MARK: - Share Card Content
 
@@ -179,3 +182,25 @@ struct ShareCardContent: View {
         }
     }
 }
+
+#if canImport(UIKit)
+    @MainActor
+    extension ShareCardContent {
+        /// Measure the full layout before allocating the bitmap. Very tall cards use the text share path.
+        func exportImage(displayScale: CGFloat) -> UIImage? {
+            let renderer = ImageRenderer(content: self.frame(width: AppConstants.shareSnapshotWidth))
+            var measured = CGSize.zero
+            renderer.render { size, _ in measured = size }
+            guard measured.width.isFinite, measured.height.isFinite, measured.width > 0, measured.height > 0 else { return nil }
+            // Reserve rounding space for the final pixel dimensions. Limit the bitmap to 8 megapixels.
+            let scale = min(
+                displayScale,
+                8191 / max(measured.width, measured.height),
+                (7_980_000 / (measured.width * measured.height)).squareRoot(),
+            )
+            guard scale >= 0.5 else { return nil }
+            renderer.scale = scale
+            return renderer.uiImage
+        }
+    }
+#endif
