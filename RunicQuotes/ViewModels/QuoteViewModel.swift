@@ -165,11 +165,13 @@ final class QuoteViewModel: ObservableObject {
     }
 
     func hideCurrentQuote() {
-        self.archiveCurrentQuote(deleting: false)
+        guard let id = self.state.currentQuoteID else { return }
+        Task { await self.archiveQuote(id: id, deleting: false) }
     }
 
-    func deleteCurrentQuote() {
-        self.archiveCurrentQuote(deleting: true)
+    func deleteQuote(ifCurrent id: UUID) async {
+        guard self.state.currentQuoteID == id else { return }
+        await self.archiveQuote(id: id, deleting: true)
     }
 
     // MARK: - Loading
@@ -298,21 +300,20 @@ final class QuoteViewModel: ObservableObject {
         return next
     }
 
-    private func archiveCurrentQuote(deleting: Bool) {
-        guard let id = self.state.currentQuoteID else { return }
-        Task {
-            do {
-                if deleting {
-                    _ = try await self.quoteProvider.softDeleteQuote(id: id, deletedAt: Date())
-                } else {
-                    _ = try await self.quoteProvider.hideQuote(id: id)
-                }
-                if self.state.currentQuoteID == id {
-                    self.onNextQuoteTapped()
-                } else {
-                    self.onLibraryChanged()
-                }
-            } catch { self.state.errorMessage = error.localizedDescription }
+    private func archiveQuote(id: UUID, deleting: Bool) async {
+        do {
+            if deleting {
+                _ = try await self.quoteProvider.softDeleteQuote(id: id, deletedAt: Date())
+            } else {
+                _ = try await self.quoteProvider.hideQuote(id: id)
+            }
+            if self.state.currentQuoteID == id {
+                self.onNextQuoteTapped()
+            } else {
+                self.onLibraryChanged()
+            }
+        } catch {
+            if self.state.currentQuoteID == id { self.state.errorMessage = error.localizedDescription }
         }
     }
 

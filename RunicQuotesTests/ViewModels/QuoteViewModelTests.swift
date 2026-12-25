@@ -347,6 +347,32 @@ struct QuoteViewModelTests {
     }
 }
 
+// MARK: - Passage mutations
+
+extension QuoteViewModelTests {
+    @Test
+    func staleConfirmationCannotDeleteTheNewPassage() async throws {
+        let (model, context) = try self.makeViewModelWithContext()
+        let repository = SwiftDataQuoteRepository(modelContext: context)
+        let quotes = try repository.allQuotes()
+        let original = try #require(quotes.first)
+        let next = try #require(quotes.last)
+        #expect(original.id != next.id)
+        model.showQuote(withID: original.id)
+        #expect(await TestSupport.eventually { model.state.currentQuoteID == original.id })
+        model.showQuote(withID: next.id)
+        #expect(await TestSupport.eventually { model.state.currentQuoteID == next.id })
+
+        await model.deleteQuote(ifCurrent: original.id)
+        #expect(try repository.quote(id: original.id)?.isDeleted == false)
+        #expect(try repository.quote(id: next.id)?.isDeleted == false)
+        await model.deleteQuote(ifCurrent: next.id)
+        #expect(try repository.quote(id: next.id)?.isDeleted == true)
+        #expect(try repository.quote(id: original.id)?.isDeleted == false)
+        #expect(await TestSupport.eventually { !model.state.isLoading })
+    }
+}
+
 @MainActor
 @Suite(.serialized, .tags(.viewModel))
 struct DailyReadingTests {

@@ -21,7 +21,7 @@ struct QuoteView: View {
     @State private var didOpenPassage = false
     @State private var showShare = false
     @State private var showInspector = false
-    @State private var showDeleteConfirmation = false
+    @State private var pendingDeleteID: UUID?
     @State private var editingQuote: QuoteRecord?
 
     private let passageID: UUID?
@@ -66,10 +66,12 @@ struct QuoteView: View {
                     self.createEditQuoteViewBuilder.makeView(mode: .edit(record), onSaved: self.viewModel.onQuoteSaved)
                 }
             }
-            .alert("Delete quote?", isPresented: self.$showDeleteConfirmation) {
+            .alert("Delete quote?", item: self.$pendingDeleteID) { id in
                 Button("Cancel", role: .cancel) {}
-                Button("Delete", role: .destructive, action: self.viewModel.deleteCurrentQuote)
-            } message: {
+                Button("Delete", role: .destructive) {
+                    Task { await self.viewModel.deleteQuote(ifCurrent: id) }
+                }
+            } message: { _ in
                 Text("You can restore this passage from the archive in Library.")
             }
             .task {
@@ -106,6 +108,7 @@ struct QuoteView: View {
             .onReceive(NotificationCenter.default.publisher(for: .translationCacheUpdated).receive(on: RunLoop.main)) { notification in
                 self.viewModel.onTranslationCacheUpdated(for: notification.userInfo?["quoteID"] as? UUID)
             }
+            .onChange(of: self.state.currentQuoteID) { _, _ in self.pendingDeleteID = nil }
             .task(id: self.state.currentQuoteID) {
                 if self.passageID == nil { self.featureDiscoveryController.updateHomeQuoteReady(self.state.currentQuoteID != nil) }
             }
@@ -219,7 +222,7 @@ struct QuoteView: View {
             Button("Edit quote", systemImage: "pencil") { self.editingQuote = self.viewModel.currentQuoteRecord() }
             Divider()
             Button("Hide in archive", systemImage: "eye.slash", action: self.viewModel.hideCurrentQuote)
-            Button("Delete quote", systemImage: "trash", role: .destructive) { self.showDeleteConfirmation = true }
+            Button("Delete quote", systemImage: "trash", role: .destructive) { self.pendingDeleteID = self.state.currentQuoteID }
         }
         .accessibilityIdentifier("quote_actions_button")
     }
@@ -242,6 +245,7 @@ struct QuoteView: View {
 
     private func consumeRoute() {
         guard self.passageID == nil, self.isVisible, let request = self.navigationCoordinator.consumePendingRequest() else { return }
+        self.pendingDeleteID = nil
         self.showShare = false
         self.showInspector = false
         self.viewModel.onOpenQuoteDeepLink(
