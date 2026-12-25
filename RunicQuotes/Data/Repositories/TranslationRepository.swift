@@ -18,7 +18,7 @@ protocol TranslationRepository: Sendable {
     func backfillAllQuotes() async throws
 }
 
-final class SwiftDataTranslationRepository: TranslationRepository, @unchecked Sendable {
+final class SwiftDataTranslationRepository: TranslationRepository {
     private static let logger = Logger(subsystem: AppConstants.loggingSubsystem, category: "TranslationCache")
     private let modelContainer: ModelContainer
     private let translationService: HistoricalTranslationService

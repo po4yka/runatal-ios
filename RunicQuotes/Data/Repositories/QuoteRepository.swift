@@ -71,12 +71,8 @@ protocol QuoteRepository: Sendable {
     func purgeDeletedQuotes(before cutoffDate: Date) throws -> Int
 }
 
-/// SwiftData implementation of the QuoteRepository
-///
-/// Safety: each repository instance and its non-Sendable `ModelContext` remain confined
-/// to one owning `ModelActor` executor or the UI's main actor. Repository instances
-/// must never be shared between those owners; only Sendable DTOs cross the boundary.
-final class SwiftDataQuoteRepository: QuoteRepository, @unchecked Sendable {
+/// Share only the container. Each operation creates its own context and returns value records.
+final class SwiftDataQuoteRepository: QuoteRepository {
     typealias Commit = @Sendable (ModelContext) throws -> Void
 
     private let modelContainer: ModelContainer

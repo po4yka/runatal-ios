@@ -9,7 +9,7 @@ import Foundation
 import SwiftData
 
 /// Imports content, durable quote identities and the installed flag in one owned transaction.
-final class QuotePackInstaller: @unchecked Sendable {
+final class QuotePackInstaller: Sendable {
     private let container: ModelContainer
     private let commit: @Sendable (ModelContext) throws -> Void
 

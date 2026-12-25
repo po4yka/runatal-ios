@@ -66,7 +66,7 @@ protocol UserPreferencesRepository: Sendable {
     func apply(_ mutations: [UserPreferencesMutation]) throws -> UserPreferencesSnapshot
 }
 
-final class SwiftDataUserPreferencesRepository: UserPreferencesRepository, @unchecked Sendable {
+final class SwiftDataUserPreferencesRepository: UserPreferencesRepository {
     private let modelContainer: ModelContainer
 
     init(modelContext: ModelContext) {
