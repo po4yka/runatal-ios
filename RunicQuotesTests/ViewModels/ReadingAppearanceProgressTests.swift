@@ -23,20 +23,30 @@ struct ReadingAppearanceProgressTests {
         let reader = SuspendedReadingLibrary(base: QuoteProvider(modelContainer: context.container))
         let model = ReadingAppearanceController(repository: preferences, quotes: reader, translations: TranslationProvider(modelContainer: context.container))
         #expect(await self.waitForSuspension(reader))
+        // Bracket publication with real writes. A busy main actor can outlast a fixed burst.
         let progress = AppearanceWriteProgress()
         let writes = Task.detached {
-            for index in 0 ..< 60 {
-                try preferences.apply([.decorativeGlyphs(index.isMultiple(of: 2))])
+            var count = 0
+            while true {
+                let observed = await progress.didObservePresentation
+                do {
+                    try preferences.apply([.decorativeGlyphs(count.isMultiple(of: 2))])
+                } catch {
+                    if count == 0 { await reader.release() }
+                    throw error
+                }
+                count += 1
+                if count == 1 { await reader.release() }
+                if observed, count >= 60 { return count }
                 try await Task.sleep(for: .milliseconds(20))
             }
-            await progress.finish()
         }
-        await reader.release()
+        defer { writes.cancel() }
         #expect(await TestSupport.eventually { model.presentation(for: quote).source == .structuredTranslation })
-        let didFinish = await progress.isFinished
-        #expect(!didFinish, "The first load must make progress while writes continue")
         #expect(model.presentation(for: quote).text == "ᚺᚨᚱᛃᚨ")
-        try await writes.value
+        await progress.recordPresentation()
+        let count = try await writes.value
+        #expect(count >= 60)
     }
 
     @Test
@@ -85,6 +95,7 @@ private actor SuspendedReadingLibrary: ReadingLibraryProviding {
         if self.firstLookup {
             self.firstLookup = false
             await withCheckedContinuation { self.continuation = $0 }
+            #expect(!Task.isCancelled, "A preference change must not cancel the suspended first lookup")
         }
         return records
     }
@@ -96,8 +107,8 @@ private actor SuspendedReadingLibrary: ReadingLibraryProviding {
 }
 
 private actor AppearanceWriteProgress {
-    private(set) var isFinished = false
-    func finish() {
-        self.isFinished = true
+    private(set) var didObservePresentation = false
+    func recordPresentation() {
+        self.didObservePresentation = true
     }
 }
