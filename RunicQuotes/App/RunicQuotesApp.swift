@@ -19,7 +19,6 @@ struct RunicQuotesApp: App {
 
     init() {
         registerProviderFactories()
-        UITestPersistentStoreConfigurator.prepareIfNeeded()
         let library = AppLibrary()
         _library = StateObject(wrappedValue: library)
         self.featureDiscoveryController = FeatureDiscoveryController()
@@ -107,7 +106,11 @@ private struct LibraryView: View {
     @State private var didFinishBootstrapPresentation = false
 
     private var shouldSkipOnboarding: Bool {
-        ProcessInfo.processInfo.environment["SKIP_ONBOARDING"] == "1"
+        #if DEBUG
+            ProcessInfo.processInfo.environment["UI_TESTING"] == "1" && ProcessInfo.processInfo.environment["SKIP_ONBOARDING"] == "1"
+        #else
+            false
+        #endif
     }
 
     private var selectedTheme: AppTheme {

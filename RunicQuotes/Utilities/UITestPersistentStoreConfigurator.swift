@@ -7,15 +7,8 @@
 
 import CoreData
 import Foundation
-import os
 
 enum UITestPersistentStoreConfigurator {
-    private static let logger = Logger(subsystem: AppConstants.loggingSubsystem, category: "UITestStore")
-
-    private static let uiTestingKey = "UI_TESTING"
-    private static let resetStoreKey = "UI_TEST_RESET_PERSISTENT_STORE"
-    private static let installLegacyStoreKey = "UI_TEST_INSTALL_LEGACY_STORE"
-    private static let storeFileName = "default.store"
     private static var legacyQuoteID: UUID {
         guard let id = UUID(uuidString: "7B5D7832-E0A4-4E76-91F1-D06F3559E3A5") else {
             fatalError("Legacy quote identifier must remain a valid UUID.")
@@ -27,59 +20,42 @@ enum UITestPersistentStoreConfigurator {
 
     static let legacyQuoteText = "Legacy store quote survives migration."
 
-    static func prepareIfNeeded(processInfo: ProcessInfo = .processInfo) {
-        let environment = processInfo.environment
-        guard environment[self.uiTestingKey] == "1" else { return }
-
-        do {
-            let storeURL = try persistentStoreURL()
-            let shouldResetStore = environment[resetStoreKey] == "1" || environment[self.installLegacyStoreKey] == "1"
-
-            if shouldResetStore {
+    #if DEBUG
+        /// UI tests can reset only their dedicated store in the app sandbox.
+        static func prepareStore(
+            environment: [String: String] = ProcessInfo.processInfo.environment,
+            baseDirectory: URL = .applicationSupportDirectory,
+        ) throws -> URL? {
+            guard environment["UI_TESTING"] == "1" else { return nil }
+            let directory = baseDirectory.appending(path: "RunatalUITests", directoryHint: .isDirectory)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let storeURL = directory.appending(path: "ui-tests.store")
+            let installLegacy = environment["UI_TEST_INSTALL_LEGACY_STORE"] == "1"
+            if environment["UI_TEST_RESET_PERSISTENT_STORE"] == "1" || installLegacy {
                 try self.removePersistentStoreFiles(at: storeURL)
             }
-
-            if environment[self.installLegacyStoreKey] == "1" {
+            if installLegacy {
                 try self.installLegacyStore(at: storeURL, withLegacyPreferences: true)
             }
-        } catch {
-            self.logger.error("Failed to prepare UI test store: \(error.localizedDescription, privacy: .public)")
-        }
-    }
-
-    static func persistentStoreURL(fileManager: FileManager = .default) throws -> URL {
-        guard let groupContainer = fileManager.containerURL(
-            forSecurityApplicationGroupIdentifier: AppConstants.appGroupIdentifier,
-        ) else {
-            throw UITestPersistentStoreConfiguratorError.missingAppGroupContainer
+            return storeURL
         }
 
-        let applicationSupportURL = groupContainer
-            .appending(path: "Library", directoryHint: .isDirectory)
-            .appending(path: "Application Support", directoryHint: .isDirectory)
+        private static func removePersistentStoreFiles(
+            at storeURL: URL,
+            fileManager: FileManager = .default,
+        ) throws {
+            let relatedURLs = [
+                storeURL,
+                URL(fileURLWithPath: storeURL.path + "-shm"),
+                URL(fileURLWithPath: storeURL.path + "-wal"),
+            ]
 
-        try fileManager.createDirectory(
-            at: applicationSupportURL,
-            withIntermediateDirectories: true,
-        )
-
-        return applicationSupportURL.appending(path: self.storeFileName)
-    }
-
-    private static func removePersistentStoreFiles(
-        at storeURL: URL,
-        fileManager: FileManager = .default,
-    ) throws {
-        let relatedURLs = [
-            storeURL,
-            URL(fileURLWithPath: storeURL.path + "-shm"),
-            URL(fileURLWithPath: storeURL.path + "-wal"),
-        ]
-
-        for url in relatedURLs where fileManager.fileExists(atPath: url.path) {
-            try fileManager.removeItem(at: url)
+            for url in relatedURLs where fileManager.fileExists(atPath: url.path) {
+                try fileManager.removeItem(at: url)
+            }
         }
-    }
+
+    #endif
 
     static func installLegacyStore(at storeURL: URL, withLegacyPreferences: Bool = false) throws {
         let coordinator = NSPersistentStoreCoordinator(managedObjectModel: legacyModel(includePreferences: withLegacyPreferences))
@@ -207,16 +183,5 @@ enum UITestPersistentStoreConfigurator {
         attribute.attributeType = type
         attribute.isOptional = isOptional
         return attribute
-    }
-}
-
-enum UITestPersistentStoreConfiguratorError: LocalizedError {
-    case missingAppGroupContainer
-
-    var errorDescription: String? {
-        switch self {
-        case .missingAppGroupContainer:
-            "App Group container is unavailable for UI test store setup."
-        }
     }
 }

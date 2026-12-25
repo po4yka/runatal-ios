@@ -13,6 +13,26 @@ import Testing
 @MainActor
 @Suite(.serialized, .tags(.repository))
 struct PersistentStoreMigrationTests {
+    #if DEBUG
+        @Test
+        func resetOnlyRemovesTheIsolatedUITestStore() throws {
+            let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: directory) }
+            let library = directory.appending(path: "default.store")
+            let savedData = Data("existing library".utf8)
+            try savedData.write(to: library)
+            let reset = ["UI_TEST_RESET_PERSISTENT_STORE": "1"]
+            #expect(try UITestPersistentStoreConfigurator.prepareStore(environment: reset, baseDirectory: directory) == nil)
+            let testURL = try #require(UITestPersistentStoreConfigurator.prepareStore(environment: ["UI_TESTING": "1"], baseDirectory: directory))
+            try savedData.write(to: testURL)
+            let environment = ["UI_TESTING": "1", "UI_TEST_RESET_PERSISTENT_STORE": "1"]
+            #expect(try UITestPersistentStoreConfigurator.prepareStore(environment: environment, baseDirectory: directory) == testURL)
+            #expect(!FileManager.default.fileExists(atPath: testURL.path))
+            #expect(try Data(contentsOf: library) == savedData)
+        }
+    #endif
+
     @Test
     func actualLegacyStoreUpgradePreservesQuotesBookmarksAndDuplicatePreferenceData() throws {
         let directory = FileManager.default.temporaryDirectory.appending(path: "runatal-migration-\(UUID().uuidString)", directoryHint: .isDirectory)

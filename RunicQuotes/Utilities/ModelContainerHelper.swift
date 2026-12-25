@@ -61,6 +61,13 @@ enum ModelContainerHelper {
             TranslationBackfillState.self,
         ])
 
+        #if DEBUG
+            if let storeURL = try UITestPersistentStoreConfigurator.prepareStore() {
+                let testConfiguration = ModelConfiguration(schema: schema, url: storeURL)
+                return try ModelContainer(for: schema, configurations: [testConfiguration])
+            }
+        #endif
+
         let modelConfiguration = ModelConfiguration(
             schema: schema,
             isStoredInMemoryOnly: false,
