@@ -26,7 +26,6 @@ struct QuoteView: View {
     @StateObject private var viewModel: QuoteViewModel
     @State private var didInitialize = false
     @State private var isRouteConsumerReady = false
-    @State private var isScriptMorphing = false
     @State private var showQuoteSource = false
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -290,7 +289,7 @@ struct QuoteView: View {
                 isRunicRenderingAvailable: self.viewModel.state.isRunicRenderingAvailable,
                 decorativeGlyph: self.decorativeGlyph,
                 palette: self.palette,
-                isScriptMorphing: self.isScriptMorphing,
+                isScriptMorphing: self.scriptMorphTask != nil && !self.reduceMotion,
                 isSaved: self.viewModel.state.isCurrentQuoteSaved,
                 tipRefreshID: self.featureDiscoveryController.refreshID,
                 onNextQuote: {
@@ -415,18 +414,21 @@ struct QuoteView: View {
 
     private func startScriptMorphTransition() {
         self.scriptMorphTask?.cancel()
-        guard !self.reduceMotion else { self.isScriptMorphing = false; return }
-        self.scriptMorphTask = Task { @MainActor in
-            withAnimation(.easeOut(duration: 0.08)) {
-                self.isScriptMorphing = !self.reduceMotion
-            }
-
+        guard !self.reduceMotion else {
+            self.scriptMorphTask = nil
+            return
+        }
+        // The animation and its task share one lifetime. Clearing the task on
+        // disappearance also restores the rune opacity, scale and sharpness.
+        let transition = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(90))
             guard !Task.isCancelled else { return }
-
             withAnimation(.easeInOut(duration: 0.22)) {
-                self.isScriptMorphing = false
+                self.scriptMorphTask = nil
             }
+        }
+        withAnimation(.easeOut(duration: 0.08)) {
+            self.scriptMorphTask = transition
         }
     }
 
