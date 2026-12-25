@@ -14,6 +14,45 @@ import Testing
 @Suite(.serialized, .tags(.viewModel))
 struct QuoteNavigationCoordinatorTests {
     @Test
+    func windowsKeepDifferentScreenModelsAndShareOneStore() throws {
+        #if SWIFT_PACKAGE
+            registerProviderFactories()
+        #endif
+        let root = try AppRootComponent(modelContainer: TestSupport.makeModelContainer())
+        let firstReader = root.quoteFeatureComponent
+        let secondReader = root.quoteFeatureComponent
+        #expect(firstReader.viewModel === firstReader.viewModel)
+        #expect(firstReader.viewModel !== secondReader.viewModel)
+        #expect(root.searchFeatureComponent.viewModel !== root.searchFeatureComponent.viewModel)
+        #expect(root.settingsFeatureComponent.viewModel !== root.settingsFeatureComponent.viewModel)
+        #expect(root.quoteProvider === root.quoteProvider)
+        #expect(root.bootstrapViewModel === root.bootstrapViewModel)
+    }
+
+    @Test
+    func widgetRouteTargetsOnlyTheReceivingWindow() throws {
+        let first = QuoteNavigationCoordinator(selectedTab: .search)
+        let second = QuoteNavigationCoordinator(selectedTab: .studio)
+        first.open(DeepLink.openSettings.url)
+        second.open(DeepLink.openSettings.url)
+        let id = UUID()
+        first.open(DeepLink.openQuote(id: id, script: .cirth, mode: .daily, collection: .stoic).url)
+
+        #expect(!first.showsSettings)
+        #expect(first.selectedTab == .home)
+        #expect(first.consumePendingRequest() == QuoteNavigationRequest(id: id, script: .cirth, mode: .daily, collection: .stoic))
+        #expect(second.selectedTab == .studio)
+        #expect(second.showsSettings)
+        #expect(second.pendingRequest == nil)
+        try second.open(#require(URL(string: "https://example.org/next")))
+        #expect(second.showsSettings)
+        #expect(second.selectedTab == .studio)
+        second.open(DeepLink.openApp.url)
+        #expect(!second.showsSettings)
+        #expect(second.selectedTab == .home)
+    }
+
+    @Test
     func emptyConsumptionDoesNotPublishAnotherPendingRequest() {
         let coordinator = QuoteNavigationCoordinator()
         var publications: [QuoteNavigationRequest?] = []

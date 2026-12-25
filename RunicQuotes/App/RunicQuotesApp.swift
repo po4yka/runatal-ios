@@ -27,19 +27,39 @@ struct RunicQuotesApp: App {
 
     var body: some Scene {
         WindowGroup {
-            Group {
-                if let root = self.library.root {
-                    LibraryView(
-                        rootComponent: root,
-                        featureDiscoveryController: self.featureDiscoveryController,
-                        bootstrapViewModel: root.bootstrapViewModel,
-                    )
-                } else {
-                    LibraryOpenErrorView(retry: self.library.open)
-                }
-            }
-            .onOpenURL { self.library.enqueue($0) }
+            LibraryWindow(library: self.library, featureDiscoveryController: self.featureDiscoveryController)
         }
+    }
+}
+
+/// A URL belongs to its receiving window, including while the store is opening.
+private struct LibraryWindow: View {
+    @ObservedObject var library: AppLibrary
+    let featureDiscoveryController: FeatureDiscoveryController
+    @StateObject private var navigation = QuoteNavigationCoordinator(selectedTab: Self.startTab)
+
+    private static var startTab: AppTab {
+        #if DEBUG
+            let environment = ProcessInfo.processInfo.environment
+            if environment["UI_TESTING"] == "1", environment["UI_TEST_OPEN_TRANSLATION"] == "1" { return .studio }
+        #endif
+        return .home
+    }
+
+    var body: some View {
+        Group {
+            if let root = self.library.root {
+                LibraryView(
+                    rootComponent: root,
+                    featureDiscoveryController: self.featureDiscoveryController,
+                    bootstrapViewModel: root.bootstrapViewModel,
+                )
+            } else {
+                LibraryOpenErrorView(retry: self.library.open)
+            }
+        }
+        .environmentObject(self.navigation)
+        .onOpenURL { self.navigation.open($0) }
     }
 }
 
@@ -118,6 +138,8 @@ private struct LibraryView: View {
     @AppStorage(AppConstants.onboardingCompletedKey) private var hasCompletedOnboarding = false
     @AppStorage(AppConstants.selectedThemeStorageKey) private var selectedThemeRaw = AppTheme.obsidian.rawValue
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.scenePhase) private var scenePhase
+    @EnvironmentObject private var navigation: QuoteNavigationCoordinator
     @State private var isMainTabMounted = false
     @State private var didFinishBootstrapPresentation = false
 
@@ -131,7 +153,7 @@ private struct LibraryView: View {
             case .loading:
                 ProgressView("Preparing your library").accessibilityIdentifier("library_bootstrap_loading")
             case .ready:
-                MainTabView(root: self.rootComponent)
+                MainTabView(root: self.rootComponent, navigation: self.navigation)
                     .onAppear { self.isMainTabMounted = true; self.openQueuedURLsIfReady() }
                     .onDisappear { self.isMainTabMounted = false }
                     .task { await self.finishBootstrapPresentation() }
@@ -143,13 +165,13 @@ private struct LibraryView: View {
                 }.accessibilityIdentifier("library_bootstrap_error")
             }
         }
+        .onChange(of: self.scenePhase) { _, _ in self.openQueuedURLsIfReady() }
         .onChange(of: self.bootstrapViewModel.pendingURLs) { _, _ in self.openQueuedURLsIfReady() }
         .modelContainer(self.rootComponent.modelContainer)
         .environment(\.userPreferencesRepository, self.rootComponent.preferencesRepository)
         .environment(\.runicTheme, self.selectedTheme)
         .environmentObject(self.featureDiscoveryController)
         .environmentObject(self.rootComponent.dailyReminderViewModel)
-        .environmentObject(self.rootComponent.navigationCoordinator)
         .tint(AppThemePalette.themed(self.selectedTheme, for: self.scheme).accent)
         .background(AppThemePalette.themed(self.selectedTheme, for: self.scheme).background.ignoresSafeArea())
         .task { await self.bootstrapViewModel.prepare() }
@@ -180,27 +202,11 @@ private struct LibraryView: View {
         }
     }
 
-    // MARK: - Deep Link Handling
-
+    /// Notification responses have no SwiftUI window. Let one active window claim the queue.
     private func openQueuedURLsIfReady() {
-        guard self.bootstrapViewModel.phase == .ready, self.isMainTabMounted else { return }
+        guard self.scenePhase == .active, self.isMainTabMounted else { return }
         for url in self.bootstrapViewModel.consumePendingURLs() {
-            self.handleDeepLink(url)
+            self.navigation.open(url)
         }
     }
-
-    private func handleDeepLink(_ url: URL) {
-        guard let link = DeepLink.from(url: url) else { return }
-        switch link {
-        case .openQuote(let id, let script, let mode, let collection):
-            self.rootComponent.navigationCoordinator.openQuote(id: id, script: script, mode: mode, collection: collection)
-        case .openDailyQuote(let script):
-            self.rootComponent.navigationCoordinator.openQuote(id: nil, script: script, mode: .daily, collection: nil)
-        case .nextQuote:
-            self.rootComponent.navigationCoordinator.openQuote(id: nil, script: nil, mode: .random, collection: nil)
-        case .openSettings: NotificationCenter.default.post(name: .switchToSettingsTab, object: nil)
-        case .openApp: NotificationCenter.default.post(name: .switchToQuoteTab, object: nil)
-        }
-    }
-
 }

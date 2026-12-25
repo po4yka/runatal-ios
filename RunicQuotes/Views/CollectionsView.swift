@@ -53,6 +53,8 @@ struct CollectionsView: View {
 
 /// Read from the visible records, so hidden and erased quotes stay out of installed packs.
 struct LibraryShelfView: View {
+    @Environment(\.readerActions) private var readerActions
+
     enum Shelf {
         case collection(QuoteCollection)
         case pack(QuotePack)
@@ -129,11 +131,7 @@ struct LibraryShelfView: View {
             FeatureDiscoveryEvents.collectionsSelectedCollection.sendDonation()
             CollectionsHomeStreamTip().invalidate(reason: .actionPerformed)
         }
-        NotificationCenter.default.post(
-            name: .switchToTab,
-            object: nil,
-            userInfo: ["tab": AppTab.home, "collection": collection],
-        )
+        self.readerActions?.read(collection)
     }
 }
 

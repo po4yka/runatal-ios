@@ -17,11 +17,38 @@ struct QuoteNavigationRequest: Equatable, Sendable {
 
 @MainActor
 final class QuoteNavigationCoordinator: ObservableObject {
+    @Published var selectedTab: AppTab
+    @Published var showsSettings = false
     @Published private(set) var pendingRequest: QuoteNavigationRequest?
+
+    init(selectedTab: AppTab = .home) {
+        self.selectedTab = selectedTab
+    }
+
+    func open(_ url: URL) {
+        guard let link = DeepLink.from(url: url) else { return }
+        switch link {
+        case .openQuote(let id, let script, let mode, let collection):
+            self.openQuote(id: id, script: script, mode: mode, collection: collection)
+        case .openDailyQuote(let script):
+            self.openQuote(id: nil, script: script, mode: .daily, collection: nil)
+        case .nextQuote:
+            self.openQuote(id: nil, script: nil, mode: .random, collection: nil)
+        case .openSettings:
+            self.showsSettings = true
+        case .openApp:
+            self.showReader()
+        }
+    }
+
+    func showReader() {
+        self.showsSettings = false
+        self.selectedTab = .home
+    }
 
     func openQuote(id: UUID?, script: RunicScript?, mode: WidgetMode?, collection: QuoteCollection?) {
         self.pendingRequest = QuoteNavigationRequest(id: id, script: script, mode: mode, collection: collection)
-        NotificationCenter.default.post(name: .switchToQuoteTab, object: nil)
+        self.showReader()
     }
 
     func consumePendingRequest() -> QuoteNavigationRequest? {

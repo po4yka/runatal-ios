@@ -26,10 +26,6 @@ final class AppRootComponent: BootstrapComponent {
         shared { ReadingAppearanceController(repository: self.preferencesRepository, quotes: self.quoteProvider, translations: self.translationProvider) }
     }
 
-    var navigationCoordinator: QuoteNavigationCoordinator {
-        shared { QuoteNavigationCoordinator() }
-    }
-
     var dailyReminderViewModel: DailyReminderViewModel {
         shared {
             DailyReminderViewModel(
@@ -78,14 +74,6 @@ final class AppRootComponent: BootstrapComponent {
         }
     }
 
-    var searchCoordinator: AppSearchCoordinator {
-        shared {
-            AppSearchCoordinator(
-                query: ProcessInfo.processInfo.environment["UI_TEST_SEARCH_QUERY"] ?? "",
-            )
-        }
-    }
-
     var databaseCoordinator: DatabaseCoordinator {
         shared {
             DatabaseCoordinator(
@@ -130,15 +118,13 @@ final class AppRootComponent: BootstrapComponent {
     }
 
     var quoteFeatureComponent: QuoteFeatureComponent {
-        shared {
-            QuoteFeatureComponent(
-                parent: self,
-                quoteProvider: self.quoteProvider,
-                translationProvider: self.translationProvider,
-                preferencesRepository: self.preferencesRepository,
-                createEditQuoteViewBuilder: self.createEditQuoteViewBuilder,
-            )
-        }
+        QuoteFeatureComponent(
+            parent: self,
+            quoteProvider: self.quoteProvider,
+            translationProvider: self.translationProvider,
+            preferencesRepository: self.preferencesRepository,
+            createEditQuoteViewBuilder: self.createEditQuoteViewBuilder,
+        )
     }
 
     var savedQuotesViewModel: SavedQuotesViewModel {
@@ -146,17 +132,13 @@ final class AppRootComponent: BootstrapComponent {
     }
 
     var searchFeatureComponent: SearchFeatureComponent {
-        shared {
-            SearchFeatureComponent(parent: self, quoteProvider: self.quoteProvider)
-        }
+        SearchFeatureComponent(parent: self, quoteProvider: self.quoteProvider)
     }
 
     var settingsFeatureComponent: SettingsFeatureComponent {
-        shared {
-            SettingsFeatureComponent(
-                parent: self,
-                preferencesRepository: self.preferencesRepository,
-            )
-        }
+        SettingsFeatureComponent(
+            parent: self,
+            preferencesRepository: self.preferencesRepository,
+        )
     }
 }
