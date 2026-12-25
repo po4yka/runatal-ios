@@ -70,6 +70,13 @@ final class LibraryInteractionUITests: RunicQuotesUITestCase {
         let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "1"), object: toggle)
         XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 5), .completed)
         let relaunched = self.launchApp(extraEnvironment: ["UI_TEST_RESET_PERSISTENT_STORE": "0"])
+        self.waitForQuoteCard(in: relaunched)
+        self.tapElement(relaunched.buttons["quote_notifications_button"])
+        XCTAssertTrue(relaunched.navigationBars["Notifications"].waitForExistence(timeout: 5))
+        let reminder = relaunched.descendants(matching: .any)["daily_reminder_enabled"]
+        let active = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "1"), object: reminder)
+        XCTAssertEqual(XCTWaiter.wait(for: [active], timeout: 5), .completed)
+        XCTAssertTrue(relaunched.descendants(matching: .any)["daily_reminder_time"].exists)
         self.openSettings(in: relaunched)
         let restored = self.findElement(in: relaunched, identifier: "daily_reminder_enabled", maxSwipes: 7)
         let persisted = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "1"), object: restored)
