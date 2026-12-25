@@ -55,7 +55,7 @@ actor SystemDailyReminderClient: DailyReminderClient {
     }
 }
 
-final class DailyReminderNotificationDelegate: NSObject, UNUserNotificationCenterDelegate, @unchecked Sendable {
+final class DailyReminderNotificationDelegate: NSObject, UNUserNotificationCenterDelegate, Sendable {
     private let openDaily: @MainActor @Sendable () -> Void
 
     init(openDaily: @escaping @MainActor @Sendable () -> Void) {
