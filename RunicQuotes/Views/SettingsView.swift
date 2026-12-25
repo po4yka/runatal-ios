@@ -101,6 +101,14 @@ struct SettingsView: View {
                 self.archiveViewBuilder.makeView()
             }
         }
+        .alert("Settings error", isPresented: Binding(
+            get: { self.viewModel.state.errorMessage != nil },
+            set: { if !$0 { self.viewModel.dismissError() } },
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(self.viewModel.state.errorMessage ?? "")
+        }
         .alert("Tips Updated", isPresented: self.$showReplayAlert) {
             Button("OK", role: .cancel) {}
         } message: {

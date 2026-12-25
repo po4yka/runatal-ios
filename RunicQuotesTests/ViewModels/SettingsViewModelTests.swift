@@ -86,6 +86,40 @@ struct SettingsViewModelTests {
         #expect(snapshot.selectedTheme == .nordicDawn)
     }
 
+    @Test
+    func failedWritesKeepTheConfirmedStateAndAllowRetry() {
+        let repository = TestPreferencesRepository()
+        let viewModel = SettingsViewModel(preferencesRepository: repository)
+        viewModel.onAppear()
+        repository.saveResult = .failure(TestError(message: "Store unavailable"))
+        viewModel.updateScript(.cirth)
+        viewModel.updateFont(.babelstone)
+        viewModel.applyPreset(.youngerCarved)
+        viewModel.updateTheme(.nordicDawn)
+        viewModel.updateWidgetMode(.random)
+        viewModel.updateWidgetStyle(.translationFirst)
+        viewModel.updateWidgetDecorativeGlyphsEnabled(false)
+
+        #expect(viewModel.isAtDefaults)
+        #expect(!viewModel.canRestoreLastPreset)
+        #expect(viewModel.state.errorMessage?.contains("Store unavailable") == true)
+        viewModel.dismissError()
+        #expect(viewModel.state.errorMessage == nil)
+        repository.saveResult = .success(())
+        viewModel.applyPreset(.cirthLore)
+        #expect(viewModel.state.selectedScript == .cirth)
+
+        repository.saveResult = .failure(TestError(message: "Reset failed"))
+        viewModel.resetToDefaults()
+        #expect(viewModel.state.selectedScript == .cirth)
+        #expect(viewModel.state.selectedFont == .cirth)
+        #expect(viewModel.state.errorMessage != nil)
+        repository.saveResult = .success(())
+        viewModel.resetToDefaults()
+        #expect(viewModel.state.errorMessage == nil)
+        #expect(viewModel.isAtDefaults)
+    }
+
     private func makeViewModel() throws -> (SettingsViewModel, ModelContext) {
         let context = try TestSupport.makeModelContext()
         return (

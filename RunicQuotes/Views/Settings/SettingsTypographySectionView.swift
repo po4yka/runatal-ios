@@ -37,13 +37,6 @@ struct SettingsTypographySectionView: View {
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("settings_font_section")
 
-                if let error = viewModel.state.errorMessage {
-                    Text(error)
-                        .font(DesignTokens.Typography.listMeta)
-                        .foregroundStyle(self.palette.error)
-                        .accessibilityLabel("Error: \(error)")
-                }
-
                 Rectangle()
                     .fill(self.palette.separator)
                     .frame(height: 1)

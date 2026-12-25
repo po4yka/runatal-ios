@@ -32,7 +32,6 @@ final class SettingsViewModel: ObservableObject {
     // MARK: - Dependencies
 
     private let preferencesRepository: any UserPreferencesRepository
-    private var preferences = UserPreferencesSnapshot()
 
     // MARK: - Computed Properties
 
@@ -89,20 +88,20 @@ final class SettingsViewModel: ObservableObject {
     /// Load preferences when view appears
     func onAppear() {
         self.state.isLoading = true
-        Task {
-            await self.loadPreferences()
+        do {
+            try self.publish(self.preferencesRepository.snapshot())
+        } catch {
+            self.state.errorMessage = "Failed to load preferences: \(error.localizedDescription)"
+            self.state.isLoading = false
         }
+    }
+
+    func dismissError() {
+        self.state.errorMessage = nil
     }
 
     /// Update the selected script
     func updateScript(_ script: RunicScript) {
-        self.state.selectedScript = script
-
-        // Ensure font compatibility
-        if !self.state.selectedFont.isCompatible(with: script) {
-            self.state.selectedFont = RunicFontConfiguration.recommendedFont(for: script)
-        }
-
         self.savePreferences([.script(script)])
     }
 
@@ -113,40 +112,31 @@ final class SettingsViewModel: ObservableObject {
             return
         }
 
-        self.state.selectedFont = font
         self.savePreferences([.font(font)])
     }
 
     /// Update widget mode
     func updateWidgetMode(_ mode: WidgetMode) {
-        self.state.widgetMode = mode
         self.savePreferences([.widgetMode(mode)])
     }
 
     /// Update widget visual style.
     func updateWidgetStyle(_ style: WidgetStyle) {
-        self.state.widgetStyle = style
         self.savePreferences([.widgetStyle(style)])
     }
 
     /// Toggle decorative glyph identity elements in widgets.
     func updateWidgetDecorativeGlyphsEnabled(_ isEnabled: Bool) {
-        self.state.widgetDecorativeGlyphsEnabled = isEnabled
         self.savePreferences([.decorativeGlyphs(isEnabled)])
     }
 
     /// Update visual theme
     func updateTheme(_ theme: AppTheme) {
-        self.state.selectedTheme = theme
         self.savePreferences([.theme(theme)])
     }
 
     /// Apply a curated script/font preset.
     func applyPreset(_ preset: ReadingPreset) {
-        self.state.selectedScript = preset.script
-        self.state.selectedFont = preset.font
-        self.state.lastUsedPreset = preset
-        self.state.errorMessage = nil
         self.savePreferences([.preset(preset)])
     }
 
@@ -158,13 +148,6 @@ final class SettingsViewModel: ObservableObject {
 
     /// Reset settings to default values.
     func resetToDefaults() {
-        self.state.selectedScript = .elder
-        self.state.selectedFont = .noto
-        self.state.selectedTheme = .obsidian
-        self.state.widgetMode = .daily
-        self.state.widgetStyle = .runeFirst
-        self.state.widgetDecorativeGlyphsEnabled = true
-        self.state.errorMessage = nil
         self.savePreferences([.resetReadingSettings])
     }
 
@@ -175,49 +158,25 @@ final class SettingsViewModel: ObservableObject {
 
     // MARK: - Private Methods
 
-    private func loadPreferences() async {
-        self.state.isLoading = true
-        self.state.errorMessage = nil
-
-        do {
-            self.preferences = try self.preferencesRepository.snapshot()
-
-            self.state.selectedScript = self.preferences.selectedScript
-            self.state.selectedFont = self.preferences.selectedFont
-            self.state.widgetMode = self.preferences.widgetMode
-            self.state.widgetStyle = self.preferences.widgetStyle
-            self.state.widgetDecorativeGlyphsEnabled = self.preferences.widgetDecorativeGlyphsEnabled
-            self.state.selectedTheme = self.preferences.selectedTheme
-            self.state.lastUsedPreset = self.preferences.lastUsedPreset
-            UserDefaults.standard.set(
-                self.state.selectedTheme.rawValue,
-                forKey: AppConstants.selectedThemeStorageKey,
-            )
-
-            self.state.isLoading = false
-        } catch {
-            self.state.errorMessage = "Failed to load preferences: \(error.localizedDescription)"
-            self.state.isLoading = false
-        }
-    }
-
     private func savePreferences(_ mutations: [UserPreferencesMutation]) {
         do {
-            self.preferences = try self.preferencesRepository.apply(mutations)
-            self.state.selectedScript = self.preferences.selectedScript
-            self.state.selectedFont = self.preferences.selectedFont
-            self.state.widgetMode = self.preferences.widgetMode
-            self.state.widgetStyle = self.preferences.widgetStyle
-            self.state.widgetDecorativeGlyphsEnabled = self.preferences.widgetDecorativeGlyphsEnabled
-            self.state.selectedTheme = self.preferences.selectedTheme
-            self.state.lastUsedPreset = self.preferences.lastUsedPreset
-            UserDefaults.standard.set(
-                self.state.selectedTheme.rawValue,
-                forKey: AppConstants.selectedThemeStorageKey,
-            )
+            try self.publish(self.preferencesRepository.apply(mutations))
         } catch {
             self.state.errorMessage = "Failed to save preferences: \(error.localizedDescription)"
         }
+    }
+
+    private func publish(_ preferences: UserPreferencesSnapshot) {
+        self.state = State(
+            selectedScript: preferences.selectedScript,
+            selectedFont: preferences.selectedFont,
+            widgetMode: preferences.widgetMode,
+            widgetStyle: preferences.widgetStyle,
+            widgetDecorativeGlyphsEnabled: preferences.widgetDecorativeGlyphsEnabled,
+            selectedTheme: preferences.selectedTheme,
+            lastUsedPreset: preferences.lastUsedPreset,
+        )
+        UserDefaults.standard.set(preferences.selectedTheme.rawValue, forKey: AppConstants.selectedThemeStorageKey)
     }
 }
 
