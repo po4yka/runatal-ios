@@ -20,8 +20,6 @@ final class LibraryInteractionUITests: RunicQuotesUITestCase {
         self.openSettings(in: app)
         let elder = self.findElement(in: app, identifier: "settings_script_Elder Futhark", maxSwipes: 4)
         XCTAssertEqual(elder.value as? String, "Selected")
-        // Scrolling to the script options can minimize the tab bar.
-        app.swipeDown()
         let home = self.tabButton(in: app, identifier: "home_tab", labels: ["Home"])
         XCTAssertTrue(home.waitForExistence(timeout: 5))
         self.tapElement(home)

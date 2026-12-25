@@ -249,7 +249,7 @@ struct MainTabView: View {
                 .accessibilityIdentifier(tab.accessibilityID)
             }
         }
-        .tabBarMinimizeBehavior(.onScrollDown)
+        .tabBarMinimizeBehavior(self.selectedTab == .settings ? .never : .onScrollDown)
         .onReceive(NotificationCenter.default.publisher(for: .switchToTab)) { notification in
             if let tab = notification.userInfo?["tab"] as? AppTab {
                 if tab == .home {
