@@ -38,6 +38,36 @@ final class RunicQuotesUISmokeTests: RunicQuotesUITestCase {
         XCTAssertFalse(retry.exists)
     }
 
+    func testOnboardingCanSelectScriptAndSkipReminder() {
+        let app = self.makeApplication(extraEnvironment: [
+            "SKIP_ONBOARDING": "0",
+            "UI_TEST_RESET_PERSISTENT_STORE": "1",
+        ])
+        app.launchArguments += ["-hasCompletedOnboarding", "NO"]
+        app.launch()
+        defer { app.terminate() }
+
+        let intro = app.buttons["onboarding_intro_continue"]
+        XCTAssertTrue(intro.waitForExistence(timeout: 12))
+        self.tapElement(intro)
+        let cirth = app.buttons["Cirth script"]
+        XCTAssertTrue(cirth.waitForExistence(timeout: 5))
+        self.tapElement(cirth)
+        XCTAssertEqual(cirth.value as? String, "Selected")
+        self.tapElement(app.buttons["onboarding_script_continue"])
+        let skip = app.buttons["onboarding_skip_reminder"]
+        XCTAssertTrue(skip.waitForExistence(timeout: 5))
+        self.tapElement(skip)
+        let finish = app.buttons["onboarding_finish"]
+        XCTAssertTrue(finish.waitForExistence(timeout: 5))
+        self.tapElement(finish)
+        self.waitForQuoteCard(in: app, timeout: 8)
+        let selected = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value == %@", "Selected"), object: app.buttons["script_option_CIRTH"],
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 5), .completed)
+    }
+
     func testLegacyStoreMigratesAndShowsLegacyQuote() {
         let app = self.launchApp(extraEnvironment: [
             "UI_TEST_RESET_PERSISTENT_STORE": "1",

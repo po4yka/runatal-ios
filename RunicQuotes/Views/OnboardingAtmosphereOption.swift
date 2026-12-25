@@ -71,7 +71,7 @@ struct OnboardingAtmosphereOption: View {
                                 maxSize: 20,
                             )
                             .foregroundStyle(self.palette.runeText)
-                            .lineLimit(1)
+                            .fixedSize(horizontal: false, vertical: true)
                             .padding(.top, DesignTokens.Spacing.xxs)
                     }
                 }

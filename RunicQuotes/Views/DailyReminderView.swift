@@ -9,6 +9,7 @@ import SwiftUI
 
 struct DailyReminderView: View {
     @ObservedObject var viewModel: DailyReminderViewModel
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
@@ -26,11 +27,12 @@ struct DailyReminderView: View {
                 .accessibilityLabel("Daily reading reminder")
                 .accessibilityIdentifier("daily_reminder_enabled")
             }
-            DatePicker("Reminder time", selection: Binding(
-                get: { self.viewModel.state.time.date },
-                set: { date in Task { await self.viewModel.setTime(date) } },
-            ), displayedComponents: .hourAndMinute)
-                .accessibilityIdentifier("daily_reminder_time")
+            if self.dynamicTypeSize.isAccessibilitySize {
+                Text("Reminder time").accessibilityHidden(true)
+                self.timePicker.labelsHidden()
+            } else {
+                self.timePicker
+            }
             Text("A reminder to open today’s passage. The passage is selected when you open the app.")
                 .font(.caption)
             if let error = self.viewModel.state.errorMessage {
@@ -39,5 +41,13 @@ struct DailyReminderView: View {
         }
         .disabled(self.viewModel.state.isWorking)
         .task { await self.viewModel.onAppear() }
+    }
+
+    private var timePicker: some View {
+        DatePicker("Reminder time", selection: Binding(
+            get: { self.viewModel.state.time.date },
+            set: { date in Task { await self.viewModel.setTime(date) } },
+        ), displayedComponents: .hourAndMinute)
+            .accessibilityIdentifier("daily_reminder_time")
     }
 }

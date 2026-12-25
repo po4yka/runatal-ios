@@ -382,7 +382,7 @@ jobs:
             -resultBundlePath "$RESULTS_DIR/${UI_SCHEME}.xcresult" \
             2>&1 | tee "$LOGS_DIR/ui-validation.log"
 
-      - name: Validate Studio keyboard controls at AX5
+      - name: Validate Studio keyboard controls and onboarding at AX5
         shell: bash
         run: |
           set -o pipefail
@@ -398,6 +398,7 @@ jobs:
             -jobs 4 \
             -configuration Debug \
             -derivedDataPath "$DERIVED_DATA_PATH" \
+            -only-testing:RunicQuotesUITests/RunicQuotesUISmokeTests/testOnboardingCanSelectScriptAndSkipReminder \
             -only-testing:RunicQuotesUITests/RunicQuotesUITests/testTranslationScreenCanOpenSourcesSheet \
             -only-testing:RunicQuotesUITests/RunicQuotesUITests/testTranslationScreenShowsEnglishOnlyBannerAndEvidenceBadges \
             -only-testing:RunicQuotesUITests/RunicQuotesUITests/testTranslationScreenSupportsModeSwitchAndAccuracyContext \
@@ -412,7 +413,7 @@ jobs:
           from pathlib import Path
 
           summary = json.loads((Path(os.environ["REPORTS_DIR"]) / "studio-ax5-summary.json").read_text())
-          assert summary["passedTests"] == 3, summary
+          assert summary["passedTests"] == 4, summary
           assert summary["failedTests"] == 0, summary
           assert summary["skippedTests"] == 0, summary
           PY
@@ -425,7 +426,7 @@ jobs:
             > "$REPORTS_DIR/ui-validation-summary.md"
           python3 scripts/ci/xcresult_summary.py \
             "$RESULTS_DIR/RunicQuotesStudioAX5.xcresult" \
-            "Studio keyboard controls at AX5" \
+            "Studio keyboard controls and onboarding at AX5" \
             > "$REPORTS_DIR/studio-ax5-summary.md"
           python3 scripts/ci/log_audit.py \
             "$LOGS_DIR/ui-validation.log" \

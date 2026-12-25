@@ -25,22 +25,28 @@ struct OnboardingActionFooter: View {
                     Haptics.trigger(.newQuote)
                     self.moveForward()
                 }
+                .accessibilityIdentifier(self.currentPage == .intro ? "onboarding_intro_continue" : "onboarding_script_continue")
             case .notifications:
-                self.primaryButton("Enable Notifications", systemImage: "bell") {
-                    Haptics.trigger(.newQuote)
-                    self.requestNotifications()
-                }
+                VStack(spacing: DesignTokens.Spacing.sm) {
+                    self.primaryButton("Enable Notifications", systemImage: "bell") {
+                        Haptics.trigger(.newQuote)
+                        self.requestNotifications()
+                    }
 
-                Button("Not Now") {
-                    Haptics.trigger(.newQuote)
-                    self.moveForward()
+                    Button("Not Now") {
+                        Haptics.trigger(.newQuote)
+                        self.moveForward()
+                    }
+                    .frame(minHeight: 44)
+                    .buttonStyle(LiquidProminentButtonStyle(palette: self.palette, emphasized: false))
+                    .accessibilityIdentifier("onboarding_skip_reminder")
                 }
-                .buttonStyle(LiquidProminentButtonStyle(palette: self.palette, emphasized: false))
             case .ready:
                 self.primaryButton("Enter the Runes", systemImage: "sparkles") {
                     Haptics.trigger(.newQuote)
                     self.savePreferencesAndFinish()
                 }
+                .accessibilityIdentifier("onboarding_finish")
             }
         }
         .frame(maxWidth: 420)
@@ -53,7 +59,9 @@ struct OnboardingActionFooter: View {
     ) -> some View {
         Button(action: action) {
             Label(title, systemImage: systemImage)
-                .frame(maxWidth: .infinity)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: 44)
         }
         .buttonStyle(LiquidProminentButtonStyle(palette: self.palette, emphasized: true))
     }

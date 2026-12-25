@@ -27,6 +27,7 @@ struct OnboardingView: View {
 
     // MARK: - Environment & State
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.runicTheme) private var runicTheme
@@ -53,23 +54,24 @@ struct OnboardingView: View {
                 .ignoresSafeArea()
                 .opacity(0.05)
 
-            VStack(spacing: 0) {
-                Spacer(minLength: 0)
-
-                self.pageContent
-                    .frame(maxWidth: .infinity)
-
-                Spacer(minLength: 0)
-
-                if self.currentPage != .splash {
-                    VStack(spacing: DesignTokens.Spacing.sm) {
-                        self.progressDots
-                        self.pageAction
+            GeometryReader { viewport in
+                ScrollView {
+                    VStack(spacing: DesignTokens.Spacing.md) {
+                        Spacer(minLength: 0)
+                        self.pageContent
+                            .frame(maxWidth: .infinity)
+                        Spacer(minLength: 0)
+                        if self.currentPage != .splash {
+                            self.progressDots
+                            self.pageAction
+                        }
                     }
-                    .padding(.bottom, DesignTokens.Spacing.xxl)
+                    .padding(.horizontal, self.dynamicTypeSize.isAccessibilitySize ? DesignTokens.Spacing.sm : DesignTokens.Spacing.xxl)
+                    .padding(.vertical, DesignTokens.Spacing.md)
+                    .frame(minHeight: viewport.size.height)
                 }
+                .id(self.currentPage)
             }
-            .padding(.horizontal, DesignTokens.Spacing.xxl)
         }
         .alert("Could not save your settings", isPresented: self.$saveFailed) {
             Button("OK", role: .cancel) {}
@@ -136,7 +138,6 @@ struct OnboardingView: View {
                 self.readyPage
             }
         }
-        .id(self.currentPage)
         .transition(.asymmetric(
             insertion: .move(edge: self.navigationDirection == .forward ? .trailing : .leading).combined(with: .opacity),
             removal: .move(edge: self.navigationDirection == .forward ? .leading : .trailing).combined(with: .opacity),
@@ -190,7 +191,7 @@ struct OnboardingView: View {
                     eyebrow: "Welcome",
                     title: "Ancient scripts, modern ritual",
                     subtitle: "Begin with a quieter reading cadence and choose the alphabet that feels like yours.",
-                    meta: ["Elder Futhark", "Younger Futhark", "Cirth"],
+                    meta: ["Elder Futhark · Younger Futhark · Cirth"],
                     palette: self.palette,
                     alignment: .center,
                 )
@@ -277,25 +278,6 @@ struct OnboardingView: View {
                     palette: self.palette,
                     alignment: .center,
                 )
-
-                InsetCard(palette: self.palette, cornerRadius: DesignTokens.CornerRadius.lg) {
-                    HStack(spacing: DesignTokens.Spacing.sm) {
-                        Image(systemName: "bell.badge")
-                            .font(.title2)
-                            .foregroundStyle(self.palette.accent)
-
-                        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
-                            Text("Daily reading reminder")
-                                .font(.headline)
-                                .foregroundStyle(self.palette.textPrimary)
-                            Text("Open the app to read today’s passage")
-                                .font(.subheadline)
-                                .foregroundStyle(self.palette.textSecondary)
-                        }
-
-                        Spacer()
-                    }
-                }
             }
         }
     }
