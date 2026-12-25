@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import Synchronization
 
 enum PreviewUserPreferencesRepository {
     static let shared: any UserPreferencesRepository = InMemoryUserPreferencesRepository()
@@ -15,19 +16,21 @@ extension EnvironmentValues {
     @Entry var userPreferencesRepository: any UserPreferencesRepository = PreviewUserPreferencesRepository.shared
 }
 
-private final class InMemoryUserPreferencesRepository: UserPreferencesRepository, @unchecked Sendable {
-    private var snapshotValue = UserPreferencesSnapshot()
+private final class InMemoryUserPreferencesRepository: UserPreferencesRepository {
+    private let snapshotValue = Mutex(UserPreferencesSnapshot())
 
     func snapshot() throws -> UserPreferencesSnapshot {
-        self.snapshotValue
+        self.snapshotValue.withLock { $0 }
     }
 
     func apply(_ mutations: [UserPreferencesMutation]) throws -> UserPreferencesSnapshot {
-        var snapshot = self.snapshotValue
-        for mutation in mutations {
-            try mutation.apply(to: &snapshot)
+        try self.snapshotValue.withLock { current in
+            var updated = current
+            for mutation in mutations {
+                try mutation.apply(to: &updated)
+            }
+            current = updated
+            return updated
         }
-        self.snapshotValue = snapshot
-        return snapshot
     }
 }
