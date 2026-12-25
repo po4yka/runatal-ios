@@ -222,7 +222,7 @@ extension TranslationResult {
     func withEngineVersion(_ engineVersion: String) -> TranslationResult {
         TranslationResult(
             sourceText: sourceText,
-            script: request.script,
+            script: script,
             fidelity: fidelity,
             derivationKind: derivationKind,
             historicalStage: historicalStage,
@@ -251,7 +251,7 @@ extension TranslationResult {
     func with(engineVersion: String, datasetVersion: String) -> TranslationResult {
         TranslationResult(
             sourceText: sourceText,
-            script: request.script,
+            script: script,
             fidelity: fidelity,
             derivationKind: derivationKind,
             historicalStage: historicalStage,
