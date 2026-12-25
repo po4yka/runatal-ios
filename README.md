@@ -1,6 +1,6 @@
-# RunicQuotes
+# Runatal
 
-RunicQuotes is an iOS app for reading and saving quotes in Elder Futhark, Younger Futhark, and Tolkien-inspired Cirth. The app ships both direct transliteration and an offline, evidence-backed historical translation flow, plus a WidgetKit extension that stays transliteration-first.
+Runatal is an iOS reader for Elder Futhark, Younger Futhark, and Tolkien-inspired Cirth. The Xcode project, schemes, and Swift package keep the name `RunicQuotes`.
 
 ## Current Baseline
 
@@ -39,12 +39,11 @@ xcodebuild -scheme RunicQuotes \
 
 ## What Ships
 
-- Direct transliteration for Elder Futhark, Younger Futhark, and Cirth
-- Historical translation mode with strict, readable, and decorative fidelity
-- Evidence tiers, provenance, token breakdowns, and source-language guidance
-- Home and Share surfaces that prefer cached structured translations when available
-- Home Screen and Lock Screen widgets backed by the shared SwiftData store
-- Three bundled runic fonts and theme-driven SwiftUI presentation
+- **Read** opens a passage on first launch. Inspect its runes, check the source, save a bookmark, or share a page.
+- **Library** keeps search, bookmarks, collections, packs, the quote editor, and the archive together.
+- **Studio** separates transliteration from offline historical translation. Check the evidence and source for each result.
+- **Runes** lets you find a sign by name, number, sound, meaning, glyph, or code point.
+- **Settings** opens from each tab. Choose the script, font, and colors. Set a daily reminder or preview the six widget sizes.
 
 ## Repository Layout
 

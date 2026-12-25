@@ -32,6 +32,61 @@ struct SearchViewModelTests {
     }
 
     @Test
+    func emptyAndWhitespaceQueriesRestoreTheLibraryAndClearCollectionScope() async throws {
+        let repository = TestQuoteRepository()
+        let first = TestSupport.makeQuoteRecord(text: "Morning light", collection: .stoic)
+        let second = TestSupport.makeQuoteRecord(text: "Another morning", collection: .motivation)
+        repository.allQuotesValue = [first, second]
+        let viewModel = try SearchViewModel(
+            quoteProvider: QuoteProvider(modelContainer: TestSupport.makeModelContainer(), repositoryFactory: { _ in repository }),
+        )
+        viewModel.onAppear()
+        #expect(await TestSupport.eventually { !viewModel.state.isLoading })
+        #expect(viewModel.state.filteredQuotes.map(\.id) == [first.id, second.id])
+
+        viewModel.updateSearchText(" morning ")
+        viewModel.updateSelectedCollection(.stoic)
+        #expect(viewModel.state.filteredQuotes.map(\.id) == [first.id])
+
+        viewModel.updateSearchText(" \n ")
+        #expect(!viewModel.state.isSearchActive)
+        #expect(viewModel.state.selectedCollection == nil)
+        #expect(viewModel.state.filteredQuotes.map(\.id) == [first.id, second.id])
+
+        viewModel.updateSearchText("missing")
+        #expect(viewModel.state.filteredQuotes.isEmpty)
+        viewModel.clearSearch()
+        #expect(viewModel.state.filteredQuotes.map(\.id) == [first.id, second.id])
+    }
+
+    @Test
+    func retryKeepsQueryAndCollectionAfterFailedLoad() async throws {
+        let repository = TestQuoteRepository()
+        repository.allQuotesError = TestError(message: "Unable to read quotes")
+        let viewModel = try SearchViewModel(
+            quoteProvider: QuoteProvider(modelContainer: TestSupport.makeModelContainer(), repositoryFactory: { _ in repository }),
+        )
+        viewModel.updateSearchText("road")
+        viewModel.updateSelectedCollection(.tolkien)
+        viewModel.onAppear()
+        #expect(await TestSupport.eventually { viewModel.state.errorMessage != nil })
+
+        let match = TestSupport.makeQuoteRecord(text: "The road", collection: .tolkien)
+        repository.allQuotesError = nil
+        repository.allQuotesValue = [
+            match,
+            TestSupport.makeQuoteRecord(text: "The road", collection: .motivation),
+            TestSupport.makeQuoteRecord(text: "The hill", collection: .tolkien),
+        ]
+        viewModel.onAppear()
+        #expect(await TestSupport.eventually { !viewModel.state.isLoading })
+        #expect(viewModel.state.errorMessage == nil)
+        #expect(viewModel.state.searchText == "road")
+        #expect(viewModel.state.selectedCollection == .tolkien)
+        #expect(viewModel.state.filteredQuotes.map(\.id) == [match.id])
+    }
+
+    @Test
     func reappearanceRefreshesCreatedEditedAndDeletedSearchResults() async throws {
         let context = try TestSupport.makeModelContext()
         let repository = SwiftDataQuoteRepository(modelContext: context)

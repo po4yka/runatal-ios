@@ -34,13 +34,9 @@ private enum QuoteViewPreviewFactory {
                 onSaved: onSaved,
             )
         },
-        translationViewBuilder: TranslationViewBuilder {
-            TranslationView(viewModel: TranslationViewModel.preview())
-        },
     )
     .modelContainer(for: [Quote.self, UserPreferences.self], inMemory: true)
     .environmentObject(ReadingAppearanceController.preview())
-    .environmentObject(QuoteNavigationCoordinator.preview())
     .environmentObject(FeatureDiscoveryController.preview())
     .environmentObject(QuoteNavigationCoordinator.preview())
 }
@@ -54,9 +50,6 @@ private enum QuoteViewPreviewFactory {
                 mode: mode,
                 onSaved: onSaved,
             )
-        },
-        translationViewBuilder: TranslationViewBuilder {
-            TranslationView(viewModel: TranslationViewModel.preview())
         },
     )
     .modelContainer(QuoteViewPreviewFactory.sampleContainer())

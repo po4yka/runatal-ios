@@ -8,7 +8,6 @@
 import Foundation
 import NeedleFoundation
 import SwiftData
-import SwiftUI
 
 // swiftlint:disable unused_declaration
 private let needleDependenciesHash: String? = nil
@@ -31,16 +30,6 @@ private func parent1(_ component: NeedleFoundation.Scope) -> NeedleFoundation.Sc
     /// ^->AppRootComponent->SearchFeatureComponent
     private func factory5b6926d7d46659905e20e3b0c44298fc1c149afb(_ component: NeedleFoundation.Scope) -> AnyObject {
         SearchFeatureDependencye312343aefab9521cd19Provider()
-    }
-
-    private class SavedFeatureDependencye73729eafef9ca22fb1cProvider: SavedFeatureDependency {
-
-        init() {}
-    }
-
-    /// ^->AppRootComponent->SavedFeatureComponent
-    private func factory921aaa366689b23dbf9ee3b0c44298fc1c149afb(_ component: NeedleFoundation.Scope) -> AnyObject {
-        SavedFeatureDependencye73729eafef9ca22fb1cProvider()
     }
 
     private class SettingsFeatureDependencyb6f25144cccb31684b26Provider: SettingsFeatureDependency {
@@ -98,10 +87,6 @@ private func parent1(_ component: NeedleFoundation.Scope) -> NeedleFoundation.Sc
         public func registerItems() {}
     }
 
-    extension SavedFeatureComponent: NeedleFoundation.Registration {
-        public func registerItems() {}
-    }
-
     extension SettingsFeatureComponent: NeedleFoundation.Registration {
         public func registerItems() {}
     }
@@ -141,7 +126,6 @@ private func registerProviderFactory(_ componentPath: String, _ factory: @escapi
 
     @inline(never) private func register1() {
         registerProviderFactory("^->AppRootComponent->SearchFeatureComponent", factory5b6926d7d46659905e20e3b0c44298fc1c149afb)
-        registerProviderFactory("^->AppRootComponent->SavedFeatureComponent", factory921aaa366689b23dbf9ee3b0c44298fc1c149afb)
         registerProviderFactory("^->AppRootComponent->SettingsFeatureComponent", factory91ef58959d1a9ee25ee4e3b0c44298fc1c149afb)
         registerProviderFactory("^->AppRootComponent->CreateEditQuoteFeatureComponent", factory02806c742bb60fdf33e8e3b0c44298fc1c149afb)
         registerProviderFactory("^->AppRootComponent->QuoteFeatureComponent", factory6223a91e1d782f20e83be3b0c44298fc1c149afb)

@@ -6,402 +6,244 @@
 //
 
 import Combine
-import SwiftData
 import SwiftUI
-#if canImport(UIKit)
-    import UIKit
-#endif
-#if canImport(AppKit)
-    import AppKit
-#endif
+import TipKit
 
-// swiftlint:disable type_body_length
-/// Main view for displaying runic quotes
 struct QuoteView: View {
-    // MARK: - Properties
-
-    private static let shouldOpenTranslationOnLaunchForUITests =
-        ProcessInfo.processInfo.environment["UI_TEST_OPEN_TRANSLATION"] == "1"
-
     @StateObject private var viewModel: QuoteViewModel
-    @State private var didInitialize = false
-    @State private var isRouteConsumerReady = false
-    @State private var showQuoteSource = false
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var scriptMorphTask: Task<Void, Never>?
-    @State private var showShareView = false
-    @State private var showCreateQuote = false
-    @State private var showCreateChoices = false
-    @State private var showTranslationView = false
-    @State private var showActionsSheet = false
-    @State private var showDeleteConfirmation = false
-    @State private var editingQuoteRecord: QuoteRecord?
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.runicTheme) private var runicTheme
+    @Environment(\.dynamicTypeSize) private var size
     @EnvironmentObject private var navigationCoordinator: QuoteNavigationCoordinator
-    @EnvironmentObject private var homeAccessoryController: HomeAccessoryController
     @EnvironmentObject private var featureDiscoveryController: FeatureDiscoveryController
+    @State private var isVisible = false
+    @State private var didOpenPassage = false
+    @State private var showShare = false
+    @State private var showInspector = false
+    @State private var showDeleteConfirmation = false
+    @State private var editingQuote: QuoteRecord?
+
+    private let passageID: UUID?
     private let createEditQuoteViewBuilder: CreateEditQuoteViewBuilder
-    private let translationViewBuilder: TranslationViewBuilder
 
-    // MARK: - Initialization
-
-    init(
-        viewModel: QuoteViewModel,
-        createEditQuoteViewBuilder: CreateEditQuoteViewBuilder,
-        translationViewBuilder: TranslationViewBuilder,
-    ) {
+    init(viewModel: QuoteViewModel, passageID: UUID? = nil, createEditQuoteViewBuilder: CreateEditQuoteViewBuilder) {
         _viewModel = StateObject(wrappedValue: viewModel)
+        self.passageID = passageID
         self.createEditQuoteViewBuilder = createEditQuoteViewBuilder
-        self.translationViewBuilder = translationViewBuilder
     }
 
-    // MARK: - Body
+    private var state: QuoteUiState { self.viewModel.state }
+    private var palette: AppThemePalette { .themed(self.runicTheme, for: self.colorScheme) }
 
     var body: some View {
-        self.presentedContent
-    }
-
-    private var lifecycleAwareContent: some View {
-        self.rootContent
-            .task {
-                self.viewModel.onAppear()
-                self.isRouteConsumerReady = true
-                self.openPendingQuoteIfReady()
-                guard !self.didInitialize else { return }
-                self.didInitialize = true
-                if Self.shouldOpenTranslationOnLaunchForUITests {
-                    self.showTranslationView = true
-                }
-            }
-            .onChange(of: self.viewModel.state.currentScript) { _, _ in
-                self.startScriptMorphTransition()
-            }
-            .onChange(of: self.scenePhase) { _, phase in
-                if phase == .active {
-                    self.viewModel.onCalendarDayChanged()
-                }
-            }
-            .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
-                self.viewModel.onCalendarDayChanged()
-            }
-            .onReceive(NotificationCenter.default.publisher(for: .preferencesDidChange).receive(on: RunLoop.main)) { notification in
-                if let collection = notification.userInfo?["collection"] as? QuoteCollection {
-                    self.viewModel.onCollectionChanged(collection)
-                } else {
-                    self.viewModel.onPreferencesChanged()
-                }
-            }
-            .onReceive(self.navigationCoordinator.$pendingRequest.receive(on: RunLoop.main)) { _ in self.openPendingQuoteIfReady() }
-            .onReceive(NotificationCenter.default.publisher(for: .loadNextQuote)) { _ in
-                self.handleNextQuoteTriggered()
-            }
-            .onReceive(NotificationCenter.default.publisher(for: .libraryDidChange).receive(on: RunLoop.main)) { _ in
-                self.viewModel.onLibraryChanged()
-            }
-            .onReceive(NotificationCenter.default.publisher(for: .translationCacheUpdated).receive(on: RunLoop.main)) { notification in
-                let quoteID = notification.userInfo?["quoteID"] as? UUID
-                self.viewModel.onTranslationCacheUpdated(for: quoteID)
-            }
-            .onChange(of: self.viewModel.state.currentCollection) { _, _ in
-                self.syncHomeAccessory()
-            }
-            .onChange(of: self.viewModel.state.currentScript) { _, _ in
-                self.syncHomeAccessory()
-            }
-            .onChange(of: self.viewModel.state.latinText) { _, _ in
-                self.syncHomeAccessory()
-            }
-    }
-
-    private var chromeContent: some View {
-        self.lifecycleAwareContent
-            .onDisappear {
-                self.isRouteConsumerReady = false
-                self.viewModel.onDisappear()
-                self.scriptMorphTask?.cancel()
-                self.scriptMorphTask = nil
-                self.homeAccessoryController.hide()
-                self.featureDiscoveryController.updateHomeQuoteReady(false)
-            }
-            .navigationTitle("Home")
+        self.reader
+            .background(self.palette.background.ignoresSafeArea())
+            .tint(self.palette.accent)
         #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
         #endif
             .toolbar {
-                QuoteToolbar(
-                    currentCollection: self.viewModel.state.currentCollection,
-                    palette: self.palette,
-                    openCreateChoices: { self.showCreateChoices = true },
-                )
-            }
-    }
-
-    private var presentedContent: some View {
-        self.chromeContent
-            .sheet(isPresented: self.$showShareView) {
-                NavigationStack {
-                    ShareQuoteView(
-                        runicText: self.viewModel.state.runicText,
-                        latinText: self.viewModel.state.latinText,
-                        author: self.viewModel.state.author,
-                        script: self.viewModel.state.currentScript,
-                        font: self.viewModel.state.currentFont,
-                        presentationSource: self.viewModel.state.runicPresentationSource,
-                        evidenceTier: self.viewModel.state.runicEvidenceTier,
-                        primarySourceLabel: self.viewModel.state.runicPrimarySourceLabel,
-                        warnings: self.viewModel.state.runicWarnings,
-                        isRunicRenderingAvailable: self.viewModel.state.isRunicRenderingAvailable,
-                    )
-                }
-            }
-            .sheet(isPresented: self.$showCreateQuote) {
-                NavigationStack {
-                    self.createEditQuoteViewBuilder.makeView(mode: .create, onSaved: { id in
-                        self.navigationCoordinator.openQuote(id: id, script: nil, mode: nil, collection: nil)
-                    })
-                }
-            }
-            .sheet(isPresented: self.$showTranslationView) {
-                NavigationStack {
-                    self.translationViewBuilder.makeView()
-                }
-            }
-            .confirmationDialog("Create quote", isPresented: self.$showCreateChoices, titleVisibility: .visible) {
-                Button(String(localized: "translation.menu.newQuote"), action: self.openQuoteEditor)
-                Button(String(localized: "translation.menu.translate"), action: self.openTranslation)
-                Button("Cancel", role: .cancel) {}
-            }
-            .confirmationDialog(
-                "Current passage",
-                isPresented: self.$showActionsSheet,
-                titleVisibility: .visible,
-            ) {
-                ForEach(self.availableQuoteActions) { action in
-                    Button(action.title, role: action.isDestructive ? .destructive : nil) {
-                        self.handleQuoteAction(action)
+                if self.passageID == nil {
+                    ToolbarItem(placement: .navigation) {
+                        self.collectionMenu
                     }
+                    .sharedBackgroundVisibility(.hidden)
                 }
-            } message: {
-                Text("Choose how this quote should be handled.")
+                ToolbarItemGroup(placement: .primaryAction) {
+                    if self.state.currentQuoteID != nil, self.state.errorMessage == nil { self.more }
+                    ReaderSettingsButton()
+                }
             }
-            .sheet(item: self.$editingQuoteRecord) { record in
+            .sheet(isPresented: self.$showShare) {
+                NavigationStack { self.share }
+            }
+            .sheet(isPresented: self.$showInspector) {
+                PassageRunesView(state: self.state, palette: self.palette)
+            }
+            .sheet(item: self.$editingQuote) { record in
                 NavigationStack {
-                    self.createEditQuoteViewBuilder.makeView(mode: .edit(record), onSaved: { id in
-                        self.navigationCoordinator.openQuote(id: id, script: nil, mode: nil, collection: nil)
-                    })
+                    self.createEditQuoteViewBuilder.makeView(mode: .edit(record), onSaved: self.viewModel.onQuoteSaved)
                 }
             }
-            .alert("Delete Quote?", isPresented: self.$showDeleteConfirmation) {
+            .alert("Delete quote?", isPresented: self.$showDeleteConfirmation) {
                 Button("Cancel", role: .cancel) {}
-                Button("Delete", role: .destructive) {
-                    self.viewModel.deleteCurrentQuote()
-                }
+                Button("Delete", role: .destructive, action: self.viewModel.deleteCurrentQuote)
             } message: {
-                Text("This will move the quote to your archive. You can restore it later from Settings > Archive.")
+                Text("You can restore this passage from the archive in Library.")
             }
-            .task(id: self.viewModel.state.currentQuoteID) {
-                self.syncHomeAccessory()
-                self.featureDiscoveryController.updateHomeQuoteReady(self.viewModel.state.currentQuoteID != nil)
-            }
-    }
-
-    private var rootContent: some View {
-        ZStack {
-            LiquidContentScaffold(
-                palette: self.palette,
-                scrollEnabled: !self.viewModel.state.isLoading && self.viewModel.state.errorMessage == nil,
-                showBackgroundExtension: true,
-            ) {
-                if self.viewModel.state.isLoading {
-                    QuoteLoadingView(palette: self.palette)
-                        .frame(maxWidth: .infinity, minHeight: 480, alignment: .center)
-                } else if let error = viewModel.state.errorMessage {
-                    QuoteErrorView(message: error, palette: self.palette) {
-                        self.viewModel.refresh()
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 480, alignment: .center)
-                } else {
-                    self.quoteContentView
+            .task {
+                self.isVisible = true
+                self.viewModel.onAppear()
+                if let passageID, !self.didOpenPassage {
+                    self.didOpenPassage = true
+                    self.viewModel.showQuote(withID: passageID)
                 }
+                self.consumeRoute()
             }
-
-            RunicAtmosphere(script: self.viewModel.state.currentScript)
-                .ignoresSafeArea()
-                .opacity(0.045)
-                .allowsHitTesting(false)
-        }
+            .onDisappear {
+                self.isVisible = false
+                self.viewModel.onDisappear()
+                if self.passageID == nil { self.featureDiscoveryController.updateHomeQuoteReady(false) }
+            }
     }
 
-    private var palette: AppThemePalette {
-        .themed(self.runicTheme, for: self.colorScheme)
+    private var reader: some View {
+        self.page
+            .onChange(of: self.scenePhase) { _, phase in
+                if phase == .active { self.viewModel.onCalendarDayChanged() }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
+                self.viewModel.onCalendarDayChanged()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .preferencesDidChange).receive(on: RunLoop.main)) { _ in
+                self.viewModel.onPreferencesChanged()
+            }
+            .onReceive(self.navigationCoordinator.$pendingRequest.receive(on: RunLoop.main)) { _ in self.consumeRoute() }
+            .onReceive(NotificationCenter.default.publisher(for: .libraryDidChange).receive(on: RunLoop.main)) { _ in
+                self.viewModel.onLibraryChanged()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .translationCacheUpdated).receive(on: RunLoop.main)) { notification in
+                self.viewModel.onTranslationCacheUpdated(for: notification.userInfo?["quoteID"] as? UUID)
+            }
+            .task(id: self.state.currentQuoteID) {
+                if self.passageID == nil { self.featureDiscoveryController.updateHomeQuoteReady(self.state.currentQuoteID != nil) }
+            }
     }
 
-    private var decorativeGlyph: String {
-        switch self.viewModel.state.currentScript {
-        case .elder: "\u{16A0}"
-        case .younger: "\u{16A2}"
-        case .cirth: "\u{E0B9}"
-        }
-    }
-
-    private var availableQuoteActions: [QuoteAction] {
-        [
-            .share,
-            self.viewModel.state.isCurrentQuoteSaved ? .removeFromFavorites : .addToFavorites,
-            .addToCollection,
-            .copyText,
-            .edit,
-            .hide,
-            .delete,
-        ]
-    }
-
-    // MARK: - Quote Content
-
-    private var quoteContentView: some View {
-        VStack(spacing: DesignTokens.Spacing.xl) {
-            HeroHeader(
-                eyebrow: "Home",
-                title: "Reading",
-                subtitle: "One passage, one quiet focal point.",
-                meta: [
-                    self.viewModel.state.currentCollection.displayName,
-                    self.viewModel.state.currentScript.displayName,
-                    self.viewModel.state.currentReadingMode.displayName,
-                ],
-                palette: self.palette,
-            )
-
-            self.homeChrome
-
-            QuoteCardSectionView(
-                runicText: self.viewModel.state.runicText,
-                presentationSource: self.viewModel.state.runicPresentationSource,
-                evidenceTier: self.viewModel.state.runicEvidenceTier,
-                primarySourceLabel: self.viewModel.state.runicPrimarySourceLabel,
-                latinText: self.viewModel.state.latinText,
-                author: self.viewModel.state.author,
-                script: self.viewModel.state.currentScript,
-                font: self.viewModel.state.currentFont,
-                warnings: self.viewModel.state.runicWarnings,
-                isRunicRenderingAvailable: self.viewModel.state.isRunicRenderingAvailable,
-                decorativeGlyph: self.decorativeGlyph,
-                palette: self.palette,
-                isScriptMorphing: self.scriptMorphTask != nil && !self.reduceMotion,
-                isSaved: self.viewModel.state.isCurrentQuoteSaved,
-                tipRefreshID: self.featureDiscoveryController.refreshID,
-                onNextQuote: {
-                    self.handleNextQuoteTriggered()
-                },
-                onToggleSave: {
-                    self.handleSaveTriggered()
-                },
-                onShowActions: {
-                    Haptics.trigger(.saveOrShare)
-                    self.showActionsSheet = true
-                },
-            )
-            SavedAssessmentSourcesButton(artifact: self.viewModel.state.savedTranslationArtifact)
-            if let source = self.viewModel.state.quoteSource, !source.isEmpty {
-                Button("Passage source", systemImage: "book.closed") { self.showQuoteSource = true }
-                    .accessibilityIdentifier("quote_source_button")
-                    .sheet(isPresented: self.$showQuoteSource) { QuoteSourceSheet(source: source) }
+    @ViewBuilder
+    private var page: some View {
+        if let message = self.state.errorMessage {
+            ContentUnavailableView {
+                Label("Could not open passage", systemImage: "book.closed")
+            } description: { Text(message) } actions: {
+                Button("Try again", action: self.viewModel.onAppear)
+                Button("Read all collections") { self.viewModel.onCollectionChanged(.all) }
             }
-            if self.viewModel.state.currentScript == .cirth {
-                Text("Cirth uses private-use characters. Copied text needs a compatible font; image sharing preserves its appearance.")
-                    .font(.caption)
-            }
-        }
-    }
-
-    private var homeChrome: some View {
-        VStack(spacing: DesignTokens.Spacing.md) {
-            QuoteScriptPickerView(
-                palette: self.palette,
-                selectedScript: self.viewModel.state.currentScript,
-            ) { newScript in
-                Haptics.trigger(.scriptSwitch)
-                self.viewModel.onScriptChanged(newScript)
-            }
-
-            CollectionCoverCarousel(
-                covers: self.viewModel.state.collectionCovers,
-                selectedCollection: self.viewModel.state.currentCollection,
-                script: self.viewModel.state.currentScript,
-                font: self.viewModel.state.currentFont,
-                palette: self.palette,
-            ) { collection in
-                guard collection != self.viewModel.state.currentCollection else { return }
-                Haptics.trigger(.scriptSwitch)
-                self.viewModel.onCollectionChanged(collection)
-            }
-
-            Button {
-                NotificationCenter.default.post(
-                    name: .switchToTab,
-                    object: nil,
-                    userInfo: ["tab": AppTab.search],
-                )
-            } label: {
-                LiquidCard(
-                    palette: self.palette,
-                    role: .chrome,
-                    cornerRadius: DesignTokens.CornerRadius.xl,
-                    shadowRadius: DesignTokens.Elevation.chrome,
-                    contentPadding: DesignTokens.Spacing.md,
-                    interactive: true,
-                ) {
-                    HStack(spacing: DesignTokens.Spacing.sm) {
-                        Image(systemName: "magnifyingglass")
-                            .foregroundStyle(self.palette.subtleAccentText)
-
-                        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
-                            Text("Search the library")
-                                .font(DesignTokens.Typography.bodyLarge)
-                                .foregroundStyle(self.palette.textPrimary)
-
-                            Text("Move into the dedicated Search tab for authors, fragments, and collections.")
-                                .font(DesignTokens.Typography.listMeta)
-                                .foregroundStyle(self.palette.textTertiary)
+        } else if self.state.currentQuoteID == nil {
+            ProgressView("Opening passage")
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            VStack(spacing: 0) {
+                GeometryReader { geometry in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 0) {
+                            self.byline
+                            Spacer(minLength: DesignTokens.Spacing.lg)
+                            QuoteCardSectionView(state: self.state, palette: self.palette)
+                                .padding(.horizontal, DesignTokens.Spacing.xl)
+                            Spacer(minLength: DesignTokens.Spacing.md)
+                            if !self.size.isAccessibilitySize, geometry.size.height > 440, self.state.runicText.count < 115 {
+                                CoastEngraving(palette: self.palette)
+                                    .frame(maxHeight: 200)
+                            }
                         }
-
-                        Spacer()
-
-                        Image(systemName: "arrow.right")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(self.palette.subtleAccentText)
+                        .frame(minHeight: geometry.size.height)
+                        .frame(maxWidth: 640)
+                        .frame(maxWidth: .infinity)
                     }
+                    .id(self.state.currentQuoteID)
                 }
+                PassageActions(viewModel: self.viewModel, palette: self.palette, showShare: self.$showShare, showInspector: self.$showInspector)
+                    .frame(maxWidth: 640)
             }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("home_open_search_button")
         }
-        .padding(.horizontal, DesignTokens.Spacing.md)
     }
 
-    private func syncHomeAccessory() {
-        guard self.didInitialize else { return }
-        self.homeAccessoryController.update(
-            collection: self.viewModel.state.currentCollection,
-            script: self.viewModel.state.currentScript,
-            caption: self.viewModel.state.author.isEmpty ? "Continue reading" : self.viewModel.state.author,
+    private var byline: some View {
+        let layout = self.size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout())
+        return layout {
+            ScriptMenu(selectedScript: Binding(get: { self.state.currentScript }, set: self.viewModel.onScriptChanged), identifier: "quote_script_selector")
+            if !self.size.isAccessibilitySize { Spacer(minLength: DesignTokens.Spacing.xs) }
+            Text(self.state.renderingLabel)
+                .font(.footnote.weight(.medium))
+                .multilineTextAlignment(self.size.isAccessibilitySize ? .leading : .trailing)
+                .foregroundStyle(self.palette.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("quote_rendering_method")
+        }
+        .padding(.horizontal, DesignTokens.Spacing.xl)
+    }
+
+    private var collectionMenu: some View {
+        Menu {
+            Picker("Reading mode", selection: Binding(get: { self.state.currentReadingMode }, set: { mode in
+                if mode == .daily { self.viewModel.refresh() } else { self.viewModel.onNextQuoteTapped() }
+            })) {
+                ForEach(WidgetMode.allCases) { mode in
+                    Text(mode.displayName).tag(mode)
+                }
+            }
+            .pickerStyle(.inline)
+            Picker("Collection", selection: Binding(get: { self.state.currentCollection }, set: self.viewModel.onCollectionChanged)) {
+                ForEach(QuoteCollection.allCases) { item in
+                    Text(item.displayName).tag(item)
+                }
+            }
+        } label: {
+            HStack(spacing: DesignTokens.Spacing.xxs) {
+                Text(self.state.currentCollection == .all ? "Runatal" : self.state.currentCollection.displayName)
+                    .font(.system(.title, design: .serif, weight: .semibold))
+                Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
+            }
+            .foregroundStyle(self.palette.textPrimary)
+        }
+        .accessibilityLabel("Reading collection")
+        .accessibilityValue("\(self.state.currentCollection.displayName), \(self.state.currentReadingMode.displayName)")
+        .accessibilityIdentifier("quote_collection_menu")
+    }
+
+    private var more: some View {
+        Menu("Passage actions", systemImage: "ellipsis") {
+            QuoteCopyMenu(
+                runicText: self.state.runicText,
+                latinText: self.state.latinText,
+                author: self.state.author,
+                script: self.state.currentScript,
+                presentationSource: self.state.runicPresentationSource,
+                evidenceTier: self.state.runicEvidenceTier,
+                primarySourceLabel: self.state.runicPrimarySourceLabel,
+                warnings: self.state.runicWarnings,
+                isRunicRenderingAvailable: self.state.isRunicRenderingAvailable,
+                passageSource: self.state.quoteSource,
+            )
+            Menu("Move to collection", systemImage: "folder") {
+                ForEach(QuoteCollection.allCases.filter { $0 != .all }) { collection in
+                    let selected = self.viewModel.currentQuoteRecord()?.collection == collection
+                    Button(collection.displayName, systemImage: selected ? "checkmark" : "folder") {
+                        self.viewModel.moveCurrentQuote(to: collection)
+                    }
+                    .disabled(selected)
+                }
+            }
+            Button("Edit quote", systemImage: "pencil") { self.editingQuote = self.viewModel.currentQuoteRecord() }
+            Divider()
+            Button("Hide in archive", systemImage: "eye.slash", action: self.viewModel.hideCurrentQuote)
+            Button("Delete quote", systemImage: "trash", role: .destructive) { self.showDeleteConfirmation = true }
+        }
+        .accessibilityIdentifier("quote_actions_button")
+    }
+
+    private var share: some View {
+        ShareQuoteView(
+            runicText: self.state.runicText,
+            latinText: self.state.latinText,
+            author: self.state.author,
+            script: self.state.currentScript,
+            font: self.state.currentFont,
+            presentationSource: self.state.runicPresentationSource,
+            evidenceTier: self.state.runicEvidenceTier,
+            primarySourceLabel: self.state.runicPrimarySourceLabel,
+            warnings: self.state.runicWarnings,
+            isRunicRenderingAvailable: self.state.isRunicRenderingAvailable,
+            passageSource: self.state.quoteSource,
         )
     }
 
-    private func openQuoteEditor() {
-        self.showCreateChoices = false
-        self.showCreateQuote = true
-    }
-
-    private func openTranslation() {
-        self.showCreateChoices = false
-        self.showTranslationView = true
-    }
-
-    private func openPendingQuoteIfReady() {
-        guard self.isRouteConsumerReady, let request = self.navigationCoordinator.consumePendingRequest() else { return }
+    private func consumeRoute() {
+        guard self.passageID == nil, self.isVisible, let request = self.navigationCoordinator.consumePendingRequest() else { return }
+        self.showShare = false
+        self.showInspector = false
         self.viewModel.onOpenQuoteDeepLink(
             quoteID: request.id,
             scriptRaw: request.script?.rawValue,
@@ -409,82 +251,4 @@ struct QuoteView: View {
             collectionRaw: request.collection?.rawValue,
         )
     }
-
-    // MARK: - Script Morph Animation
-
-    private func startScriptMorphTransition() {
-        self.scriptMorphTask?.cancel()
-        guard !self.reduceMotion else {
-            self.scriptMorphTask = nil
-            return
-        }
-        // The animation and its task share one lifetime. Clearing the task on
-        // disappearance also restores the rune opacity, scale and sharpness.
-        let transition = Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(90))
-            guard !Task.isCancelled else { return }
-            withAnimation(.easeInOut(duration: 0.22)) {
-                self.scriptMorphTask = nil
-            }
-        }
-        withAnimation(.easeOut(duration: 0.08)) {
-            self.scriptMorphTask = transition
-        }
-    }
-
-    private func copyCurrentQuote() {
-        let payload = "\(viewModel.state.latinText)\n— \(self.viewModel.state.author)"
-
-        #if canImport(UIKit)
-            UIPasteboard.general.string = payload
-        #elseif canImport(AppKit)
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(payload, forType: .string)
-        #endif
-    }
-
-    // MARK: - Quote Actions
-
-    private func handleNextQuoteTriggered() {
-        Haptics.trigger(.newQuote)
-        self.viewModel.onNextQuoteTapped()
-        FeatureDiscoveryEvents.homeAdvancedQuote.sendDonation()
-        HomeNextQuoteTip().invalidate(reason: .actionPerformed)
-        self.featureDiscoveryController.recordHomeQuoteAdvanced()
-    }
-
-    private func handleSaveTriggered() {
-        let wasSaved = self.viewModel.state.isCurrentQuoteSaved
-        Haptics.trigger(.saveOrShare)
-        self.viewModel.onToggleSaveTapped()
-
-        guard !wasSaved else { return }
-        FeatureDiscoveryEvents.homeSavedQuote.sendDonation()
-        HomeSaveQuoteTip().invalidate(reason: .actionPerformed)
-        self.featureDiscoveryController.recordHomeQuoteSaved()
-    }
-
-    private func handleQuoteAction(_ action: QuoteAction) {
-        switch action {
-        case .share:
-            self.showShareView = true
-        case .addToFavorites, .removeFromFavorites:
-            self.handleSaveTriggered()
-        case .addToCollection:
-            // Currently quotes belong to one collection set at creation.
-            // Open edit flow so the user can change the collection.
-            self.editingQuoteRecord = self.viewModel.currentQuoteRecord()
-        case .copyText:
-            self.copyCurrentQuote()
-        case .edit:
-            self.editingQuoteRecord = self.viewModel.currentQuoteRecord()
-        case .hide:
-            self.viewModel.hideCurrentQuote()
-        case .delete:
-            self.showDeleteConfirmation = true
-        }
-    }
-
 }
-
-// swiftlint:enable type_body_length

@@ -5,6 +5,7 @@
 //  Created by Claude on 13.03.26.
 //
 
+import Foundation
 import NeedleFoundation
 
 protocol QuoteFeatureDependency: Dependency {}
@@ -15,7 +16,6 @@ final class QuoteFeatureComponent: Component<QuoteFeatureDependency> {
     private let translationProvider: TranslationProvider
     private let preferencesRepository: SwiftDataUserPreferencesRepository
     private let createEditQuoteViewBuilder: CreateEditQuoteViewBuilder
-    private let translationViewBuilder: TranslationViewBuilder
 
     init(
         parent: Scope,
@@ -23,31 +23,31 @@ final class QuoteFeatureComponent: Component<QuoteFeatureDependency> {
         translationProvider: TranslationProvider,
         preferencesRepository: SwiftDataUserPreferencesRepository,
         createEditQuoteViewBuilder: CreateEditQuoteViewBuilder,
-        translationViewBuilder: TranslationViewBuilder,
     ) {
         self.quoteProvider = quoteProvider
         self.translationProvider = translationProvider
         self.preferencesRepository = preferencesRepository
         self.createEditQuoteViewBuilder = createEditQuoteViewBuilder
-        self.translationViewBuilder = translationViewBuilder
         super.init(parent: parent)
     }
 
     var viewModel: QuoteViewModel {
-        shared {
-            QuoteViewModel(
-                quoteProvider: self.quoteProvider,
-                translationProvider: self.translationProvider,
-                preferencesRepository: self.preferencesRepository,
-            )
-        }
+        shared { self.makeViewModel() }
     }
 
-    func view() -> QuoteView {
+    private func makeViewModel() -> QuoteViewModel {
+        QuoteViewModel(
+            quoteProvider: self.quoteProvider,
+            translationProvider: self.translationProvider,
+            preferencesRepository: self.preferencesRepository,
+        )
+    }
+
+    func view(passageID: UUID? = nil) -> QuoteView {
         QuoteView(
-            viewModel: self.viewModel,
+            viewModel: passageID == nil ? self.viewModel : self.makeViewModel(),
+            passageID: passageID,
             createEditQuoteViewBuilder: self.createEditQuoteViewBuilder,
-            translationViewBuilder: self.translationViewBuilder,
         )
     }
 }

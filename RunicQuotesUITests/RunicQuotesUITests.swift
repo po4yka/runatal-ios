@@ -29,11 +29,9 @@ final class RunicQuotesUITests: RunicQuotesUITestCase {
         let tabBar = app.tabBars.firstMatch
         XCTAssertTrue(tabBar.exists, "Tab bar should exist")
 
-        let homeTab = self.tabButton(in: app, identifier: "home_tab", labels: ["Home"])
-        let settingsTab = self.tabButton(in: app, identifier: "settings_tab", labels: ["Settings"])
-
-        XCTAssertTrue(homeTab.exists, "Home tab should exist")
-        XCTAssertTrue(settingsTab.exists, "Settings tab should exist")
+        for (id, label) in [("home_tab", "Read"), ("search_tab", "Library"), ("studio_tab", "Studio"), ("runes_tab", "Runes")] {
+            XCTAssertTrue(self.tabButton(in: app, identifier: id, labels: [label]).exists)
+        }
     }
 
     // MARK: - Quote View Tests
@@ -46,22 +44,25 @@ final class RunicQuotesUITests: RunicQuotesUITestCase {
     func testScriptSelectorExists() {
         let app = self.requireApp()
         self.waitForQuoteCard(in: app)
+        let menu = app.descendants(matching: .any)["quote_script_selector"]
+        XCTAssertEqual(menu.value as? String, "Elder Futhark")
+        menu.tap()
         for script in ["ELDER_FUTHARK", "YOUNGER_FUTHARK", "CIRTH"] {
             XCTAssertTrue(app.buttons["script_option_\(script)"].waitForExistence(timeout: 5))
             XCTAssertEqual(app.buttons.matching(identifier: "script_option_\(script)").count, 1)
         }
-        XCTAssertEqual(app.buttons["script_option_ELDER_FUTHARK"].value as? String, "Selected")
+        app.buttons["script_option_ELDER_FUTHARK"].tap()
     }
 
     func testSwitchingScripts() {
         let app = self.requireApp()
         for script in ["YOUNGER_FUTHARK", "CIRTH", "ELDER_FUTHARK"] {
             self.selectHomeScript(in: app, script: script)
-            let widgetNote = app.staticTexts["Widgets follow this alphabet"]
-            XCTAssertTrue(widgetNote.exists)
-            XCTAssertGreaterThan(widgetNote.frame.width, 0)
-            XCTAssertGreaterThanOrEqual(widgetNote.frame.minX, app.frame.minX)
-            XCTAssertLessThanOrEqual(widgetNote.frame.maxX, app.frame.maxX)
+            let inscription = app.staticTexts["runic_text"]
+            XCTAssertTrue(inscription.exists)
+            XCTAssertGreaterThan(inscription.frame.width, 0)
+            XCTAssertGreaterThanOrEqual(inscription.frame.minX, app.frame.minX)
+            XCTAssertLessThanOrEqual(inscription.frame.maxX, app.frame.maxX)
             let attachment = XCTAttachment(screenshot: app.screenshot())
             attachment.name = "Home-\(script)-actual-registered-font"
             attachment.lifetime = .keepAlways
@@ -82,31 +83,53 @@ final class RunicQuotesUITests: RunicQuotesUITestCase {
         XCTAssertTrue(nextButton.exists, "Next button should still exist")
     }
 
-    func testHomeAccessoryShowsItsFullContextAndOpensRandomReading() {
+    func testSingleNextActionKeepsReadingContextAndRevealsTheNewPassage() {
         let app = self.requireApp()
         self.waitForQuoteCard(in: app)
-        let dock = app.otherElements["home_accessory"]
-        XCTAssertTrue(dock.waitForExistence(timeout: 5))
-        let next = dock.buttons["home_accessory_next_quote"]
-        XCTAssertEqual(next.label, "Next Quote")
-        for field in [dock.staticTexts["home_accessory_collection"], dock.staticTexts["home_accessory_context"], next] {
-            XCTAssertTrue(field.exists)
-            XCTAssertGreaterThan(field.frame.height, 0)
-            XCTAssertTrue(dock.frame.contains(field.frame))
-        }
-        XCTAssertTrue(app.frame.contains(dock.frame))
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = "Actual-Home-reading-dock-full-context"
-        attachment.lifetime = .keepAlways
-        self.add(attachment)
-        self.tapElement(next)
-        self.waitForQuoteCard(in: app)
-        XCTAssertTrue(app.staticTexts["Random"].waitForExistence(timeout: 5))
+        let next = app.buttons["quote_next_button"]
+        let context = app.descendants(matching: .any)["quote_collection_menu"]
+        XCTAssertEqual(app.buttons.matching(identifier: "quote_next_button").count, 1)
+        XCTAssertTrue(next.isHittable)
+        XCTAssertTrue(app.frame.contains(next.frame))
+        XCTAssertEqual(context.value as? String, "All, Daily")
+        let original = app.staticTexts["quoteText"].value as? String
+        XCTAssertNotNil(original)
+        next.tap()
+        let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "All, Random"), object: context)
+        XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 5), .completed)
+        XCTAssertNotEqual(app.staticTexts["quoteText"].value as? String, original)
         self.openSettings(in: app)
-        XCTAssertFalse(app.otherElements["home_accessory"].exists)
-        self.tapElement(self.tabButton(in: app, identifier: "home_tab", labels: ["Home"]))
+        self.closeSettings(in: app)
+        XCTAssertTrue(next.isHittable)
+        XCTAssertEqual(context.value as? String, "All, Random")
+    }
+
+    func testShortPassageAndInspectorAreReadableWithoutLosingTheOriginal() {
+        let app = self.requireApp()
+        self.openLibrary(in: app)
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        self.tapElement(search)
+        search.typeText("Harja")
+        let link = self.button(containingLabel: "Harja", in: app)
+        XCTAssertTrue(link.waitForExistence(timeout: 5))
+        self.tapElement(link)
         self.waitForQuoteCard(in: app)
-        XCTAssertTrue(app.otherElements["home_accessory"].waitForExistence(timeout: 5))
+        for field in [app.staticTexts["runic_text"], app.staticTexts["quoteText"], app.staticTexts["authorText"], app.buttons["quote_next_button"]] {
+            XCTAssertTrue(app.frame.contains(field.frame))
+            XCTAssertGreaterThan(field.frame.height, 0)
+        }
+        let quote = app.staticTexts["quoteText"]
+        XCTAssertEqual(quote.value as? String, "Harja")
+        self.tapElement(app.buttons["quote_inspect_button"])
+        let rune = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'inspect_'")).firstMatch
+        XCTAssertTrue(rune.waitForExistence(timeout: 5))
+        self.tapElement(rune)
+        XCTAssertTrue(app.staticTexts["rune_detail_glyph"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        self.tapElement(app.buttons["inspector_done"])
+        XCTAssertTrue(quote.waitForExistence(timeout: 5))
+        XCTAssertEqual(quote.value as? String, "Harja")
     }
 
     func testSaveButton() {
@@ -164,34 +187,54 @@ final class RunicQuotesUITests: RunicQuotesUITestCase {
         XCTAssertTrue(aboutSection.buttons["settings_show_tips_again_button"].exists)
     }
 
-    func testSettingsCanOpenTranslationScreen() {
+    // MARK: - Studio and Creation
+
+    func testStudioTabOpensWithTransliterationSelected() {
         let app = self.requireApp()
-        self.openTranslationFromSettings(app)
+        self.openStudio(in: app)
         self.assertTranslationScreenVisible(in: app)
+        let mode = app.buttons["translation_mode_TRANSLITERATE"]
+        XCTAssertTrue(mode.waitForExistence(timeout: 5))
+        XCTAssertEqual(mode.value as? String, "Selected")
+        XCTAssertTrue(app.textViews["translation_input_editor"].exists)
+        XCTAssertFalse(app.buttons["translation_save_button"].exists)
     }
 
-    func testHomeCreateMenuCanOpenTheNewQuoteEditor() {
+    func testLibraryAddButtonOpensTheNewQuoteEditor() {
         let app = self.requireApp()
+        self.openLibrary(in: app)
         let create = app.buttons["quote_create_menu"]
         XCTAssertTrue(create.waitForExistence(timeout: 5))
         self.tapElement(create)
-        let choices = app.sheets["Create quote"]
-        XCTAssertTrue(choices.waitForExistence(timeout: 5))
-        let newQuote = choices.buttons["New Quote"]
-        XCTAssertTrue(newQuote.waitForExistence(timeout: 5))
-        self.tapElement(newQuote)
-        XCTAssertTrue(app.navigationBars["New Quote"].waitForExistence(timeout: 5))
+        let editor = app.navigationBars["New Quote"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        XCTAssertTrue(editor.buttons["Cancel"].exists)
+        XCTAssertTrue(editor.buttons["Save"].exists)
     }
 
-    func testHomeCreateMenuCanOpenTranslationScreen() {
+    func testStudioKeepsTheCurrentTranslationAcrossTabsAndSettings() {
         let app = self.requireApp()
-        self.openTranslationFromCreateMenu(app)
+        self.enterRealYoungerTranslation(in: app)
+        let output = self.findElement(in: app, identifier: "translation_output_text", maxSwipes: 4)
+        XCTAssertEqual(output.label, "ᚢᛚᚠᚱ ᚢᛅᛁᚦᛁᚱ ᚢᛘ ᚾᚢᛏᛏ")
+        self.openLibrary(in: app)
+        XCTAssertTrue(app.buttons["quote_create_menu"].waitForExistence(timeout: 5))
+        self.openStudio(in: app)
         self.assertTranslationScreenVisible(in: app)
+        self.openSettings(in: app)
+        let done = app.buttons["settings_done"]
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        self.tapElement(done)
+        self.assertTranslationScreenVisible(in: app)
+        XCTAssertEqual(app.textViews["translation_input_editor"].value as? String, "The wolf hunts at night")
+        XCTAssertEqual(app.buttons["translation_mode_TRANSLATE"].value as? String, "Selected")
+        XCTAssertTrue(output.waitForExistence(timeout: 5))
+        XCTAssertEqual(output.label, "ᚢᛚᚠᚱ ᚢᛅᛁᚦᛁᚱ ᚢᛘ ᚾᚢᛏᛏ")
     }
 
     func testTranslationScreenSupportsModeSwitchAndAccuracyContext() {
         let app = self.requireApp()
-        self.openTranslationFromCreateMenu(app)
+        self.openStudio(in: app)
         self.assertTranslationScreenVisible(in: app)
 
         let input = app.textViews["translation_input_editor"]
@@ -266,7 +309,7 @@ final class RunicQuotesUITests: RunicQuotesUITestCase {
     }
 
     private func enterRealYoungerTranslation(in app: XCUIApplication) {
-        self.openTranslationFromCreateMenu(app)
+        self.openStudio(in: app)
         self.selectYoungerTranslationScript(in: app)
         let mode = app.buttons["translation_mode_TRANSLATE"]
         XCTAssertTrue(mode.waitForExistence(timeout: 5))
@@ -284,47 +327,46 @@ final class RunicQuotesUITests: RunicQuotesUITestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [dismissed], timeout: 5), .completed)
     }
 
+}
+
+extension RunicQuotesUITests {
     // MARK: - Navigation Tests
 
     func testCollectionShelfSelectsTheMatchingHomeStream() {
         let app = self.requireApp()
-        let collections = self.tabButton(in: app, identifier: "collections_tab", labels: ["Collections"])
+        self.openLibrary(in: app)
+        let collections = app.buttons["library_collections_button"]
         self.tapElement(collections)
         let shelf = self.findElement(in: app, identifier: "collection_Tolkien", maxSwipes: 4)
         XCTAssertTrue(shelf.exists)
         self.tapElement(shelf)
+        self.tapElement(app.buttons["read_collection_button"])
         self.waitForQuoteCard(in: app)
-        let selection = app.buttons["collection_cover_Tolkien"]
+        let selection = app.descendants(matching: .any)["quote_collection_menu"]
         XCTAssertTrue(selection.exists)
-        let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Selected"), object: selection)
+        let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value BEGINSWITH %@", "Tolkien,"), object: selection)
         XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 5), .completed)
     }
 
     func testSwitchBetweenTabs() {
         let app = self.requireApp()
-        let homeTab = self.tabButton(in: app, identifier: "home_tab", labels: ["Home"])
-        let settingsTab = self.tabButton(in: app, identifier: "settings_tab", labels: ["Settings"])
-
-        self.tapElement(settingsTab)
-
-        let settingsHeader = self.findElement(in: app, identifier: "settings_header", maxSwipes: 2)
-        XCTAssertTrue(settingsHeader.waitForExistence(timeout: 5), "Should show Settings")
-
-        self.tapElement(homeTab)
-
-        let quoteText = app.staticTexts["quoteText"]
-        XCTAssertTrue(quoteText.waitForExistence(timeout: 5), "Should show quote again")
+        self.waitForQuoteCard(in: app)
+        let original = app.staticTexts["quoteText"].value as? String
+        self.openLibrary(in: app)
+        self.openStudio(in: app)
+        self.openRunes(in: app)
+        self.tapElement(self.tabButton(in: app, identifier: "home_tab", labels: ["Read"]))
+        self.waitForQuoteCard(in: app)
+        XCTAssertEqual(app.staticTexts["quoteText"].value as? String, original)
     }
-
-    // MARK: - Accessibility Tests
 
     func testAccessibilityLabels() {
         let app = self.requireApp()
-        let homeTab = self.tabButton(in: app, identifier: "home_tab", labels: ["Home"])
-        let settingsTab = self.tabButton(in: app, identifier: "settings_tab", labels: ["Settings"])
-
-        XCTAssertEqual(homeTab.label, "Home", "Home tab should expose its accessibility label")
-        XCTAssertEqual(settingsTab.label, "Settings", "Settings tab should expose its accessibility label")
+        self.waitForQuoteCard(in: app)
+        XCTAssertEqual(self.tabButton(in: app, identifier: "home_tab", labels: ["Read"]).label, "Read")
+        XCTAssertEqual(app.buttons["settings_tab"].label, "Settings")
+        XCTAssertEqual(app.buttons["quote_inspect_button"].label, "Inspect runes")
+        XCTAssertEqual(app.buttons["quote_share_button"].label, "Share quote")
     }
 
     // MARK: - Performance Tests
@@ -338,11 +380,11 @@ final class RunicQuotesUITests: RunicQuotesUITestCase {
 
     func testTabSwitchingPerformance() {
         let app = self.requireApp()
-        let settingsTab = self.tabButton(in: app, identifier: "settings_tab", labels: ["Settings"])
-        let homeTab = self.tabButton(in: app, identifier: "home_tab", labels: ["Home"])
+        let libraryTab = self.tabButton(in: app, identifier: "search_tab", labels: ["Library"])
+        let homeTab = self.tabButton(in: app, identifier: "home_tab", labels: ["Read"])
 
         measure {
-            self.tapElement(settingsTab)
+            self.tapElement(libraryTab)
             self.tapElement(homeTab)
         }
     }

@@ -31,7 +31,8 @@ final class RunicQuotesUISmokeTests: RunicQuotesUITestCase {
         ])
         let retry = app.buttons["database_retry_button"]
         XCTAssertTrue(retry.waitForExistence(timeout: 8))
-        XCTAssertFalse(app.buttons["quote_create_menu"].exists)
+        XCTAssertFalse(app.tabBars.buttons["Library"].exists)
+        XCTAssertFalse(app.buttons["quote_save_button"].exists)
         XCTAssertFalse(app.otherElements["quote_card"].exists)
         self.tapElement(retry)
         self.waitForQuoteCard(in: app, timeout: 8)
@@ -44,25 +45,28 @@ final class RunicQuotesUISmokeTests: RunicQuotesUITestCase {
             "UI_TEST_RESET_PERSISTENT_STORE": "1",
         ])
 
-        let intro = app.buttons["onboarding_intro_continue"]
-        XCTAssertTrue(intro.waitForExistence(timeout: 12))
-        self.tapElement(intro)
-        let cirth = app.buttons["Cirth script"]
+        self.waitForQuoteCard(in: app, timeout: 12)
+        XCTAssertFalse(app.buttons["onboarding_intro_continue"].exists)
+        XCTAssertFalse(XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"].exists)
+        let selector = app.descendants(matching: .any)["quote_script_selector"]
+        XCTAssertTrue(selector.waitForExistence(timeout: 5))
+        XCTAssertEqual(selector.value as? String, "Elder Futhark")
+
+        self.openSettings(in: app)
+        let cirth = self.findElement(in: app, identifier: "settings_script_Cirth (Angerthas)", maxSwipes: 4)
         XCTAssertTrue(cirth.waitForExistence(timeout: 5))
         self.tapElement(cirth)
-        XCTAssertEqual(cirth.value as? String, "Selected")
-        self.tapElement(app.buttons["onboarding_script_continue"])
-        let skip = app.buttons["onboarding_skip_reminder"]
-        XCTAssertTrue(skip.waitForExistence(timeout: 5))
-        self.tapElement(skip)
-        let finish = app.buttons["onboarding_finish"]
-        XCTAssertTrue(finish.waitForExistence(timeout: 5))
-        self.tapElement(finish)
-        self.waitForQuoteCard(in: app, timeout: 8)
-        let selected = XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "value == %@", "Selected"), object: app.buttons["script_option_CIRTH"],
-        )
+        let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Selected"), object: cirth)
         XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 5), .completed)
+        let reminder = self.findElement(in: app, identifier: "daily_reminder_enabled", maxSwipes: 7)
+        XCTAssertTrue(reminder.waitForExistence(timeout: 5))
+        XCTAssertEqual(reminder.value as? String, "0", "Choosing a script must leave reminders off")
+        self.closeSettings(in: app)
+
+        self.waitForQuoteCard(in: app)
+        let updated = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Cirth (Angerthas)"), object: selector)
+        XCTAssertEqual(XCTWaiter.wait(for: [updated], timeout: 5), .completed)
+        XCTAssertFalse(XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"].exists)
     }
 
     func testLegacyStoreMigratesAndShowsLegacyQuote() {
@@ -74,9 +78,11 @@ final class RunicQuotesUISmokeTests: RunicQuotesUITestCase {
         self.waitForQuoteCard(in: app, timeout: 8)
         self.assertNoFallbackBanner(in: app)
 
-        let savedTab = self.tabButton(in: app, identifier: "saved_tab", labels: ["Saved"])
-        XCTAssertTrue(savedTab.waitForExistence(timeout: 5))
-        self.tapElement(savedTab)
+        self.openLibrary(in: app)
+        let saved = app.segmentedControls["saved_tab"].buttons["Saved"]
+        XCTAssertTrue(saved.waitForExistence(timeout: 5))
+        self.tapElement(saved)
+        XCTAssertTrue(saved.isSelected, "The legacy bookmark must be present in the Saved filter")
         let legacyIdentity = app.buttons["open_quote_7B5D7832-E0A4-4E76-91F1-D06F3559E3A5"]
         XCTAssertTrue(legacyIdentity.waitForExistence(timeout: 8), "The original bookmarked UUID must survive migration")
         self.tapElement(legacyIdentity)

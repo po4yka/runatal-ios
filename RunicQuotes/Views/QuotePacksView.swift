@@ -7,122 +7,98 @@
 
 import SwiftUI
 
-/// Browse and search the catalog of quote packs.
 struct QuotePacksView: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.runicTheme) private var runicTheme
-    @State private var packs: [QuotePack] = []
+    @Environment(\.userPreferencesRepository) private var preferences
+    @State private var packs: [QuotePack]?
+    @State private var installedIDs: Set<String> = []
     @State private var errorMessage: String?
     @State private var searchText = ""
-    @State private var selectedPack: QuotePack?
 
     private var palette: AppThemePalette {
         .themed(self.runicTheme, for: self.colorScheme)
     }
 
-    private var filteredPacks: [QuotePack] {
-        guard !self.searchText.isEmpty else { return self.packs }
-        let query = self.searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        return self.packs.filter {
-            $0.title.localizedStandardContains(query) ||
-                $0.subtitle.localizedStandardContains(query)
-        }
-    }
-
-    // MARK: - Body
-
     var body: some View {
-        LiquidListScaffold(palette: self.palette) {
-            Section {
-                HeroHeader(
-                    eyebrow: "Quote Packs",
-                    title: "Collectible Volumes",
-                    subtitle: "Curated additions that extend the library without changing the rhythm of reading.",
-                    meta: ["\(self.filteredPacks.count) available"],
-                    palette: self.palette,
-                )
-                .listRowInsets(EdgeInsets(
-                    top: DesignTokens.Spacing.lg,
-                    leading: DesignTokens.Spacing.md,
-                    bottom: DesignTokens.Spacing.md,
-                    trailing: DesignTokens.Spacing.md,
-                ))
-            }
-
-            Section {
-                if let errorMessage {
-                    FeedbackBanner(palette: self.palette, tone: .error, title: "Couldn’t Load Packs", message: errorMessage)
-                } else if self.filteredPacks.isEmpty {
-                    EditorialEmptyState(
-                        palette: self.palette,
-                        icon: "books.vertical",
-                        eyebrow: "No packs",
-                        title: "Nothing matched that search",
-                        message: "Try a broader title or clear the search field.",
-                    )
-                } else {
-                    self.packList
-                }
-            }
-        }
-        .searchable(text: self.$searchText, prompt: "Search packs")
-        .navigationTitle("Quote Packs")
-        .task {
-            do {
-                self.packs = try QuotePack.loadCatalog()
-            } catch {
-                self.errorMessage = error.localizedDescription
-            }
-        }
-        .navigationDestination(item: self.$selectedPack) { pack in
-            QuotePackDetailView(pack: pack)
+        if self.typeSize.isAccessibilitySize {
+            self.packList
+        } else {
+            self.packList.searchable(text: self.$searchText, placement: .readingCatalog, prompt: "Search packs")
         }
     }
-
-    // MARK: - Pack List
 
     private var packList: some View {
-        ForEach(self.filteredPacks) { pack in
-            self.packRow(for: pack)
+        List {
+            if self.typeSize.isAccessibilitySize {
+                ReadingSearchField(text: self.$searchText, prompt: "Search packs")
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+            }
+            if let errorMessage {
+                ContentUnavailableView {
+                    Label("Couldn’t load quote packs", systemImage: "books.vertical")
+                } description: {
+                    Text(errorMessage)
+                } actions: {
+                    Button("Try again", action: self.load).buttonStyle(.bordered)
+                }
+                .listRowBackground(Color.clear)
+            } else if let packs {
+                self.catalog(packs)
+                    .listRowBackground(Color.clear)
+                    .listRowSeparatorTint(self.palette.separator)
+            } else {
+                ProgressView("Loading quote packs")
+                    .listRowBackground(Color.clear)
+            }
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(self.palette.background)
+        .navigationTitle("Quote Packs")
+        .onAppear(perform: self.load)
+        .onReceive(NotificationCenter.default.publisher(for: .preferencesDidChange).receive(on: RunLoop.main)) { _ in
+            self.load()
         }
     }
 
-    // MARK: - Pack Row
-
-    private func packRow(for pack: QuotePack) -> some View {
-        Button {
-            self.selectedPack = pack
-        } label: {
-            CollectionShelfRow(
-                palette: self.palette,
-                eyebrow: "Pack",
-                title: pack.title,
-                subtitle: pack.subtitle,
-                supporting: "\(pack.quoteCount) quotes",
-                meta: [],
-                leading: {
-                    Text(pack.runicGlyph)
-                        .font(.system(size: 32, weight: .medium, design: .serif))
-                        .foregroundStyle(self.palette.runeText)
-                        .frame(width: 44, alignment: .center)
-                },
-                trailing: {
-                    Image(systemName: "chevron.right")
-                        .font(.caption)
-                        .foregroundStyle(self.palette.textTertiary)
-                },
-            )
+    @ViewBuilder
+    private func catalog(_ packs: [QuotePack]) -> some View {
+        let query = self.searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let matches = packs.filter { query.isEmpty || $0.title.localizedStandardContains(query) || $0.subtitle.localizedStandardContains(query) }
+        if packs.isEmpty {
+            ContentUnavailableView("No quote packs available", systemImage: "books.vertical")
+        } else if matches.isEmpty {
+            ContentUnavailableView.search(text: query)
+        } else {
+            ForEach(matches) { pack in
+                NavigationLink(value: LibraryDestination.pack(pack)) {
+                    CollectionShelfRow(
+                        palette: self.palette,
+                        title: pack.title,
+                        count: pack.quoteCount,
+                        excerpt: pack.subtitle,
+                        installed: self.installedIDs.contains(pack.id),
+                    )
+                }
+                .accessibilityIdentifier("pack_\(pack.id)")
+            }
         }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("pack_\(pack.id)")
-        .accessibilityLabel("\(pack.title), \(pack.quoteCount) quotes")
+    }
+
+    private func load() {
+        do {
+            if self.packs == nil { self.packs = try QuotePack.loadCatalog() }
+            self.installedIDs = try self.preferences.snapshot().installedPackIDs
+            self.errorMessage = nil
+        } catch {
+            self.errorMessage = error.localizedDescription
+        }
     }
 }
 
-// MARK: - Preview
-
 #Preview {
-    NavigationStack {
-        QuotePacksView()
-    }
+    NavigationStack { QuotePacksView() }
 }

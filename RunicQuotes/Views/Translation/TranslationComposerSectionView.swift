@@ -15,235 +15,207 @@ struct TranslationComposerSectionView: View {
     let fidelityBinding: Binding<TranslationFidelity>
     let youngerVariantBinding: Binding<YoungerFutharkVariant>
     let inputBinding: Binding<String>
-    let wordByWordBinding: Binding<Bool>
+    let scriptBinding: Binding<RunicScript>
     let isInputFocused: FocusState<Bool>.Binding
-    let selectScript: (RunicScript) -> Void
-    let openSourcesAction: (() -> Void)?
+    let clearAction: () -> Void
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .title2) private var editorHeight: CGFloat = 84
 
     var body: some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
-            LiquidCard(
-                palette: self.palette,
-                role: .chrome,
-                cornerRadius: DesignTokens.CornerRadius.xxl,
-                contentPadding: DesignTokens.Spacing.md,
-                interactive: true,
-            ) {
-                VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-                    SectionLabel(title: "Method", palette: self.palette)
-
-                    HStack(spacing: DesignTokens.Spacing.sm) {
-                        ForEach(TranslationMode.allCases) { mode in
-                            Button(mode.displayName) { self.modeBinding.wrappedValue = mode }
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                                .buttonStyle(LiquidProminentButtonStyle(palette: self.palette, emphasized: self.state.translationMode == mode))
-                                .accessibilityLabel(mode.displayName)
-                                .accessibilityValue(self.state.translationMode == mode ? "Selected" : "Not selected")
-                                .accessibilityIdentifier("translation_mode_\(mode.rawValue)")
-                        }
-                    }
-
-                    if self.state.translationMode == .translate {
-                        VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-                            Text("Fidelity")
-                                .font(DesignTokens.Typography.metadata)
-                                .foregroundStyle(self.palette.textTertiary)
-
-                            Picker("Fidelity", selection: self.fidelityBinding) {
-                                ForEach(TranslationFidelity.allCases) { fidelity in
-                                    Text(fidelity.displayName).tag(fidelity)
-                                }
-                            }
-                            .pickerStyle(.segmented)
-                        }
-
-                        if self.state.selectedScript == .younger {
-                            VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-                                Text("Variant")
-                                    .font(DesignTokens.Typography.metadata)
-                                    .foregroundStyle(self.palette.textTertiary)
-
-                                Picker("Variant", selection: self.youngerVariantBinding) {
-                                    ForEach(YoungerFutharkVariant.allCases) { variant in
-                                        Text(variant.displayName).tag(variant)
-                                    }
-                                }
-                                .pickerStyle(.segmented)
-                            }
-                        }
-                    }
-                }
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
+            self.methodSelector
+            self.sourceHeader
+            self.editor
+            if self.state.inputText.isEmpty, !self.isInputFocused.wrappedValue {
+                self.examples
             }
-
-            RunicInlineTip(
-                tip: TranslationMethodTip(),
-                palette: self.palette,
-                refreshID: self.tipRefreshID,
-                accessibilityIdentifier: "tip_translation_method",
-            )
-
-            GlassScriptSelector(
-                selectedScript: Binding(
-                    get: { self.state.selectedScript },
-                    set: { self.selectScript($0) },
-                ),
-            )
-            .accessibilityIdentifier("translation_script_selector")
-
-            ContentPlate(
-                palette: self.palette,
-                tone: .primary,
-                cornerRadius: DesignTokens.CornerRadius.xxl,
-                shadowRadius: DesignTokens.Elevation.medium,
-            ) {
-                VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-                    SectionLabel(title: "Source", palette: self.palette)
-
-                    Text("Source text")
-                        .font(DesignTokens.Typography.sectionTitle)
-                        .foregroundStyle(self.palette.textPrimary)
-
-                    if let sourceLanguageBanner = state.sourceLanguageBanner {
-                        HStack(alignment: .center, spacing: DesignTokens.Spacing.xs) {
-                            Image(systemName: "textformat.abc")
-                                .foregroundStyle(self.palette.textSecondary)
-                            Text(sourceLanguageBanner)
-                                .font(DesignTokens.Typography.metadata)
-                                .foregroundStyle(self.palette.textSecondary)
-                                .accessibilityIdentifier("translation_source_language_banner")
-                        }
-                        .accessibilityElement(children: .combine)
-                    }
-
-                    if self.state.translationMode == .translate {
-                        self.translationSupportSummary
-                    }
-
-                    ZStack(alignment: .topLeading) {
-                        if self.state.inputText.isEmpty {
-                            Text("Enter up to \(AppConstants.maxTranslationInputLength) characters to explore a direct transliteration or a historically constrained rendering.")
-                                .font(DesignTokens.Typography.callout)
-                                .foregroundStyle(self.palette.textTertiary)
-                                .padding(.top, DesignTokens.Spacing.sm)
-                                .padding(.horizontal, DesignTokens.Spacing.sm)
-                                .allowsHitTesting(false)
-                        }
-
-                        TextEditor(text: self.inputBinding)
-                            .font(DesignTokens.Typography.body)
-                            .foregroundStyle(self.palette.textPrimary)
-                            .focused(self.isInputFocused)
-                            .scrollContentBackground(.hidden)
-                            .frame(minHeight: 176)
-                            .padding(DesignTokens.Spacing.sm)
-                            .background(
-                                RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.lg, style: .continuous)
-                                    .fill(self.palette.fieldFill),
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.lg, style: .continuous)
-                                    .strokeBorder(self.palette.contentStroke, lineWidth: DesignTokens.Stroke.hairline),
-                            )
-                            .accessibilityIdentifier("translation_input_editor")
-                    }
-
-                    ViewThatFits(in: .horizontal) {
-                        HStack(alignment: .center, spacing: DesignTokens.Spacing.md) {
-                            self.breakdownToggle
-                            Spacer(minLength: DesignTokens.Spacing.md)
-                            self.characterCount
-                        }
-
-                        VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-                            self.breakdownToggle
-                            self.characterCount
-                        }
-                    }
-                }
+            Divider().overlay(self.palette.separator)
+            self.options
+            if self.state.inputText.isEmpty, !self.isInputFocused.wrappedValue {
+                RunicInlineTip(
+                    tip: TranslationMethodTip(),
+                    palette: self.palette,
+                    refreshID: self.tipRefreshID,
+                    accessibilityIdentifier: "tip_translation_method",
+                )
             }
         }
     }
 
-    private var breakdownToggle: some View {
-        Toggle(isOn: self.wordByWordBinding) {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
-                Text(self.state.translationMode == .translate ? "Word by word breakdown" : "Character breakdown")
-                    .font(DesignTokens.Typography.bodyEmphasis)
-                    .foregroundStyle(self.palette.textPrimary)
-
-                Text("Expose the intermediate reading path below the result.")
-                    .font(DesignTokens.Typography.metadata)
-                    .foregroundStyle(self.palette.textSecondary)
+    private var methodSelector: some View {
+        let layout = self.dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: DesignTokens.Spacing.xxs))
+            : AnyLayout(HStackLayout(spacing: DesignTokens.Spacing.xxs))
+        return layout {
+            ForEach(TranslationMode.allCases) { mode in
+                let selected = self.state.translationMode == mode
+                Button {
+                    if !selected { self.modeBinding.wrappedValue = mode }
+                } label: {
+                    Text(mode.displayName)
+                        .font(.subheadline.weight(selected ? .semibold : .regular))
+                        .foregroundStyle(selected ? self.palette.accent : self.palette.textPrimary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(
+                            selected ? self.palette.background : .clear,
+                            in: RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.sm),
+                        )
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityValue(selected ? "Selected" : "Not selected")
+                .accessibilityAddTraits(selected ? .isSelected : [])
+                .accessibilityIdentifier("translation_mode_\(mode.rawValue)")
             }
         }
-        .tint(self.palette.accent)
-        .accessibilityIdentifier("translation_word_by_word_button")
+        .padding(DesignTokens.Spacing.xxs)
+        .background(self.palette.groupedBG, in: RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.md))
     }
 
-    private var characterCount: some View {
-        Text("\(self.state.remainingCharacters) characters left")
-            .font(DesignTokens.Typography.metadata)
-            .foregroundStyle(self.palette.textTertiary)
-    }
-
-    private var translationSupportSummary: some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
+    private var sourceHeader: some View {
+        let layout = self.dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: DesignTokens.Spacing.xxs))
+            : AnyLayout(HStackLayout(spacing: DesignTokens.Spacing.xs))
+        return layout {
+            if let banner = state.sourceLanguageBanner {
+                Text("English only")
+                    .accessibilityLabel(banner)
+                    .accessibilityIdentifier("translation_source_language_banner")
+            } else {
+                Text("Source text")
+            }
             HStack(spacing: DesignTokens.Spacing.xs) {
-                if let evidenceTier = state.evidenceTier {
-                    self.compactBadge(evidenceTier.displayName)
-                        .accessibilityIdentifier("translation_evidence_badge")
+                if !self.dynamicTypeSize.isAccessibilitySize {
+                    Spacer(minLength: 0)
                 }
-
-                if let supportLevel = state.supportLevel {
-                    self.compactBadge(supportLevel.displayName)
-                        .accessibilityIdentifier("translation_support_badge")
+                Text("\(self.state.inputText.count) / \(AppConstants.maxTranslationInputLength)")
+                    .monospacedDigit()
+                    .foregroundStyle(self.state.inputText.count > AppConstants.maxTranslationInputLength ? self.palette.error : self.palette.textSecondary)
+                    .accessibilityLabel("\(self.state.remainingCharacters) characters left")
+                if !self.state.inputText.isEmpty {
+                    Button(action: self.clearAction) {
+                        Label("Clear", systemImage: "xmark.circle")
+                            .labelStyle(.iconOnly)
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityIdentifier("translation_clear_button")
                 }
             }
+        }
+        .frame(minHeight: 44)
+        .font(.footnote.weight(.medium))
+        .foregroundStyle(self.palette.textSecondary)
+        .fixedSize(horizontal: false, vertical: true)
+    }
 
-            if let primarySourceLabel = state.primarySourceLabel {
-                VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
-                    HStack(alignment: .top, spacing: DesignTokens.Spacing.sm) {
-                        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
-                            Text("Primary source")
-                                .font(DesignTokens.Typography.metadata)
-                                .foregroundStyle(self.palette.textTertiary)
-
-                            Text(primarySourceLabel)
-                                .font(DesignTokens.Typography.bodyEmphasis)
-                                .foregroundStyle(self.palette.textPrimary)
-                                .accessibilityIdentifier("translation_primary_source_label")
-                        }
-
-                        Spacer()
-
-                        if let openSourcesAction {
-                            Button("Sources", action: openSourcesAction)
-                                .font(DesignTokens.Typography.metadata)
-                                .foregroundStyle(self.palette.accent)
-                                .accessibilityIdentifier("translation_sources_button")
-                        }
-                    }
-
-                    if let primarySourceDetail = state.primarySourceDetail {
-                        Text(primarySourceDetail)
-                            .font(DesignTokens.Typography.metadata)
-                            .foregroundStyle(self.palette.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+    private var editor: some View {
+        TextEditor(text: self.inputBinding)
+            .focused(self.isInputFocused)
+            .scrollContentBackground(.hidden)
+            .foregroundStyle(self.palette.textPrimary)
+            .frame(height: self.editorHeight)
+            .overlay(alignment: .topLeading) {
+                if self.state.inputText.isEmpty {
+                    Text("Enter a phrase")
+                        .foregroundStyle(self.palette.textSecondary)
+                        .padding(.top, DesignTokens.Spacing.xs)
+                        .padding(.horizontal, DesignTokens.Spacing.xxs)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
                 }
+            }
+            .font(.system(.title2, design: .serif))
+            .accessibilityLabel("Source text")
+            .accessibilityIdentifier("translation_input_editor")
+    }
+
+    private var examplePhrases: [String] {
+        switch self.state.selectedScript {
+        case .elder: ["Wolf", "Harja"]
+        case .younger: ["Wolf", "The wolf hunts at night"]
+        case .cirth: ["Under the mountain"]
+        }
+    }
+
+    private var examples: some View {
+        let layout = self.dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            : AnyLayout(HStackLayout(spacing: DesignTokens.Spacing.lg))
+        return layout {
+            ForEach(self.examplePhrases, id: \.self) { example in
+                Button {
+                    self.inputBinding.wrappedValue = example
+                } label: {
+                    Text(example)
+                        .font(.subheadline)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(minWidth: 44, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityHint("Use this example")
             }
         }
     }
 
-    private func compactBadge(_ title: String) -> some View {
-        Text(title)
-            .font(DesignTokens.Typography.metadata)
-            .foregroundStyle(self.palette.subtleAccentText)
-            .padding(.horizontal, DesignTokens.Spacing.sm)
-            .padding(.vertical, DesignTokens.Spacing.xs)
-            .background(
-                Capsule(style: .continuous)
-                    .fill(self.palette.rowInsetFill),
-            )
+    private var options: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: DesignTokens.Spacing.xs) {
+                self.scriptMenu.fixedSize()
+                Spacer(minLength: 0)
+                self.fidelityMenu.fixedSize()
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                self.scriptMenu
+                self.fidelityMenu
+            }
+        }
+    }
+
+    private var scriptMenu: some View {
+        ScriptMenu(selectedScript: self.scriptBinding, identifier: "translation_script_selector")
+    }
+
+    @ViewBuilder
+    private var fidelityMenu: some View {
+        if self.state.translationMode == .translate {
+            Menu {
+                Picker("Fidelity", selection: self.fidelityBinding) {
+                    ForEach(TranslationFidelity.allCases) { fidelity in
+                        Text(fidelity.displayName).tag(fidelity)
+                    }
+                }
+                if self.state.selectedScript == .younger {
+                    Picker("Variant", selection: self.youngerVariantBinding) {
+                        ForEach(YoungerFutharkVariant.allCases) { variant in
+                            Text(variant.displayName).tag(variant)
+                        }
+                    }
+                }
+            } label: {
+                HStack(spacing: DesignTokens.Spacing.xxs) {
+                    Text(self.fidelityLabel)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Image(systemName: "chevron.down")
+                        .font(.caption.weight(.semibold))
+                }
+                .font(.subheadline.weight(.medium))
+                .frame(minHeight: 44)
+            }
+            .accessibilityLabel(self.state.selectedScript == .younger ? "Fidelity and variant" : "Fidelity")
+            .accessibilityValue(self.fidelityLabel)
+            .accessibilityIdentifier("translation_fidelity_menu")
+        }
+    }
+
+    private var fidelityLabel: String {
+        self.state.selectedScript == .younger
+            ? "\(self.state.selectedFidelity.displayName) · \(self.state.selectedYoungerVariant.displayName)"
+            : self.state.selectedFidelity.displayName
     }
 }

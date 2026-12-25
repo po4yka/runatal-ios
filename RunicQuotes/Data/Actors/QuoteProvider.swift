@@ -61,6 +61,10 @@ actor QuoteProvider {
     }
 
     /// Hide a quote without deleting it.
+    func moveQuote(id: UUID, to collection: QuoteCollection) async throws -> QuoteRecord {
+        try self.repository.moveQuote(id: id, to: collection)
+    }
+
     func hideQuote(id: UUID) async throws -> QuoteRecord {
         try self.repository.hideQuote(id: id)
     }

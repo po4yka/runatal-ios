@@ -12,6 +12,15 @@ import Testing
 @Suite(.tags(.model))
 struct RunicPresentationTests {
     @Test
+    func recordedInscriptionUsesAttestedDatabaseProvenance() {
+        let service = HistoricalTranslationService()
+        let inscription = service.translate(text: "Harja", script: .elder, fidelity: .strict)
+        let reconstruction = service.translate(text: "Wolf", script: .elder, fidelity: .strict)
+        #expect(inscription.isRecordedInscription)
+        #expect(!reconstruction.isRecordedInscription)
+    }
+
+    @Test
     func readableModernAndMixedResultsDiscloseTheirActualHistoricalStage() {
         let service = HistoricalTranslationService()
         for (text, expected) in [("computer", RunicPresentationSource.structuredTranscription), ("wolf computer", .mixedAdaptation)] {
@@ -46,6 +55,8 @@ struct RunicPresentationTests {
         ), currentCache: younger)
         #expect(result.text == younger.glyphOutput)
         #expect(result.source == .structuredTranslation)
+        #expect(result.currentTranslation == younger)
+        #expect(result.savedArtifact == nil)
     }
 
     @Test
@@ -76,6 +87,7 @@ struct RunicPresentationTests {
             savedMetadata: nil,
         ), currentCache: cache)
         #expect(result.source == .liveTransliteration)
+        #expect(result.currentTranslation == nil)
         #expect(result.evidenceTier == nil)
         #expect(result.text != cache.glyphOutput)
     }
@@ -112,6 +124,8 @@ struct RunicPresentationTests {
         ), currentCache: current)
         #expect(result.text == "ᚦú")
         #expect(result.source == .savedHistoricalArtifact)
+        #expect(result.currentTranslation == nil)
+        #expect(result.savedArtifact?.engineVersion == "previous-engine")
         #expect(result.warnings.contains { $0.contains("outside the current script inventory") && $0.contains("ú") })
     }
 }

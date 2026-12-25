@@ -1,6 +1,6 @@
 # Project Overview
 
-RunicQuotes is a SwiftUI iOS application with a WidgetKit extension and an offline historical translation subsystem. This document is the project-level entry point for developers working on the app.
+Runatal is a SwiftUI iOS application with a WidgetKit extension and an offline historical translation subsystem. This document is the project-level entry point for developers working on the app.
 
 ## Targets
 
@@ -33,10 +33,11 @@ Important runtime boundaries:
 ### Quotes and transliteration
 
 - Seed quotes are bundled locally in `RunicQuotes/Resources/SeedData/`.
-- The home quote flow reads from SwiftData and renders transliterated or structured runic output depending on availability.
+- Read gets passages from SwiftData and renders transliterated or structured runic output depending on availability.
 - Metadata-only edits preserve exact saved output and its assessment. Changed Latin sources invalidate derived cache.
-- Seed/import migration and expiry purge finish before Home mounts; launch routes wait for that barrier. Versioned backfill then runs in bounded batches.
-- Home publishes complete generation-checked state; Saved/Search refresh after real writes and open exact quote IDs.
+- The app completes migration and removes expired quotes before it opens Read or handles a link. Versioned backfill then runs in bounded batches.
+- Read checks the load generation before it publishes a passage. Library updates after writes. It opens the selected quote by ID and keeps the search query and filters.
+- The inspector lists the distinct signs in the current passage. A sign opens its entry in the Runes catalog. Closing the inspector keeps the current passage and script.
 - Shared rune presentation preserves permanent/custom artifacts before current approved cache, with explicit recorded-evidence, stage, unsupported-character and encoding disclosures. Original passage source and translation provenance have separate sheets.
 
 ### Historical translation
@@ -58,7 +59,7 @@ The provider strictly loads all 14 assets into an immutable snapshot; a malforme
 
 ### Daily reading reminder
 
-- Settings and onboarding control an actual repeating local calendar notification with persisted time and on/off state.
+- The app opens Read on first launch. Settings saves the reminder time and on/off state. The app requests notification access when you enable the daily reminder.
 - Authorization, scheduling and persistence failures are visible; disabling cancels only the owned request.
 - Reminder taps wait for bootstrap and open the current daily quote with current reading preferences.
 
@@ -88,6 +89,7 @@ RunicQuotes/
     Components/
     Quote/
     Settings/
+    Widget/           layouts for the extension and Settings preview
     Translation/
 ```
 

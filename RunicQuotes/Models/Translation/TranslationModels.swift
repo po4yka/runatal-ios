@@ -426,6 +426,11 @@ struct TranslationResult: Codable, Hashable {
         self.provenance.first
     }
 
+    var isRecordedInscription: Bool {
+        self.evidenceTier == .attested && self.primaryProvenance?.sourceID == "runes_scholarly_database"
+            && self.primaryProvenance?.attestationStatus == .attested
+    }
+
     var primaryEvidenceLabel: String? {
         self.primaryProvenance?.label
     }

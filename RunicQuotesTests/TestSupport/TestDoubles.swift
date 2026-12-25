@@ -307,6 +307,11 @@ final class TestQuoteRepository: QuoteRepository, @unchecked Sendable {
         }
     }
 
+    func moveQuote(id: UUID, to collection: QuoteCollection) throws -> QuoteRecord {
+        guard let quote = try self.quote(id: id) else { throw QuoteRepositoryError.quoteNotFound }
+        return try self.updateQuote(id: id, textLatin: quote.textLatin, author: quote.author, source: quote.source, collection: collection, storedRunic: nil)
+    }
+
     func hideQuote(id: UUID) throws -> QuoteRecord {
         if let hideError {
             throw hideError

@@ -53,6 +53,8 @@ protocol QuoteRepository: Sendable {
         storedRunic: RunicTextBundle?,
     ) throws -> QuoteRecord
 
+    func moveQuote(id: UUID, to collection: QuoteCollection) throws -> QuoteRecord
+
     /// Hide a quote without deleting it.
     func hideQuote(id: UUID) throws -> QuoteRecord
 
@@ -274,6 +276,17 @@ final class SwiftDataQuoteRepository: QuoteRepository, @unchecked Sendable {
             return QuoteRecord(from: quote)
         }
         self.notifyTranslationChange(for: id)
+        self.notifyLibraryChange()
+        return record
+    }
+
+    func moveQuote(id: UUID, to collection: QuoteCollection) throws -> QuoteRecord {
+        guard collection != .all else { throw QuoteInputError.invalidCollection }
+        let record = try self.transaction { context in
+            let quote = try self.requireQuote(id: id, in: context)
+            quote.collection = collection
+            return QuoteRecord(from: quote)
+        }
         self.notifyLibraryChange()
         return record
     }

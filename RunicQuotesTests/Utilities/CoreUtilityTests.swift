@@ -58,13 +58,16 @@ struct StringSearchTests {
 
 @MainActor
 @Suite(.tags(.utility))
-struct AtmosphericGlyphInventoryTests {
+struct ReaderGlyphInventoryTests {
     @Test
-    func decorationsBelongToTheSelectedApprovedRuneInventory() {
+    func inspectorListsEachRecognizedGlyphOnceInReadingOrder() {
         for script in RunicScript.allCases {
-            let glyphs = RunicAtmosphere.glyphCharacters(for: script).joined()
-            #expect(!glyphs.isEmpty)
-            #expect(HistoricalGlyphInventory.unsupportedGlyphs(in: glyphs, sourceText: "", script: script, variant: .longBranch).isEmpty)
+            let catalog = RuneInfo.runes(for: script)
+            let sample = Array(catalog.prefix(3).reversed())
+            let text = sample.map(\.glyph).joined(separator: " ") + (sample.last?.glyph ?? "")
+            #expect(!text.isEmpty)
+            #expect(RuneInfo.inPassage(text, script: script).map(\.id) == sample.map(\.id))
+            #expect(RuneInfo.inPassage("…", script: script).isEmpty)
         }
     }
 }

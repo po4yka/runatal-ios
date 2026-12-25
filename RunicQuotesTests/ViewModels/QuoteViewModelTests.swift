@@ -361,7 +361,7 @@ struct DailyReadingTests {
     @Test
     func dailySelectionAdvancesWhileVisibleAndOnReturn() async throws {
         let clock = Clock()
-        let model = try self.makeModel(clock)
+        let (model, quotes) = try self.makeModel(clock)
         model.onAppear()
         #expect(await TestSupport.eventually { !model.state.isLoading })
         let first = try #require(model.state.currentQuoteID)
@@ -374,7 +374,6 @@ struct DailyReadingTests {
         #expect(await TestSupport.eventually { !model.state.isLoading })
         let second = try #require(model.state.currentQuoteID)
         #expect(first != second)
-        let quotes = model.cachedQuotes
         #expect(second == quotes[AppConstants.dailyQuoteIndex(for: clock.date, totalQuotes: quotes.count)].id)
         model.onDisappear()
         try clock.advanceDay()
@@ -388,7 +387,7 @@ struct DailyReadingTests {
     @Test
     func manualAndExplicitWidgetSelectionsSurviveMidnight() async throws {
         let clock = Clock()
-        let model = try self.makeModel(clock)
+        let (model, quotes) = try self.makeModel(clock)
         model.onNextQuoteTapped()
         #expect(await TestSupport.eventually { !model.state.isLoading })
         let id = try #require(model.state.currentQuoteID)
@@ -396,7 +395,7 @@ struct DailyReadingTests {
         model.onCalendarDayChanged()
         #expect(!model.state.isLoading)
         #expect(model.state.currentQuoteID == id)
-        let target = try #require(model.cachedQuotes.first { $0.id != id })
+        let target = try #require(quotes.first { $0.id != id })
         model.onOpenQuoteDeepLink(quoteID: target.id, scriptRaw: nil, modeRaw: WidgetMode.daily.rawValue, collectionRaw: nil)
         #expect(await TestSupport.eventually { model.state.currentQuoteID == target.id && !model.state.isLoading })
         try clock.advanceDay()
@@ -405,14 +404,14 @@ struct DailyReadingTests {
         #expect(model.state.currentQuoteID == target.id)
     }
 
-    private func makeModel(_ clock: Clock) throws -> QuoteViewModel {
+    private func makeModel(_ clock: Clock) throws -> (QuoteViewModel, [QuoteRecord]) {
         let context = try TestSupport.makeModelContext()
-        _ = try TestSupport.makeSeededRepository(in: context)
-        return QuoteViewModel(
+        let repository = try TestSupport.makeSeededRepository(in: context)
+        return try (QuoteViewModel(
             quoteProvider: QuoteProvider(modelContainer: context.container),
             translationProvider: TranslationProvider(modelContainer: context.container),
             preferencesRepository: SwiftDataUserPreferencesRepository(modelContext: context),
             now: { clock.date },
-        )
+        ), repository.allQuotes())
     }
 }

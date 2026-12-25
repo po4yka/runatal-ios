@@ -40,7 +40,9 @@ struct RunicFontAndPresetTests {
 
     @Test
     func appThemeAndWidgetEnumsExposeDescriptions() {
-        #expect(AppTheme.obsidian.description.contains("Dark"))
+        #expect(AppTheme.obsidian.description == "Pine ink and a terracotta sun")
+        #expect(AppTheme.parchment.description == "Warm ivory and burnt sienna")
+        #expect(AppTheme.nordicDawn.description == "Blue slate and sea glass")
         #expect(AppTheme.nordicDawn.displayName == "Nordic Dawn")
         #expect(WidgetMode.daily.description.contains("Same quote"))
         #expect(WidgetStyle.translationFirst.description.contains("Latin translation"))

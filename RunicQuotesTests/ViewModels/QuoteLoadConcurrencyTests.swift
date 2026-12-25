@@ -107,9 +107,12 @@ struct QuoteLoadConcurrencyTests {
         #expect(model.state.currentCollection == .stoic)
         #expect(model.state.runicText.isEmpty)
         #expect(model.state.errorMessage != nil)
-        #expect(model.searchResults(for: "Stoic").isEmpty)
-        #expect(model.state.collectionCovers.first(where: { $0.collection == .stoic })?.quoteCount == 0)
-        #expect(model.state.collectionCovers.first(where: { $0.collection == .motivation })?.quoteCount == 1)
+        #expect(model.currentQuoteRecord() == nil)
+        #expect(model.state.latinText.isEmpty)
+        #expect(model.state.currentTranslation == nil)
+        model.onCollectionChanged(.motivation)
+        #expect(await TestSupport.eventually { model.state.currentQuoteID == first.id })
+        #expect(model.currentQuoteRecord()?.collection == .motivation)
     }
 
     @Test
@@ -148,6 +151,10 @@ private actor DelayedQuoteReader: QuoteReading {
             await withCheckedContinuation { self.continuation = $0 }
         }
         return quotes
+    }
+
+    func moveQuote(id: UUID, to collection: QuoteCollection) async throws -> QuoteRecord {
+        try await self.base.moveQuote(id: id, to: collection)
     }
 
     func hideQuote(id: UUID) async throws -> QuoteRecord {

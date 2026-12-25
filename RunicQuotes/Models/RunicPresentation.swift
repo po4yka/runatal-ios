@@ -67,6 +67,7 @@ struct ResolvedRunicPresentation: Codable, Hashable, Sendable {
     var warnings: [String] = []
     var isRenderable = true
     var savedArtifact: TranslationResult?
+    var currentTranslation: TranslationResult?
     let text: String
     let source: RunicPresentationSource
     let evidenceTier: TranslationEvidenceTier?
@@ -139,6 +140,7 @@ enum RunicPresentationResolver {
         if let cached = currentCache, cached.isAvailable, cached.script == input.script, cached.sourceText == input.textLatin {
             return ResolvedRunicPresentation(
                 warnings: cached.userFacingWarnings,
+                currentTranslation: cached,
                 text: cached.glyphOutput,
                 source: self.source(for: cached.historicalStage),
                 evidenceTier: cached.evidenceTier,
@@ -154,7 +156,7 @@ enum RunicPresentationResolver {
         )
     }
 
-    private static func source(for stage: HistoricalStage) -> RunicPresentationSource {
+    static func source(for stage: HistoricalStage) -> RunicPresentationSource {
         switch stage {
         case .oldNorse, .protoNorse: .structuredTranslation
         case .ereborEnglish, .modernEnglish: .structuredTranscription

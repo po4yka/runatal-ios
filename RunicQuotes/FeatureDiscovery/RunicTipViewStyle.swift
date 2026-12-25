@@ -41,11 +41,7 @@ struct RunicTipViewStyle: TipViewStyle {
         .padding(DesignTokens.Spacing.md)
         .background {
             RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.lg)
-                .fill(self.palette.editorialSurface)
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.lg)
-                .stroke(self.palette.cardStroke, lineWidth: DesignTokens.Stroke.hairline)
+                .fill(self.palette.groupedBG)
         }
     }
 }

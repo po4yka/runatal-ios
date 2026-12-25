@@ -6,41 +6,63 @@
 //
 
 import SwiftUI
+#if canImport(UIKit)
+    import UIKit
+#endif
 
 struct DailyReminderView: View {
     @ObservedObject var viewModel: DailyReminderViewModel
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var refreshAfterBackground = false
+    @Environment(\.runicTheme) private var runicTheme
 
     var body: some View {
+        let palette = AppThemePalette.themed(self.runicTheme, for: self.colorScheme)
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-            HStack {
-                Text("Daily reading reminder")
-                    .accessibilityHidden(true)
-                Spacer()
-                Toggle("Daily reading reminder", isOn: Binding(
-                    get: { self.viewModel.state.isEnabled },
-                    set: { value in Task { await self.viewModel.setEnabled(value) } },
-                ))
-                .labelsHidden()
-                .fixedSize()
-                .frame(minHeight: 44)
-                .accessibilityLabel("Daily reading reminder")
-                .accessibilityIdentifier("daily_reminder_enabled")
-            }
+            Toggle("Daily reading reminder", isOn: Binding(
+                get: { self.viewModel.state.isEnabled },
+                set: { value in Task { await self.viewModel.setEnabled(value) } },
+            ))
+            .font(DesignTokens.Typography.sectionTitle)
+            .frame(minHeight: 44)
+            .accessibilityIdentifier("daily_reminder_enabled")
+            Text("Get a daily reminder to open today’s passage.")
+                .font(.footnote)
+                .foregroundStyle(palette.textSecondary)
             if self.dynamicTypeSize.isAccessibilitySize {
                 Text("Reminder time").accessibilityHidden(true)
                 self.timePicker.labelsHidden()
             } else {
                 self.timePicker
             }
-            Text("A reminder to open today’s passage. The passage is selected when you open the app.")
-                .font(.caption)
             if let error = self.viewModel.state.errorMessage {
-                Text(error).foregroundStyle(.red).accessibilityIdentifier("daily_reminder_error")
+                Text(error)
+                    .font(.callout)
+                    .foregroundStyle(palette.error)
+                    .accessibilityIdentifier("daily_reminder_error")
+                #if canImport(UIKit)
+                    if error == DailyReminderError.permissionDenied.localizedDescription, let url = URL(string: UIApplication.openNotificationSettingsURLString) {
+                        Link("Open notification settings", destination: url)
+                            .foregroundStyle(palette.accent)
+                            .frame(minHeight: 44)
+                    }
+                #endif
             }
         }
+        .foregroundStyle(palette.textPrimary)
+        .tint(palette.accent)
         .disabled(self.viewModel.state.isWorking)
         .task { await self.viewModel.onAppear() }
+        .onChange(of: self.scenePhase) { _, phase in
+            if phase == .background {
+                self.refreshAfterBackground = true
+            } else if phase == .active, self.refreshAfterBackground {
+                self.refreshAfterBackground = false
+                Task { await self.viewModel.onAppear() }
+            }
+        }
     }
 
     private var timePicker: some View {

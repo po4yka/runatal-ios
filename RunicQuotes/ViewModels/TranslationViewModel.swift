@@ -26,6 +26,8 @@ struct TranslationUiState {
     var resolutionStatus: TranslationResolutionStatus?
     var supportLevel: TranslationSupportLevel?
     var evidenceTier: TranslationEvidenceTier?
+    var readingSource: RunicPresentationSource?
+
     var derivationKind: TranslationDerivationKind?
     var notes: [String] = []
     var provenance: [TranslationProvenanceEntry] = []
@@ -39,6 +41,31 @@ struct TranslationUiState {
     var errorMessage: String?
     var successMessage: String?
     var didSave = false
+
+    var methodDisclosure: String? {
+        guard self.resolutionStatus != .unavailable,
+              let readingSource, readingSource == .structuredTranscription || readingSource == .mixedAdaptation
+        else { return nil }
+        return readingSource.shareDisclosureTitle
+    }
+
+    mutating func clearReading() {
+        self.outputText = ""
+        self.normalizedForm = nil
+        self.diplomaticForm = nil
+        self.notes = []
+        self.provenance = []
+        self.tokenBreakdown = []
+        self.unresolvedTokens = []
+        self.attestationRefs = []
+        self.inputLanguage = .english
+        self.userFacingWarnings = []
+        self.resolutionStatus = nil
+        self.supportLevel = nil
+        self.readingSource = nil
+        self.evidenceTier = nil
+        self.derivationKind = nil
+    }
 
     mutating func clearSaveConfirmation() {
         self.didSave = false
@@ -114,8 +141,11 @@ final class TranslationViewModel: ObservableObject {
     }
 
     func onAppear() {
+        let previousScript = self.state.selectedScript
         self.loadPreferences()
-        self.rebuildPresentation()
+        if self.state.selectedScript != previousScript {
+            self.rebuildPresentation()
+        }
     }
 
     func updateInputText(_ text: String) {
@@ -154,20 +184,7 @@ final class TranslationViewModel: ObservableObject {
 
     func clearInput() {
         self.state.inputText = ""
-        self.state.outputText = ""
-        self.state.normalizedForm = nil
-        self.state.diplomaticForm = nil
-        self.state.notes = []
-        self.state.provenance = []
-        self.state.tokenBreakdown = []
-        self.state.unresolvedTokens = []
-        self.state.attestationRefs = []
-        self.state.inputLanguage = .english
-        self.state.userFacingWarnings = []
-        self.state.resolutionStatus = nil
-        self.state.supportLevel = nil
-        self.state.evidenceTier = nil
-        self.state.derivationKind = nil
+        self.state.clearReading()
         self.state.errorMessage = nil
         self.state.clearSaveConfirmation()
     }
@@ -261,38 +278,15 @@ final class TranslationViewModel: ObservableObject {
         let input = self.state.inputText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !input.isEmpty, self.state.inputText.count <= translationMaxInputLength else {
             self.state.errorMessage = self.state.inputText.count > translationMaxInputLength ? TranslationInputError.textTooLong.localizedDescription : self.state.errorMessage
-            self.state.outputText = ""
-            self.state.normalizedForm = nil
-            self.state.diplomaticForm = nil
-            self.state.resolutionStatus = nil
-            self.state.supportLevel = nil
-            self.state.evidenceTier = nil
-            self.state.derivationKind = nil
-            self.state.notes = []
-            self.state.provenance = []
-            self.state.tokenBreakdown = []
-            self.state.unresolvedTokens = []
-            self.state.attestationRefs = []
-            self.state.inputLanguage = .english
-            self.state.userFacingWarnings = []
+            self.state.clearReading()
             return
         }
 
         switch self.state.translationMode {
         case .transliterate:
             let result = RunicTransliterator.transliterate(input, to: self.state.selectedScript)
+            self.state.clearReading()
             self.state.outputText = result.glyphOutput
-            self.state.normalizedForm = nil
-            self.state.diplomaticForm = nil
-            self.state.resolutionStatus = nil
-            self.state.supportLevel = nil
-            self.state.evidenceTier = nil
-            self.state.derivationKind = nil
-            self.state.notes = []
-            self.state.provenance = []
-            self.state.unresolvedTokens = []
-            self.state.attestationRefs = []
-            self.state.inputLanguage = .english
             self.state.userFacingWarnings = result.warnings
             self.state.tokenBreakdown = self.buildTransliterationBreakdown(for: input, script: self.state.selectedScript)
 
@@ -309,6 +303,7 @@ final class TranslationViewModel: ObservableObject {
             self.state.diplomaticForm = result.diplomaticForm.nilIfEmpty
             self.state.resolutionStatus = result.resolutionStatus
             self.state.supportLevel = result.supportLevel
+            self.state.readingSource = RunicPresentationResolver.source(for: result.historicalStage)
             self.state.evidenceTier = result.evidenceTier
             self.state.derivationKind = result.derivationKind
             self.state.notes = result.notes

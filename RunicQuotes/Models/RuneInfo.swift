@@ -103,3 +103,17 @@ struct RuneInfo: Identifiable {
         elderFuthark[0]
     }
 }
+
+extension RuneInfo {
+    /// Keep the order in the passage. Different scripts can share a Unicode scalar.
+    static func inPassage(_ text: String, script: RunicScript) -> [RuneInfo] {
+        let alphabet = RuneInfo.runes(for: script)
+        var seen: Set<String> = []
+        return text.compactMap { character in
+            let glyph = String(character)
+            guard seen.insert(glyph).inserted else { return nil }
+            return alphabet.first { $0.glyph == glyph }
+        }
+    }
+
+}

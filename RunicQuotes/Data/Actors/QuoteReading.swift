@@ -9,6 +9,8 @@ import Foundation
 
 protocol QuoteReading: Sendable {
     func allQuotes() async throws -> [QuoteRecord]
+    func moveQuote(id: UUID, to collection: QuoteCollection) async throws -> QuoteRecord
+
     func hideQuote(id: UUID) async throws -> QuoteRecord
     func softDeleteQuote(id: UUID, deletedAt: Date) async throws -> QuoteRecord
 }

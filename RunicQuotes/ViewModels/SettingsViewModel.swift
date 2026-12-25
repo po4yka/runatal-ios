@@ -54,7 +54,7 @@ final class SettingsViewModel: ObservableObject {
 
     /// Static text used for the live preview panel.
     var livePreviewLatinText: String {
-        "The old paths still whisper."
+        "Fortune favors the bold."
     }
 
     /// Runic transliteration for the live preview panel.

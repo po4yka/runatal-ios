@@ -7,9 +7,11 @@ This document covers the `RunicQuotesWidget` extension and how it shares data wi
 - WidgetKit extension configured with `AppIntentConfiguration`
 - Home Screen and Lock Screen families
 - Shared SwiftData container via App Groups
-- Transliteration-first presentation
+- Shared presentation rules for saved runes, supported translations, and transliteration
 
 The widget target includes the shared translation models and storage schema for compatibility, but it does not currently expose the full historical translation UI or provenance surfaces that exist in the app.
+
+Find **Runatal** in the widget gallery. Open **Settings → Preview widgets** in the app to check the six layouts with a passage from your library. The system controls the final size and tint.
 
 ## Widget Layout
 
@@ -36,6 +38,7 @@ Per `project.yml`, the widget target compiles shared code from:
 - `RunicQuotes/Models`
 - `RunicQuotes/Data`
 - `RunicQuotes/Utilities`
+- `RunicQuotes/Views/Widget`
 
 This gives the widget access to:
 
@@ -93,7 +96,7 @@ The timeline provider emits a current entry plus the next scheduled update entry
 
 Widgets open the app through the `runicquotes://` URL scheme.
 
-Current deep-link behavior can carry quote-tab context such as the selected script so the main app lands in the expected viewing state.
+A tap opens the displayed quote by ID in Read. The link carries the script, mode, and collection for this passage. It keeps the default reading settings.
 
 ## Troubleshooting
 

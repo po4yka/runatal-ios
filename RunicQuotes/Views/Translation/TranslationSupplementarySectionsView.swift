@@ -10,270 +10,109 @@ import SwiftUI
 struct TranslationSupplementarySectionsView: View {
     let state: TranslationUiState
     let palette: AppThemePalette
+    let wordByWordBinding: Binding<Bool>
 
     var body: some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
-            let showsLayersCard =
-                self.state.translationMode == .translate &&
-                (self.state.normalizedForm != nil || self.state.diplomaticForm != nil)
-
-            if showsLayersCard {
-                self.layersCard
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
+            if self.state.translationMode == .translate, self.state.resolutionStatus != nil {
+                Divider()
+                DisclosureGroup("Reading details") {
+                    self.details
+                }
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("translation_reading_details")
             }
-
-            let showsNotesCard =
-                self.state.translationMode == .translate &&
-                (
-                    !self.state.notes.isEmpty ||
-                        !self.state.unresolvedTokens.isEmpty ||
-                        self.state.derivationKind != nil ||
-                        self.state.supportLevel != nil ||
-                        self.state.evidenceTier != nil ||
-                        !self.state.attestationRefs.isEmpty ||
-                        !self.state.userFacingWarnings.isEmpty
-                )
-
-            if showsNotesCard {
-                self.notesCard
-            }
-
-            if self.state.translationMode == .translate, !self.state.provenance.isEmpty {
-                self.provenanceCard
-            }
-
-            if self.state.isWordByWordEnabled, !self.state.tokenBreakdown.isEmpty {
-                self.breakdownCard
+            if !self.state.tokenBreakdown.isEmpty {
+                Divider()
+                DisclosureGroup("Word by word", isExpanded: self.wordByWordBinding) {
+                    self.breakdown
+                }
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("translation_word_by_word_button")
             }
         }
+        .foregroundStyle(self.palette.textPrimary)
     }
 
-    private var layersCard: some View {
-        ContentPlate(
-            palette: self.palette,
-            tone: .secondary,
-            cornerRadius: DesignTokens.CornerRadius.xxl,
-            shadowRadius: DesignTokens.Elevation.low,
-        ) {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-                SectionLabel(title: "Layers", palette: self.palette)
-
-                Text("Language layers")
-                    .font(DesignTokens.Typography.sectionTitle)
-                    .foregroundStyle(self.palette.textPrimary)
-
-                if let normalized = state.normalizedForm {
-                    self.labelValueRow(title: "Normalized", value: normalized)
-                }
-
-                if let diplomatic = state.diplomaticForm {
-                    self.labelValueRow(title: "Diplomatic", value: diplomatic)
+    private var details: some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
+            if let diplomatic = self.state.diplomaticForm {
+                self.row("Diplomatic spelling", diplomatic)
+            }
+            if let status = self.state.resolutionStatus, status.displayName != self.state.evidenceTier?.displayName {
+                self.row("Reading", status.displayName)
+            }
+            if self.state.resolutionStatus == .unavailable || self.state.methodDisclosure != nil, let tier = self.state.evidenceTier {
+                self.row("Evidence", tier.displayName)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier(self.state.methodDisclosure == nil ? "translation_evidence_badge" : "translation_recorded_tier")
+            }
+            if let derivation = self.state.derivationKind {
+                self.row("Method", derivation == .goldExample ? "Curated example" : derivation.displayName)
+            }
+            if let support = self.state.supportLevel {
+                self.row("Support", support.displayName)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("translation_support_badge")
+            }
+            if !self.state.unresolvedTokens.isEmpty {
+                self.row("Unresolved words", self.state.unresolvedTokens.joined(separator: ", "))
+            }
+            if !self.state.attestationRefs.isEmpty {
+                DisclosureGroup("Dataset references") {
+                    Text(self.state.attestationRefs.joined(separator: ", "))
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
+            ForEach(self.state.notes, id: \.self) { note in
+                Text(note)
+                    .font(.callout)
+                    .foregroundStyle(self.palette.textSecondary)
+                    .textSelection(.enabled)
+            }
         }
+        .padding(.vertical, DesignTokens.Spacing.sm)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var notesCard: some View {
-        ContentPlate(
-            palette: self.palette,
-            tone: .secondary,
-            cornerRadius: DesignTokens.CornerRadius.xxl,
-            shadowRadius: DesignTokens.Elevation.low,
-        ) {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-                SectionLabel(title: "Notes", palette: self.palette)
-
-                if let derivationKind = state.derivationKind {
-                    self.labelValueRow(title: "Derivation", value: derivationKind.displayName)
+    private var breakdown: some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
+            ForEach(self.state.tokenBreakdown.enumerated(), id: \.offset) { index, token in
+                if index > 0 { Divider() }
+                Text(token.sourceToken)
+                    .font(.headline)
+                if !token.glyphToken.isEmpty {
+                    Text(token.glyphToken)
+                        .runicTextStyle(script: self.state.selectedScript, font: self.state.selectedFont, style: .title2)
+                        .foregroundStyle(self.palette.runeText)
+                        .textSelection(.enabled)
                 }
-
-                if let supportLevel = state.supportLevel {
-                    self.labelValueRow(title: "Support", value: supportLevel.displayName)
-                }
-
-                if let evidenceTier = state.evidenceTier {
-                    self.labelValueRow(title: "Evidence", value: evidenceTier.displayName)
-                }
-
-                if !self.state.notes.isEmpty {
-                    VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-                        Text("Reading notes")
-                            .font(DesignTokens.Typography.bodyEmphasis)
-                            .foregroundStyle(self.palette.textPrimary)
-
-                        ForEach(self.state.notes, id: \.self) { note in
-                            Text(note)
-                                .font(DesignTokens.Typography.callout)
-                                .foregroundStyle(self.palette.textSecondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
+                if self.state.translationMode == .translate {
+                    Text(token.resolutionStatus.displayName)
+                        .font(.subheadline)
+                        .foregroundStyle(self.palette.textSecondary)
+                    if !token.normalizedToken.isEmpty {
+                        self.row("Normalized", token.normalizedToken)
                     }
-                }
-
-                if !self.state.unresolvedTokens.isEmpty {
-                    self.labelValueRow(
-                        title: "Unresolved tokens",
-                        value: self.state.unresolvedTokens.joined(separator: ", "),
-                    )
-                }
-
-                if !self.state.attestationRefs.isEmpty {
-                    self.labelValueRow(
-                        title: "Attestation refs",
-                        value: self.state.attestationRefs.joined(separator: ", "),
-                    )
-                }
-
-                if !self.state.userFacingWarnings.isEmpty {
-                    VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-                        Text("Support notes")
-                            .font(DesignTokens.Typography.bodyEmphasis)
-                            .foregroundStyle(self.palette.textPrimary)
-
-                        ForEach(self.state.userFacingWarnings, id: \.self) { warning in
-                            Text(warning)
-                                .font(DesignTokens.Typography.callout)
-                                .foregroundStyle(self.palette.textSecondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
+                    if !token.diplomaticToken.isEmpty {
+                        self.row("Diplomatic", token.diplomaticToken)
                     }
                 }
             }
         }
+        .padding(.vertical, DesignTokens.Spacing.sm)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var provenanceCard: some View {
-        ContentPlate(
-            palette: self.palette,
-            tone: .secondary,
-            cornerRadius: DesignTokens.CornerRadius.xxl,
-            shadowRadius: DesignTokens.Elevation.low,
-        ) {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-                SectionLabel(title: "Evidence", palette: self.palette)
-
-                Text("Provenance")
-                    .font(DesignTokens.Typography.sectionTitle)
-                    .foregroundStyle(self.palette.textPrimary)
-
-                ForEach(self.state.provenance.enumerated(), id: \.offset) { index, entry in
-                    VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-                        HStack(alignment: .top, spacing: DesignTokens.Spacing.sm) {
-                            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
-                                Text(entry.label)
-                                    .font(DesignTokens.Typography.bodyEmphasis)
-                                    .foregroundStyle(self.palette.textPrimary)
-
-                                Text(entry.role)
-                                    .font(DesignTokens.Typography.metadata)
-                                    .foregroundStyle(self.palette.textSecondary)
-                            }
-
-                            Spacer()
-
-                            Text(entry.license)
-                                .font(DesignTokens.Typography.metadata)
-                                .foregroundStyle(self.palette.textTertiary)
-                        }
-
-                        if let detail = entry.detail {
-                            Text(detail)
-                                .font(DesignTokens.Typography.callout)
-                                .foregroundStyle(self.palette.textSecondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-
-                        if let url = entry.url, let resolvedURL = URL(string: url) {
-                            Link(destination: resolvedURL) {
-                                Text(url)
-                                    .font(DesignTokens.Typography.metadata)
-                                    .foregroundStyle(self.palette.accent)
-                                    .lineLimit(1)
-                            }
-                        }
-
-                        if index < self.state.provenance.count - 1 {
-                            Divider()
-                                .overlay(self.palette.contentStroke.opacity(0.6))
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private var breakdownCard: some View {
-        ContentPlate(
-            palette: self.palette,
-            tone: .secondary,
-            cornerRadius: DesignTokens.CornerRadius.xxl,
-            shadowRadius: DesignTokens.Elevation.low,
-        ) {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-                SectionLabel(title: "Breakdown", palette: self.palette)
-
-                Text(self.state.translationMode == .translate ? "Token breakdown" : "Character breakdown")
-                    .font(DesignTokens.Typography.sectionTitle)
-                    .foregroundStyle(self.palette.textPrimary)
-
-                ForEach(self.state.tokenBreakdown.enumerated(), id: \.offset) { index, token in
-                    VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-                        HStack(alignment: .top, spacing: DesignTokens.Spacing.sm) {
-                            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
-                                Text(token.sourceToken)
-                                    .font(DesignTokens.Typography.bodyEmphasis)
-                                    .foregroundStyle(self.palette.textPrimary)
-
-                                if self.state.translationMode == .translate {
-                                    Text(token.resolutionStatus.displayName)
-                                        .font(DesignTokens.Typography.metadata)
-                                        .foregroundStyle(self.palette.textTertiary)
-                                }
-                            }
-
-                            Spacer()
-
-                            Text(token.glyphToken)
-                                .runicTextStyle(
-                                    script: self.state.selectedScript,
-                                    font: self.state.selectedFont,
-                                    style: .title3,
-                                    minSize: 20,
-                                    maxSize: 40,
-                                )
-                                .foregroundStyle(self.palette.textPrimary)
-                        }
-
-                        if self.state.translationMode == .translate {
-                            Text("Normalized: \(token.normalizedToken)")
-                                .font(DesignTokens.Typography.metadata)
-                                .foregroundStyle(self.palette.textSecondary)
-
-                            Text("Diplomatic: \(token.diplomaticToken)")
-                                .font(DesignTokens.Typography.metadata)
-                                .foregroundStyle(self.palette.textSecondary)
-                        }
-
-                        if index < self.state.tokenBreakdown.count - 1 {
-                            Divider()
-                                .overlay(self.palette.contentStroke.opacity(0.6))
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private func labelValueRow(title: String, value: String) -> some View {
+    private func row(_ title: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
             Text(title)
-                .font(DesignTokens.Typography.bodyEmphasis)
-                .foregroundStyle(self.palette.textPrimary)
-
-            Text(value)
-                .font(DesignTokens.Typography.callout)
+                .font(.footnote.weight(.medium))
                 .foregroundStyle(self.palette.textSecondary)
+            Text(value)
+                .font(.callout)
                 .textSelection(.enabled)
-                .fixedSize(horizontal: false, vertical: true)
         }
     }
 }

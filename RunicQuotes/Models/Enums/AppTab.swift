@@ -10,10 +10,9 @@ import SwiftUI
 /// Tab destinations for the main tab bar.
 enum AppTab: String, Codable, CaseIterable, Identifiable {
     case home
-    case collections
     case search
-    case saved
-    case settings
+    case studio
+    case runes
 
     var id: String {
         rawValue
@@ -21,34 +20,27 @@ enum AppTab: String, Codable, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .home: "Home"
-        case .collections: "Collections"
-        case .search: "Search"
-        case .saved: "Saved"
-        case .settings: "Settings"
+        case .home: "Read"
+        case .search: "Library"
+        case .studio: "Studio"
+        case .runes: "Runes"
         }
     }
 
     var systemImage: String {
         switch self {
-        case .home: "house"
-        case .collections: "square.grid.2x2"
-        case .search: "magnifyingglass"
-        case .saved: "bookmark"
-        case .settings: "gear"
-        }
-    }
-
-    var role: TabRole? {
-        switch self {
-        case .search:
-            .search
-        default:
-            nil
+        case .home: "book"
+        case .search: "books.vertical"
+        case .studio: "pencil.line"
+        case .runes: "character.book.closed"
         }
     }
 
     var accessibilityID: String {
         "\(rawValue)_tab"
     }
+}
+
+struct LibraryPassage: Hashable {
+    let id: UUID
 }

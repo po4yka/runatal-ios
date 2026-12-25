@@ -65,6 +65,9 @@ struct ReadingAppearanceControllerTests {
     @Test
     func originalPassageSourceAcceptsOnlyExplicitWebLinks() {
         #expect(QuoteSourceSheet.webURL(in: "Work, edition, stanza 1\nhttps://example.org/source")?.host == "example.org")
+        let inscription = "RuneS: Vimose comb; DR 207 / KJ 26 / Fyn 19; https://www.runesdb.de/en/find/20; CC-BY-SA-4.0"
+        #expect(QuoteSourceSheet.webURL(in: inscription)?.absoluteString == "https://www.runesdb.de/en/find/20")
+        #expect(QuoteSourceSheet.title(for: inscription) == "RuneS · DR 207")
         #expect(QuoteSourceSheet.webURL(in: "file:///private/example") == nil)
         #expect(QuoteSourceSheet.webURL(in: "javascript:alert(1)") == nil)
         #expect(QuoteSourceSheet.webURL(in: "Original work without a link") == nil)

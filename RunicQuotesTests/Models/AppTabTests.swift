@@ -12,8 +12,8 @@ import Testing
 @Suite(.tags(.model))
 struct AppTabTests {
     @Test
-    func searchTabUsesSearchRole() {
-        #expect(AppTab.search.role == .search)
-        #expect(AppTab.home.role == nil)
+    func separatesReadingLibraryWritingAndReference() {
+        #expect(AppTab.allCases.map(\.title) == ["Read", "Library", "Studio", "Runes"])
+        #expect(AppTab.allCases.map(\.accessibilityID) == ["home_tab", "search_tab", "studio_tab", "runes_tab"])
     }
 }

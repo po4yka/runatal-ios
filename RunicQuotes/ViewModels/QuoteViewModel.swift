@@ -15,6 +15,7 @@ struct QuoteUiState {
     var runicText: String = ""
     var runicWarnings: [String] = []
     var isRunicRenderingAvailable = true
+    var currentTranslation: TranslationResult?
     var savedTranslationArtifact: TranslationResult?
     var runicPresentationSource: RunicPresentationSource = .storedTransliteration
     var runicEvidenceTier: TranslationEvidenceTier?
@@ -29,57 +30,8 @@ struct QuoteUiState {
     var currentReadingMode: WidgetMode = .daily
     var currentCollection: QuoteCollection = .all
     var currentTheme: AppTheme = .obsidian
-    var collectionCovers: [QuoteCollectionCover] = QuoteCollection.allCases.map {
-        QuoteCollectionCover.placeholder(for: $0, script: .elder)
-    }
-
     var isLoading: Bool = true
     var errorMessage: String?
-}
-
-/// Display data for collection cover cards.
-struct QuoteCollectionCover: Identifiable {
-    let collection: QuoteCollection
-    let quoteCount: Int
-    let runicPreview: String
-    let latinPreview: String
-    let authorPreview: String
-    let presentationSource: RunicPresentationSource
-
-    var id: String {
-        self.collection.rawValue
-    }
-
-    static func placeholder(for collection: QuoteCollection, script: RunicScript) -> QuoteCollectionCover {
-        QuoteCollectionCover(
-            collection: collection,
-            quoteCount: 0,
-            runicPreview: RunicTransliterator.transliterate(collection.heroLatinText, to: script).glyphOutput,
-            latinPreview: collection.heroLatinText,
-            authorPreview: collection.displayName,
-            presentationSource: .liveTransliteration,
-        )
-    }
-}
-
-/// Search suggestion item for quote discovery.
-struct QuoteSearchResult: Identifiable {
-    let quote: QuoteRecord
-    var id: UUID {
-        self.quote.id
-    }
-
-    var latinText: String {
-        self.quote.textLatin
-    }
-
-    var author: String {
-        self.quote.author
-    }
-
-    var collection: QuoteCollection {
-        self.quote.collection
-    }
 }
 
 /// ViewModel for the main quote display screen
@@ -96,7 +48,6 @@ final class QuoteViewModel: ObservableObject {
     private let preferencesRepository: any UserPreferencesRepository
     private var preferences = UserPreferencesSnapshot()
     private var currentQuoteRecordCache: QuoteRecord?
-    var cachedQuotes: [QuoteRecord] = []
     private var acceptsPassiveLoads = true
     private var desiredSelection: Selection = .daily
     private let now: () -> Date
@@ -176,15 +127,6 @@ final class QuoteViewModel: ObservableObject {
         self.beginLoad(selection: .daily, mode: .daily)
     }
 
-    func searchResults(for query: String) -> [QuoteSearchResult] {
-        let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return [] }
-        return self.quotes(for: self.state.currentCollection, within: self.cachedQuotes)
-            .filter { $0.textLatin.localizedStandardContains(query) || $0.author.localizedStandardContains(query) }
-            .prefix(8)
-            .map { QuoteSearchResult(quote: $0) }
-    }
-
     func showQuote(withID id: UUID) {
         self.beginLoad(selection: .focus(id))
     }
@@ -208,6 +150,16 @@ final class QuoteViewModel: ObservableObject {
 
     func currentQuoteRecord() -> QuoteRecord? {
         self.currentQuoteRecordCache
+    }
+
+    func moveCurrentQuote(to collection: QuoteCollection) {
+        guard let id = self.state.currentQuoteID else { return }
+        Task {
+            do {
+                _ = try await self.quoteProvider.moveQuote(id: id, to: collection)
+                if self.state.currentQuoteID == id { self.showQuote(withID: id) }
+            } catch { self.state.errorMessage = error.localizedDescription }
+        }
     }
 
     func hideCurrentQuote() {
@@ -272,10 +224,8 @@ final class QuoteViewModel: ObservableObject {
     }
 
     private func load(selection: Selection, mode: WidgetMode, script: RunicScript, preferences: UserPreferencesSnapshot, generation: Int) async {
-        var fetchedQuotes: [QuoteRecord]?
         do {
             let allQuotes = try await self.quoteProvider.allQuotes()
-            fetchedQuotes = allQuotes
             try Task.checkCancellation()
             var next = self.state
             next.currentScript = script
@@ -292,9 +242,8 @@ final class QuoteViewModel: ObservableObject {
             }
             self.desiredSelection = .retain(quote.id)
             self.preferences = preferences
-            self.cachedQuotes = allQuotes
             self.currentQuoteRecordCache = quote
-            self.state = self.completedState(next, quote: quote, presentation: presentation, preferences: preferences, allQuotes: allQuotes)
+            self.state = self.completedState(next, quote: quote, presentation: presentation, preferences: preferences)
         } catch is CancellationError {
             // The replacement request owns loading state.
         } catch {
@@ -308,8 +257,6 @@ final class QuoteViewModel: ObservableObject {
                 next.currentReadingMode = mode
                 next.isRunicRenderingAvailable = true
                 next.runicPresentationSource = .storedTransliteration
-                self.cachedQuotes = fetchedQuotes ?? []
-                next.collectionCovers = self.collectionCovers(using: self.cachedQuotes, script: script)
                 next.currentCollection = preferences.selectedCollection
                 next.currentTheme = preferences.selectedTheme
                 next.currentQuoteID = nil
@@ -318,6 +265,7 @@ final class QuoteViewModel: ObservableObject {
                 next.runicWarnings = []
                 next.runicEvidenceTier = nil
                 next.runicPrimarySourceLabel = nil
+                next.currentTranslation = nil
                 next.savedTranslationArtifact = nil
                 next.author = ""
                 next.quoteSource = nil
@@ -328,7 +276,7 @@ final class QuoteViewModel: ObservableObject {
         }
     }
 
-    private func completedState(_ previous: QuoteUiState, quote: QuoteRecord, presentation: ResolvedRunicPresentation, preferences: UserPreferencesSnapshot, allQuotes: [QuoteRecord]) -> QuoteUiState {
+    private func completedState(_ previous: QuoteUiState, quote: QuoteRecord, presentation: ResolvedRunicPresentation, preferences: UserPreferencesSnapshot) -> QuoteUiState {
         var next = previous
         next.latinText = quote.textLatin
         next.author = quote.author
@@ -336,13 +284,13 @@ final class QuoteViewModel: ObservableObject {
         next.runicText = presentation.text
         next.runicWarnings = presentation.warnings
         next.isRunicRenderingAvailable = presentation.isRenderable
+        next.currentTranslation = presentation.currentTranslation
         next.savedTranslationArtifact = presentation.savedArtifact
         next.runicPresentationSource = presentation.source
         next.runicEvidenceTier = presentation.evidenceTier
         next.runicPrimarySourceLabel = presentation.primarySourceLabel
         next.currentQuoteID = quote.id
         next.isCurrentQuoteSaved = preferences.isQuoteSaved(quote.id)
-        next.collectionCovers = self.collectionCovers(using: allQuotes, script: next.currentScript)
         next.errorMessage = nil
         next.isLoading = false
         return next
@@ -421,30 +369,8 @@ private extension QuoteViewModel {
             let index = AppConstants.dailyQuoteIndex(for: self.dailySelectionDate ?? self.now(), totalQuotes: quotes.count)
             return quotes[index]
         case .random:
-            let randomIndex = Int.random(in: 0 ..< quotes.count)
-            return quotes[randomIndex]
-        }
-    }
-
-    private func collectionCovers(using allQuotes: [QuoteRecord], script: RunicScript) -> [QuoteCollectionCover] {
-        QuoteCollection.allCases.map { collection in
-            let collectionQuotes = self.quotes(for: collection, within: allQuotes)
-
-            guard let firstQuote = collectionQuotes.first else {
-                return QuoteCollectionCover.placeholder(for: collection, script: script)
-            }
-
-            let presentation = RunicPresentationResolver.resolve(RunicPresentationInput(quote: firstQuote, script: script), currentCache: nil)
-            let runicPreview = presentation.isRenderable ? presentation.text : ""
-
-            return QuoteCollectionCover(
-                collection: collection,
-                quoteCount: collectionQuotes.count,
-                runicPreview: runicPreview,
-                latinPreview: firstQuote.textLatin,
-                authorPreview: firstQuote.author,
-                presentationSource: presentation.source,
-            )
+            let candidates = quotes.count > 1 ? quotes.filter { $0.id != self.state.currentQuoteID } : quotes
+            return candidates.randomElement() ?? quotes[0]
         }
     }
 

@@ -27,6 +27,19 @@ struct TranslationViewModelTests {
     }
 
     @Test
+    func ereborShowsTranscriptionAndKeepsTheEvidenceTier() throws {
+        let (viewModel, _) = try self.makeViewModel()
+        viewModel.onAppear()
+        viewModel.selectMode(.translate)
+        viewModel.selectScript(.cirth)
+        viewModel.updateInputText("Under the mountain")
+        #expect(viewModel.state.methodDisclosure == "Spelling transcription")
+        #expect(viewModel.state.evidenceTier == .reconstructed)
+        viewModel.selectMode(.transliterate)
+        #expect(viewModel.state.methodDisclosure == nil)
+    }
+
+    @Test
     func translateModeProducesStructuredResult() throws {
         let (viewModel, _) = try makeViewModel()
 

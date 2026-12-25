@@ -16,11 +16,11 @@ final class TipKitUITests: RunicQuotesUITestCase {
     func testHomeNextQuoteTipAppearsOnFirstRun() {
         let app = self.launchLiveTipApp()
 
-        let nextButton = self.button(in: app, identifier: "quote_next_button", labels: ["New Quote", "Next Quote"])
+        let nextButton = self.button(in: app, identifier: "quote_next_button", labels: ["Next passage"])
         XCTAssertTrue(nextButton.waitForExistence(timeout: 8), "Next quote button should exist")
 
         XCTAssertTrue(
-            self.findStaticText(in: app, text: "Cycle the reading", maxSwipes: 2).waitForExistence(timeout: 8),
+            self.findStaticText(in: app, text: "Read another passage", maxSwipes: 2).waitForExistence(timeout: 8),
             "Next-quote tip should appear on first run",
         )
     }
@@ -28,7 +28,7 @@ final class TipKitUITests: RunicQuotesUITestCase {
     func testShowAllTranslationTipAppears() {
         let app = self.launchTipApp(showAllTips: true)
         XCTAssertTrue(
-            self.findStaticText(in: app, text: "Use the right translation path", maxSwipes: 1).exists,
+            self.findStaticText(in: app, text: "Choose a method", maxSwipes: 1).exists,
             "Translation tip should be visible",
         )
     }
@@ -37,7 +37,6 @@ final class TipKitUITests: RunicQuotesUITestCase {
         var environment = [
             "TIPKIT_RESET": "1",
             "TIPKIT_LIVE": "1",
-            "TIPKIT_UI_INLINE_MIRRORS": "1",
         ]
         if let searchQuery {
             environment["UI_TEST_SEARCH_QUERY"] = searchQuery

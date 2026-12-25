@@ -12,74 +12,92 @@ struct TranslationProvenanceDetailSheet: View {
     var assessmentDisclosure: String?
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.runicTheme) private var runicTheme
 
     var body: some View {
         NavigationStack {
-            LiquidListScaffold(palette: self.palette) {
-                if let assessmentDisclosure {
-                    Section { Text(assessmentDisclosure).accessibilityIdentifier("saved_assessment_disclosure") }
-                }
-                if self.provenance.isEmpty {
-                    Section {
-                        EditorialEmptyState(
-                            palette: self.palette,
-                            icon: "books.vertical",
-                            eyebrow: "Reference",
-                            title: "No sources available",
-                            message: "This result does not have bundled provenance metadata yet.",
-                        )
-                        .listRowSeparator(.hidden)
+            ScrollView {
+                VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
+                    if let assessmentDisclosure {
+                        Text(assessmentDisclosure)
+                            .font(.callout)
+                            .accessibilityIdentifier("saved_assessment_disclosure")
+                        Divider()
                     }
-                } else {
-                    Section {
-                        ForEach(self.provenance.enumerated(), id: \.offset) { _, entry in
-                            ContentPlate(
-                                palette: self.palette,
-                                tone: .secondary,
-                                cornerRadius: DesignTokens.CornerRadius.xxl,
-                                shadowRadius: DesignTokens.Elevation.low,
-                            ) {
-                                VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-                                    SectionLabel(title: entry.role, palette: self.palette)
-
-                                    Text(entry.label)
-                                        .font(DesignTokens.Typography.sectionTitle)
-                                        .foregroundStyle(self.palette.textPrimary)
-
-                                    if let sourceWork = entry.sourceWork {
-                                        Text(sourceWork)
-                                            .font(DesignTokens.Typography.bodyEmphasis)
-                                            .foregroundStyle(self.palette.textPrimary)
-                                    }
-
-                                    if let detail = entry.detail {
-                                        Text(detail)
-                                            .font(DesignTokens.Typography.callout)
-                                            .foregroundStyle(self.palette.textSecondary)
-                                    }
-
-                                    self.metadataRows(for: entry)
-                                }
-                            }
-                            .listRowSeparator(.hidden)
-                        }
+                    if self.provenance.isEmpty {
+                        Text("No sources were recorded for this result.")
+                            .foregroundStyle(self.palette.textSecondary)
+                    }
+                    ForEach(self.provenance.enumerated(), id: \.offset) { index, entry in
+                        if index > 0 { Divider() }
+                        self.source(entry)
                     }
                 }
+                .padding(DesignTokens.Spacing.lg)
+                .frame(maxWidth: 600, alignment: .leading)
+                .frame(maxWidth: .infinity)
             }
+            .foregroundStyle(self.palette.textPrimary)
+            .background(self.palette.background.ignoresSafeArea())
             .navigationTitle(self.assessmentDisclosure == nil ? "Sources" : "Saved result sources")
             #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
             #endif
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Done") {
-                            self.dismiss()
-                        }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { self.dismiss() }
                     }
                 }
         }
+        .tint(self.palette.accent)
+        #if os(iOS)
+            .presentationDetents(self.dynamicTypeSize.isAccessibilitySize ? [.large] : [.medium, .large])
+        #endif
+    }
+
+    private func source(_ entry: TranslationProvenanceEntry) -> some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
+            Text(entry.role)
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(self.palette.textSecondary)
+            Text(entry.label)
+                .font(.system(.title2, design: .serif))
+                .accessibilityAddTraits(.isHeader)
+            if let work = entry.sourceWork, work != entry.label {
+                Text(work)
+                    .font(.body.italic())
+            }
+            if let detail = entry.detail {
+                Text(detail)
+                    .font(.callout)
+                    .foregroundStyle(self.palette.textSecondary)
+            }
+            if let destination = self.sourceURL(for: entry) {
+                Link(destination: destination) {
+                    Label("Open source", systemImage: "arrow.up.right")
+                        .foregroundStyle(self.palette.accent)
+                        .frame(minHeight: 44)
+                }
+                .accessibilityLabel("Open \(entry.label)")
+            }
+            Text(entry.licenseNote ?? entry.license)
+                .font(.footnote)
+                .foregroundStyle(self.palette.textSecondary)
+                .textSelection(.enabled)
+            DisclosureGroup("Source details") {
+                self.metadataRows(for: entry)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, DesignTokens.Spacing.sm)
+            }
+            .frame(minHeight: 44)
+        }
+    }
+
+    private func sourceURL(for entry: TranslationProvenanceEntry) -> URL? {
+        guard let url = entry.url, let destination = URL(string: url), let scheme = destination.scheme?.lowercased(), ["https", "http"].contains(scheme), destination.host != nil else { return nil }
+        return destination
     }
 
     private var palette: AppThemePalette {
@@ -87,7 +105,7 @@ struct TranslationProvenanceDetailSheet: View {
     }
 
     private func metadataRows(for entry: TranslationProvenanceEntry) -> some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
             self.metadataRow(title: "Source ID", value: entry.sourceID)
             if let referenceID = entry.referenceID {
                 self.metadataRow(title: "Reference", value: referenceID)
@@ -107,11 +125,6 @@ struct TranslationProvenanceDetailSheet: View {
             if let regressionID = entry.regressionID {
                 self.metadataRow(title: "Regression", value: regressionID)
             }
-            if let licenseNote = entry.licenseNote {
-                self.metadataRow(title: "License note", value: licenseNote)
-            } else {
-                self.metadataRow(title: "License", value: entry.license)
-            }
             if let url = entry.url {
                 self.metadataRow(title: "URL", value: url)
             }
@@ -122,7 +135,7 @@ struct TranslationProvenanceDetailSheet: View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
             Text(title)
                 .font(DesignTokens.Typography.metadata)
-                .foregroundStyle(self.palette.textTertiary)
+                .foregroundStyle(self.palette.textSecondary)
             Text(value)
                 .font(DesignTokens.Typography.callout)
                 .foregroundStyle(self.palette.textSecondary)

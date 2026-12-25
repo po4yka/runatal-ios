@@ -25,15 +25,15 @@ enum FeatureDiscoveryEvents {
 
 struct HomeNextQuoteTip: Tip {
     var title: Text {
-        Text("Cycle the reading")
+        Text("Read another passage")
     }
 
     var message: Text? {
-        Text("Tap New Quote to pull another passage into the current script.")
+        Text("Choose Next to see another passage in the same script.")
     }
 
     var image: Image? {
-        Image(systemName: "sparkles")
+        Image(systemName: "arrow.right")
     }
 
     var rules: [Rule] {
@@ -54,11 +54,11 @@ struct HomeNextQuoteTip: Tip {
 
 struct HomeSaveQuoteTip: Tip {
     var title: Text {
-        Text("Keep the lines that matter")
+        Text("Saved passages")
     }
 
     var message: Text? {
-        Text("Save a passage to revisit it later in your personal library.")
+        Text("Find your bookmarks in Library under Saved.")
     }
 
     var image: Image? {
@@ -87,11 +87,11 @@ struct HomeSaveQuoteTip: Tip {
 
 struct CollectionsHomeStreamTip: Tip {
     var title: Text {
-        Text("Collections steer Home")
+        Text("Read from a collection")
     }
 
     var message: Text? {
-        Text("Pick any shelf here and the Home tab will continue reading from that collection.")
+        Text("Open a collection and choose Read collection to use it in Read.")
     }
 
     var image: Image? {
@@ -111,11 +111,11 @@ struct CollectionsHomeStreamTip: Tip {
 
 struct SearchCollectionFilterTip: Tip {
     var title: Text {
-        Text("Narrow results with a chip")
+        Text("Filter the library")
     }
 
     var message: Text? {
-        Text("Once a search lands, use a collection chip to tighten the results without rewriting the query.")
+        Text("Use the Collection menu to narrow your results.")
     }
 
     var image: Image? {
@@ -135,11 +135,11 @@ struct SearchCollectionFilterTip: Tip {
 
 struct TranslationMethodTip: Tip {
     var title: Text {
-        Text("Use the right translation path")
+        Text("Choose a method")
     }
 
     var message: Text? {
-        Text("Direct keeps the original wording intact. Translate trades fidelity for historically grounded rendering.")
+        Text("Transliterate changes the letters. Translate looks for historical evidence.")
     }
 
     var image: Image? {
@@ -159,11 +159,11 @@ struct TranslationMethodTip: Tip {
 
 struct SettingsTypographyPresetTip: Tip {
     var title: Text {
-        Text("Try a curated pairing")
+        Text("Script and typeface")
     }
 
     var message: Text? {
-        Text("Recommended combinations switch script and font together, so you can sample a full reading mood in one tap.")
+        Text("Choose a pairing to change both settings at once.")
     }
 
     var image: Image? {
@@ -183,11 +183,11 @@ struct SettingsTypographyPresetTip: Tip {
 
 struct SettingsWidgetConfigurationTip: Tip {
     var title: Text {
-        Text("Tune the widget once")
+        Text("Widget appearance")
     }
 
     var message: Text? {
-        Text("These controls shape how your widget reads at a glance, without affecting the main reading screen.")
+        Text("Choose what appears with the runes on your Home Screen.")
     }
 
     var image: Image? {

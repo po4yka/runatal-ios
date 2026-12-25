@@ -10,123 +10,64 @@ import SwiftUI
 struct SettingsAppearanceSectionView: View {
     @ObservedObject var viewModel: SettingsViewModel
     let palette: AppThemePalette
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var confirmReset = false
 
     var body: some View {
-        SettingsPanel(palette: self.palette) {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-                SettingsSectionHeaderView(title: "Appearance", icon: "paintbrush", palette: self.palette)
-
-                VStack(spacing: DesignTokens.Spacing.sm) {
-                    ForEach(AppTheme.allCases) { theme in
-                        self.themeButton(theme)
-
-                        if theme != AppTheme.allCases.last {
-                            Rectangle()
-                                .fill(self.palette.separator)
-                                .frame(height: 1)
-                        }
-                    }
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
+            Text("Appearance")
+                .font(.headline)
+                .foregroundStyle(self.palette.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+            ForEach(AppTheme.allCases) { theme in self.themeButton(theme) }
+            Divider()
+            Button("Restore last preset") { self.viewModel.restoreLastUsedPreset() }
+                .disabled(!self.viewModel.canRestoreLastPreset)
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("settings_restore_preset_button")
+            Button("Reset reading and widget settings") { self.confirmReset = true }
+                .frame(minHeight: 44)
+                .disabled(self.viewModel.isAtDefaults)
+                .accessibilityIdentifier("settings_reset_defaults_button")
+                .confirmationDialog("Reset reading and widget settings?", isPresented: self.$confirmReset, titleVisibility: .visible) {
+                    Button("Reset", role: .destructive) { self.viewModel.resetToDefaults() }
+                    Button("Cancel", role: .cancel) {}
                 }
-
-                VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-                    self.actionRow(
-                        icon: "arrow.counterclockwise",
-                        title: "Reset to Defaults",
-                        isEnabled: !self.viewModel.isAtDefaults,
-                    ) {
-                        Haptics.trigger(.saveOrShare)
-                        withAnimation(.easeInOut(duration: 0.2)) {
-                            self.viewModel.resetToDefaults()
-                        }
-                    }
-                    .accessibilityIdentifier("settings_reset_defaults_button")
-
-                    self.actionRow(
-                        icon: "wand.and.stars",
-                        title: "Restore Last Preset",
-                        isEnabled: self.viewModel.canRestoreLastPreset,
-                    ) {
-                        Haptics.trigger(.saveOrShare)
-                        withAnimation(.easeInOut(duration: 0.2)) {
-                            self.viewModel.restoreLastUsedPreset()
-                        }
-                    }
-                    .accessibilityIdentifier("settings_restore_preset_button")
-                }
-            }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("settings_appearance_section")
     }
 
     private func themeButton(_ theme: AppTheme) -> some View {
-        let themePalette = AppThemePalette.themed(theme, for: .dark)
-        let isSelected = self.viewModel.state.selectedTheme == theme
-
+        let sample = AppThemePalette.themed(theme, for: self.colorScheme)
+        let selected = self.viewModel.state.selectedTheme == theme
         return Button {
-            withAnimation(.easeInOut(duration: 0.2)) {
-                self.viewModel.updateTheme(theme)
-            }
+            self.viewModel.updateTheme(theme)
         } label: {
             HStack(spacing: DesignTokens.Spacing.sm) {
-                HStack(spacing: DesignTokens.Spacing.xxs) {
-                    Circle().fill(themePalette.appBackgroundGradient.first ?? .black)
-                    Circle().fill(themePalette.appBackgroundGradient.dropFirst().first ?? .gray)
-                    Circle().fill(themePalette.appBackgroundGradient.last ?? .white)
+                HStack(spacing: 0) {
+                    sample.background
+                    sample.textPrimary
+                    sample.accent
                 }
-                .frame(width: 48, height: 12)
-
-                VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
-                    Text(theme.displayName)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(self.palette.textPrimary)
-
-                    Text(theme.description)
-                        .font(DesignTokens.Typography.listMeta)
-                        .foregroundStyle(self.palette.textTertiary)
-                }
-
-                Spacer()
-
-                if isSelected {
-                    Image(systemName: "checkmark.circle.fill")
+                .frame(width: 54, height: 22)
+                .clipShape(RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.xs))
+                .overlay(RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.xs).strokeBorder(self.palette.separator))
+                .accessibilityHidden(true)
+                Text(theme.displayName)
+                    .foregroundStyle(self.palette.textPrimary)
+                Spacer(minLength: 0)
+                if selected {
+                    Image(systemName: "checkmark")
                         .foregroundStyle(self.palette.accent)
-                        .font(.title3)
-                        .accessibilityLabel("Selected")
                 }
             }
-            .padding(.vertical, DesignTokens.Spacing.xxs)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(theme.displayName) theme")
-        .accessibilityValue(isSelected ? "Selected" : "Not selected")
-        .accessibilityHint("Double tap to select the \(theme.displayName) theme")
+        .accessibilityValue(selected ? "Selected" : "Not selected")
         .accessibilityIdentifier("settings_theme_\(theme.rawValue.replacing(" ", with: "_"))")
-    }
-
-    private func actionRow(
-        icon: String,
-        title: String,
-        isEnabled: Bool,
-        action: @escaping () -> Void,
-    ) -> some View {
-        Button(action: action) {
-            HStack(spacing: DesignTokens.Spacing.xs) {
-                Image(systemName: icon)
-                    .font(.caption.weight(.semibold))
-                Text(title)
-            }
-            .font(DesignTokens.Typography.controlLabel)
-            .foregroundStyle(self.palette.textPrimary.opacity(isEnabled ? 0.92 : 0.3))
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, DesignTokens.Spacing.sm)
-            .padding(.vertical, DesignTokens.Spacing.sm)
-            .background {
-                RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.sm)
-                    .fill(isEnabled ? self.palette.bannerBackground : self.palette.editorialMutedSurface)
-            }
-        }
-        .buttonStyle(.plain)
-        .disabled(!isEnabled)
     }
 }

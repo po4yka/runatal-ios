@@ -7,86 +7,42 @@
 
 import SwiftUI
 
-struct CollectionShelfRow<Leading: View, Trailing: View>: View {
+struct CollectionShelfRow: View {
     let palette: AppThemePalette
-    let eyebrow: String?
     let title: String
-    let subtitle: String
-    let supporting: String?
-    let meta: [String]
-    let leading: Leading
-    let trailing: Trailing
-
-    init(
-        palette: AppThemePalette,
-        eyebrow: String? = nil,
-        title: String,
-        subtitle: String,
-        supporting: String? = nil,
-        meta: [String] = [],
-        @ViewBuilder leading: () -> Leading,
-        @ViewBuilder trailing: () -> Trailing,
-    ) {
-        self.palette = palette
-        self.eyebrow = eyebrow
-        self.title = title
-        self.subtitle = subtitle
-        self.supporting = supporting
-        self.meta = meta
-        self.leading = leading()
-        self.trailing = trailing()
-    }
+    let count: Int
+    let excerpt: String?
+    var installed = false
 
     var body: some View {
-        HStack(alignment: .top, spacing: DesignTokens.Spacing.md) {
-            self.leading
-
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
-                if let eyebrow {
-                    SectionLabel(title: eyebrow, palette: self.palette)
-                }
-
-                Text(self.title)
-                    .font(DesignTokens.Typography.cardTitle)
-                    .foregroundStyle(self.palette.textPrimary)
-
-                Text(self.subtitle)
-                    .font(DesignTokens.Typography.supportingBody)
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
+            Text(self.title)
+                .font(.system(.title2, design: .serif, weight: .semibold))
+                .foregroundStyle(self.palette.textPrimary)
+            if let excerpt {
+                Text(excerpt)
+                    .font(.body)
+                    .lineLimit(4)
                     .foregroundStyle(self.palette.textSecondary)
-                    .lineLimit(2)
-
-                if let supporting, !supporting.isEmpty {
-                    Text(supporting)
-                        .font(DesignTokens.Typography.listMeta)
-                        .foregroundStyle(self.palette.textTertiary)
-                        .lineLimit(2)
-                }
-
-                if !self.meta.isEmpty {
-                    MetaRow(items: self.meta, palette: self.palette)
-                }
+                    .fixedSize(horizontal: false, vertical: true)
             }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: DesignTokens.Spacing.md) { self.details }
+                VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) { self.details }
+            }
+            .font(.subheadline)
+        }
+        .padding(.vertical, DesignTokens.Spacing.sm)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
 
-            Spacer(minLength: DesignTokens.Spacing.sm)
-            self.trailing
-        }
-        .padding(DesignTokens.Spacing.md)
-        .background {
-            RoundedRectangle(
-                cornerRadius: DesignTokens.CornerRadius.xl,
-                style: .continuous,
-            )
-            .fill(self.palette.rowFill)
-        }
-        .overlay {
-            RoundedRectangle(
-                cornerRadius: DesignTokens.CornerRadius.xl,
-                style: .continuous,
-            )
-            .strokeBorder(
-                self.palette.contentStroke.opacity(0.85),
-                lineWidth: DesignTokens.Stroke.hairline,
-            )
+    @ViewBuilder
+    private var details: some View {
+        Text(self.count == 1 ? "1 quote" : "\(self.count) quotes")
+            .foregroundStyle(self.palette.textSecondary)
+        if self.installed {
+            Label("Installed", systemImage: "checkmark")
+                .foregroundStyle(self.palette.accent)
         }
     }
 }

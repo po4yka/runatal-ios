@@ -31,13 +31,6 @@ final class SearchViewModel: ObservableObject {
     private var cachedQuotes: [QuoteRecord] = []
     private var loadGeneration = 0
 
-    // MARK: - Computed Properties
-
-    /// Static suggestion keywords shown before the user types a query.
-    var suggestionKeywords: [String] {
-        ["Marcus Aurelius", "Tolkien", "courage", "strength", "wisdom", "hope"]
-    }
-
     // MARK: - Initialization
 
     init(quoteProvider: QuoteProvider) {
@@ -58,7 +51,10 @@ final class SearchViewModel: ObservableObject {
     /// Update the search text and recompute filtered results.
     func updateSearchText(_ text: String) {
         self.state.searchText = text
-        self.state.isSearchActive = !text.isEmpty
+        self.state.isSearchActive = !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        if !self.state.isSearchActive {
+            self.state.selectedCollection = nil
+        }
         self.applyFilters()
     }
 
@@ -77,7 +73,7 @@ final class SearchViewModel: ObservableObject {
         self.state.searchText = ""
         self.state.selectedCollection = nil
         self.state.isSearchActive = false
-        self.state.filteredQuotes = []
+        self.state.filteredQuotes = self.cachedQuotes
     }
 
     // MARK: - Private Methods
@@ -98,7 +94,7 @@ final class SearchViewModel: ObservableObject {
 
     private func applyFilters() {
         guard self.state.isSearchActive else {
-            self.state.filteredQuotes = []
+            self.state.filteredQuotes = self.cachedQuotes
             return
         }
 

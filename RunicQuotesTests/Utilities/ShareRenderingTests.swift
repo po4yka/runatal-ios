@@ -13,6 +13,65 @@
 
     @MainActor
     final class ShareRenderingTests: XCTestCase {
+        func testCopyWithSourcePreservesCirthScalarsAndThePassageAttribution() {
+            let menu = QuoteCopyMenu(
+                runicText: "\u{E080}\u{E081}", latinText: "A short passage.", author: "An author",
+                script: .cirth, presentationSource: .storedTransliteration,
+                evidenceTier: nil, primarySourceLabel: nil, warnings: [],
+                isRunicRenderingAvailable: true, passageSource: "Collected writings, page 7",
+            )
+
+            XCTAssertEqual(menu.textSharePayload, """
+            A short passage.
+            — An author
+            Collected writings, page 7
+            Cirth (Angerthas)
+            \u{E080}\u{E081}
+            Stored transliteration
+            """)
+        }
+
+        func testCopyWithSourceKeepsRecordedEvidenceSeparateFromTheOriginalSource() {
+            let menu = QuoteCopyMenu(
+                runicText: "ᚠᚢ", latinText: "Two letters", author: "A reader",
+                script: .elder, presentationSource: .savedHistoricalArtifact,
+                evidenceTier: .reconstructed, primarySourceLabel: "Runic evidence, item 4",
+                warnings: ["One word is uncertain.", "The saved output uses an earlier spelling."],
+                isRunicRenderingAvailable: true, passageSource: "Notebook, page 2",
+            )
+
+            XCTAssertEqual(menu.textSharePayload, """
+            Two letters
+            — A reader
+            Notebook, page 2
+            Elder Futhark
+            ᚠᚢ
+            Saved structured result
+            Recorded evidence: Reconstructed
+            Runic evidence, item 4
+            One word is uncertain.
+            The saved output uses an earlier spelling.
+            """)
+        }
+
+        func testCopyWithSourceOmitsUnsupportedCirthDataAndExplainsWhy() {
+            let menu = QuoteCopyMenu(
+                runicText: "\u{E080}", latinText: "Original", author: "Author",
+                script: .cirth, presentationSource: .savedRunicText,
+                evidenceTier: nil, primarySourceLabel: nil, warnings: ["Unsupported encoding."],
+                isRunicRenderingAvailable: false, passageSource: nil,
+            )
+
+            XCTAssertEqual(menu.textSharePayload, """
+            Original
+            — Author
+            Cirth (Angerthas)
+            Runic rendering unavailable
+            Saved runic text
+            Unsupported encoding.
+            """)
+        }
+
         func testGenuineFullQuoteKeepsEveryRunicLineAt320PointsAcrossScriptsAndStyles() throws {
             let quote = try XCTUnwrap(QuoteSeedCatalog.load().first { $0.id == "builtin-0001" })
             for script in RunicScript.allCases {

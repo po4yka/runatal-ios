@@ -8,70 +8,51 @@
 import SwiftUI
 
 struct SettingsScriptSectionView: View {
-    @ObservedObject var viewModel: SettingsViewModel
+    let selectedScript: RunicScript
     let palette: AppThemePalette
+    let select: (RunicScript) -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        SettingsPanel(palette: self.palette) {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-                SettingsSectionHeaderView(title: "Default Script", icon: "character.book.closed", palette: self.palette)
-
-                VStack(spacing: DesignTokens.Spacing.sm) {
-                    ForEach(RunicScript.allCases) { script in
-                        self.scriptRow(script)
-
-                        if script != RunicScript.allCases.last {
-                            Rectangle()
-                                .fill(self.palette.separator)
-                                .frame(height: 1)
-                        }
-                    }
-                }
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
+            Text("Default script")
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
+            ForEach(RunicScript.allCases) { script in
+                self.scriptRow(script)
             }
         }
+        .foregroundStyle(self.palette.textPrimary)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("settings_script_section")
     }
 
     private func scriptRow(_ script: RunicScript) -> some View {
-        let isSelected = self.viewModel.state.selectedScript == script
-        let runicPreview = RunicTransliterator.transliterate("rune", to: script).glyphOutput
-
+        let selected = self.selectedScript == script
         return Button {
-            withAnimation(.easeInOut(duration: 0.2)) {
-                self.viewModel.updateScript(script)
-            }
+            self.select(script)
         } label: {
             HStack(spacing: DesignTokens.Spacing.sm) {
-                Text(runicPreview)
-                    .runicTextStyle(
-                        script: script,
-                        font: self.viewModel.state.selectedFont,
-                        style: .body,
-                        minSize: 16,
-                        maxSize: 22,
-                    )
-                    .foregroundStyle(self.palette.runeText)
-                    .frame(width: 40, alignment: .center)
-
+                if !self.dynamicTypeSize.isAccessibilitySize {
+                    Text(RunicTransliterator.transliterate("rune", to: script).glyphOutput)
+                        .runicTextStyle(script: script, font: RunicFontConfiguration.recommendedFont(for: script), style: .body, minSize: 16, maxSize: 22)
+                        .foregroundStyle(self.palette.textSecondary)
+                        .fixedSize()
+                }
                 Text(script.displayName)
-                    .font(DesignTokens.Typography.supportingBody.weight(.medium))
-                    .foregroundStyle(self.palette.textPrimary)
-
-                Spacer()
-
-                if isSelected {
-                    Image(systemName: "checkmark.circle.fill")
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                if selected {
+                    Image(systemName: "checkmark")
                         .foregroundStyle(self.palette.accent)
-                        .font(.title3)
-                        .accessibilityLabel("Selected")
                 }
             }
-            .padding(.vertical, DesignTokens.Spacing.xxs)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(script.displayName) script")
-        .accessibilityValue(isSelected ? "Selected" : "Not selected")
+        .accessibilityValue(selected ? "Selected" : "Not selected")
         .accessibilityIdentifier("settings_script_\(script.rawValue)")
     }
 }

@@ -23,8 +23,8 @@ struct RunicQuoteWidget: Widget {
                     WidgetBackgroundView(entry: entry)
                 }
         }
-        .configurationDisplayName("Runic Quote")
-        .description("Display inspirational quotes in ancient runic scripts.")
+        .configurationDisplayName("Runatal")
+        .description("Read a passage in Elder Futhark, Younger Futhark or Cirth.")
         .supportedFamilies([
             .systemSmall,
             .systemMedium,
@@ -42,12 +42,8 @@ private struct WidgetBackgroundView: View {
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        let palette = AppThemePalette.themed(self.entry.theme, for: self.colorScheme)
-        LinearGradient(
-            colors: palette.widgetBackgroundGradient,
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing,
-        )
+        let palette = AppThemePalette.themed(self.entry.snapshot.theme, for: self.colorScheme)
+        palette.background
     }
 }
 

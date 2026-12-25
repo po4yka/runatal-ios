@@ -37,7 +37,10 @@ final class FeatureDiscoveryController: ObservableObject {
 
     func configureForLaunch(processInfo: ProcessInfo = .processInfo) {
         self.testingMode = Self.testingMode(for: processInfo.environment)
-        self.hasCompletedOnboarding = Self.hasCompletedOnboarding(for: processInfo.environment)
+        self.hasCompletedOnboarding = Self.hasCompletedOnboarding(
+            for: processInfo.environment,
+            stored: UserDefaults.standard.bool(forKey: AppConstants.onboardingCompletedKey),
+        )
         FeatureDiscoveryState.hasCompletedOnboarding = self.hasCompletedOnboarding
         FeatureDiscoveryState.homeQuoteReady = self.isHomeQuoteReady
         self.refreshHomeTestingSequence()
@@ -108,12 +111,11 @@ final class FeatureDiscoveryController: ObservableObject {
         return .live
     }
 
-    private static func hasCompletedOnboarding(for environment: [String: String]) -> Bool {
-        if environment["SKIP_ONBOARDING"] == "1" {
-            return true
+    static func hasCompletedOnboarding(for environment: [String: String], stored: Bool) -> Bool {
+        if environment["UI_TESTING"] == "1", let skip = environment["SKIP_ONBOARDING"] {
+            return skip == "1"
         }
-
-        return UserDefaults.standard.bool(forKey: AppConstants.onboardingCompletedKey)
+        return stored
     }
 
     static func preview() -> FeatureDiscoveryController {

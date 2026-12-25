@@ -5,171 +5,111 @@
 //  Created by Claude on 07.10.25.
 //
 
-import SwiftData
 import SwiftUI
 
-/// Settings and preferences view
 struct SettingsView: View {
     @EnvironmentObject private var dailyReminderViewModel: DailyReminderViewModel
+    @EnvironmentObject private var featureDiscoveryController: FeatureDiscoveryController
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.runicTheme) private var runicTheme
+    @Environment(\.dismiss) private var dismiss
     @StateObject private var viewModel: SettingsViewModel
     @State private var showReplayAlert = false
     @State private var replayAlertMessage = ""
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.runicTheme) private var runicTheme
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @EnvironmentObject private var featureDiscoveryController: FeatureDiscoveryController
-    private let translationViewBuilder: TranslationViewBuilder
-    private let archiveViewBuilder: ArchiveViewBuilder
+
+    init(viewModel: SettingsViewModel) {
+        _viewModel = StateObject(wrappedValue: viewModel)
+    }
 
     private var palette: AppThemePalette {
         .themed(self.runicTheme, for: self.colorScheme)
     }
 
-    init(
-        viewModel: SettingsViewModel,
-        translationViewBuilder: TranslationViewBuilder,
-        archiveViewBuilder: ArchiveViewBuilder,
-    ) {
-        self.translationViewBuilder = translationViewBuilder
-        self.archiveViewBuilder = archiveViewBuilder
-        _viewModel = StateObject(
-            wrappedValue: viewModel,
-        )
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xl) {
+                self.readingSettings
+                Divider()
+                DailyReminderView(viewModel: self.dailyReminderViewModel)
+                Divider()
+                SettingsWidgetSectionView(
+                    viewModel: self.viewModel,
+                    palette: self.palette,
+                    tipRefreshID: self.featureDiscoveryController.refreshID,
+                )
+                Divider()
+                SettingsAccessibilitySectionView(palette: self.palette)
+                Divider()
+                SettingsAboutSectionView(palette: self.palette, showTipsAgain: self.replayTips)
+            }
+            .frame(maxWidth: 600, alignment: .leading)
+            .padding(DesignTokens.Spacing.xl)
+            .frame(maxWidth: .infinity)
+        }
+        .background(self.palette.background.ignoresSafeArea())
+        .tint(self.palette.accent)
+        .navigationTitle("Settings")
+        #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+        #endif
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { self.dismiss() }
+                        .accessibilityIdentifier("settings_done")
+                }
+            }
+            .task { self.viewModel.onAppear() }
+            .onReceive(NotificationCenter.default.publisher(for: .preferencesDidChange).receive(on: RunLoop.main)) { _ in
+                self.viewModel.onAppear()
+            }
+            .alert("Settings error", isPresented: Binding(
+                get: { self.viewModel.state.errorMessage != nil },
+                set: { if !$0 { self.viewModel.dismissError() } },
+            )) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(self.viewModel.state.errorMessage ?? "")
+            }
+            .alert("Reading tips", isPresented: self.$showReplayAlert) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(self.replayAlertMessage)
+            }
     }
 
-    var body: some View {
-        ZStack {
-            LinearGradient(
-                colors: [self.palette.canvasBase, self.palette.canvasSecondary],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing,
-            )
-            .ignoresSafeArea()
-
-            Form {
-                Section {
-                    SettingsHeaderView(palette: self.palette)
-                }
-
-                Section {
-                    SettingsLivePreviewSectionView(viewModel: self.viewModel, palette: self.palette)
-                }
-
-                Section {
-                    SettingsAppearanceSectionView(viewModel: self.viewModel, palette: self.palette)
-                    SettingsScriptSectionView(viewModel: self.viewModel, palette: self.palette)
-                    SettingsTypographySectionView(
-                        viewModel: self.viewModel,
-                        palette: self.palette,
-                        tipRefreshID: self.featureDiscoveryController.refreshID,
-                    )
-                    SettingsWidgetSectionView(
-                        viewModel: self.viewModel,
-                        palette: self.palette,
-                        tipRefreshID: self.featureDiscoveryController.refreshID,
-                    )
-                    SettingsAccessibilitySectionView(
-                        palette: self.palette,
-                        reduceTransparency: self.reduceTransparency,
-                        reduceMotion: self.reduceMotion,
-                    )
-                }
-
-                Section { DailyReminderView(viewModel: self.dailyReminderViewModel) }
-
-                Section {
-                    SettingsNavigationLinksSectionView(palette: self.palette)
-                    SettingsAboutSectionView(palette: self.palette, showTipsAgain: self.replayTips)
-                }
-            }
-            .scrollContentBackground(.hidden)
-        }
-        .task {
-            self.viewModel.onAppear()
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .preferencesDidChange).receive(on: RunLoop.main)) { _ in
-            self.viewModel.onAppear()
-        }
-        .navigationDestination(for: SettingsDestination.self) { destination in
-            switch destination {
-            case .translation:
-                self.translationViewBuilder.makeView()
-            case .runeReference:
-                RuneReferenceView()
-            case .archive:
-                self.archiveViewBuilder.makeView()
-            }
-        }
-        .alert("Settings error", isPresented: Binding(
-            get: { self.viewModel.state.errorMessage != nil },
-            set: { if !$0 { self.viewModel.dismissError() } },
-        )) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(self.viewModel.state.errorMessage ?? "")
-        }
-        .alert("Tips Updated", isPresented: self.$showReplayAlert) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(self.replayAlertMessage)
-        }
+    @ViewBuilder
+    private var readingSettings: some View {
+        Text("Reading")
+            .font(DesignTokens.Typography.pageTitle)
+            .foregroundStyle(self.palette.textPrimary)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("settings_header")
+        SettingsLivePreviewSectionView(viewModel: self.viewModel, palette: self.palette)
+        OnboardingView(selectedScript: self.viewModel.state.selectedScript) { self.viewModel.onAppear() }
+        SettingsTypographySectionView(
+            viewModel: self.viewModel,
+            palette: self.palette,
+            tipRefreshID: self.featureDiscoveryController.refreshID,
+        )
+        SettingsAppearanceSectionView(viewModel: self.viewModel, palette: self.palette)
     }
 
     private func replayTips() {
         do {
             try self.featureDiscoveryController.replayTips()
-            self.replayAlertMessage = "Contextual tips are ready to appear again."
+            self.replayAlertMessage = "Tips will appear again as you read."
         } catch {
-            self.replayAlertMessage = "Tip replay could not be reset right now."
+            self.replayAlertMessage = "Could not reset tips. Try again later."
         }
-
         self.showReplayAlert = true
     }
 }
 
-private enum SettingsViewPreviewFactory {
-    @MainActor
-    static func container() -> ModelContainer {
-        let container = ModelContainerHelper.createPlaceholderContainer()
-        let prefs = UserPreferences(
-            selectedScript: .cirth,
-            selectedFont: .cirth,
-            widgetMode: .random,
-            selectedTheme: .nordicDawn,
-            lastUsedPreset: .cirthLore,
-        )
-        container.mainContext.insert(prefs)
-        return container
-    }
-}
-
 #Preview {
-    SettingsView(
-        viewModel: SettingsViewModel.preview(),
-        translationViewBuilder: TranslationViewBuilder {
-            TranslationView(viewModel: TranslationViewModel.preview())
-        },
-        archiveViewBuilder: ArchiveViewBuilder {
-            ArchiveView(viewModel: ArchiveViewModel.preview())
-        },
-    )
-    .modelContainer(for: [Quote.self, UserPreferences.self], inMemory: true)
+    NavigationStack {
+        SettingsView(viewModel: SettingsViewModel(preferencesRepository: PreviewUserPreferencesRepository.shared))
+    }
     .environmentObject(FeatureDiscoveryController.preview())
-    .environmentObject(DailyReminderViewModel.preview())
-}
-
-#Preview("With Data") {
-    SettingsView(
-        viewModel: SettingsViewModel.preview(),
-        translationViewBuilder: TranslationViewBuilder {
-            TranslationView(viewModel: TranslationViewModel.preview())
-        },
-        archiveViewBuilder: ArchiveViewBuilder {
-            ArchiveView(viewModel: ArchiveViewModel.preview())
-        },
-    )
-    .modelContainer(SettingsViewPreviewFactory.container())
-    .environmentObject(FeatureDiscoveryController.preview())
+    .environmentObject(ReadingAppearanceController.preview())
     .environmentObject(DailyReminderViewModel.preview())
 }

@@ -13,126 +13,119 @@ import Testing
 @Suite(.serialized, .tags(.viewModel))
 struct SavedQuotesViewModelTests {
     @Test
-    func onAppearLoadsSavedQuotesFromSnapshot() async throws {
-        let savedQuote = TestSupport.makeQuoteRecord(text: "The hidden road", author: "Tolkien")
-        let repository = TestQuoteRepository()
-        repository.allQuotesValue = [savedQuote, TestSupport.makeQuoteRecord(text: "Other", author: "Virgil")]
-
+    func refreshKeepsOnlyBookmarkedMatchesInTheCurrentOrder() {
+        let first = TestSupport.makeQuoteRecord(text: "The hidden road", author: "Tolkien")
+        let second = TestSupport.makeQuoteRecord(text: "Another road", author: "Reader")
+        let other = TestSupport.makeQuoteRecord(text: "Other", author: "Virgil")
+        let outsideScope = TestSupport.makeQuoteRecord(text: "Outside the collection")
         let preferences = TestPreferencesRepository()
         var snapshot = UserPreferencesSnapshot()
-        snapshot.savedQuoteIDs = [savedQuote.id]
+        snapshot.savedQuoteIDs = [outsideScope.id, first.id, second.id]
         preferences.snapshotResult = .success(snapshot)
+        let viewModel = SavedQuotesViewModel(preferencesRepository: preferences)
+        let matches = [second, other, first]
 
-        let viewModel = try SavedQuotesViewModel(
-            quoteProvider: QuoteProvider(modelContainer: TestSupport.makeModelContainer(), repositoryFactory: { _ in repository }),
-            preferencesRepository: preferences,
-        )
+        viewModel.refresh()
 
-        viewModel.onAppear()
-
-        #expect(await TestSupport.eventually { !viewModel.state.isLoading })
-        #expect(viewModel.state.savedQuotes.map(\.id) == [savedQuote.id])
-        #expect(viewModel.savedCount == 1)
+        #expect(viewModel.state.errorMessage == nil)
+        #expect(viewModel.state.savedIDs == snapshot.savedQuoteIDs)
+        #expect(viewModel.visibleQuotes(in: matches, savedOnly: true).map(\.id) == [second.id, first.id])
+        #expect(viewModel.visibleQuotes(in: matches, savedOnly: false).map(\.id) == matches.map(\.id))
     }
 
     @Test
-    func toggleSavedPersistsAndRemovesQuoteLocally() async throws {
-        let savedQuote = TestSupport.makeQuoteRecord()
-        let repository = TestQuoteRepository()
-        repository.allQuotesValue = [savedQuote]
-        let preferences = TestPreferencesRepository()
-        var snapshot = UserPreferencesSnapshot()
-        snapshot.savedQuoteIDs = [savedQuote.id]
-        preferences.snapshotResult = .success(snapshot)
+    func toggleAddsAndRemovesTheBookmarkInSwiftData() throws {
+        let context = try TestSupport.makeModelContext()
+        let repository = SwiftDataQuoteRepository(modelContext: context)
+        let quote = try repository.createQuote(textLatin: "A saved passage", author: "Reader", source: nil, collection: .motivation)
+        let preferences = SwiftDataUserPreferencesRepository(modelContext: context)
+        let viewModel = SavedQuotesViewModel(preferencesRepository: preferences)
 
-        let viewModel = try SavedQuotesViewModel(
-            quoteProvider: QuoteProvider(modelContainer: TestSupport.makeModelContainer(), repositoryFactory: { _ in repository }),
-            preferencesRepository: preferences,
-        )
-        viewModel.onAppear()
-        #expect(await TestSupport.eventually { !viewModel.state.isLoading })
-
-        viewModel.toggleSaved(savedQuote.id)
-
-        #expect(await TestSupport.eventually { viewModel.state.savedQuotes.isEmpty })
-        #expect(preferences.saveCalls.count >= 1)
-        #expect(preferences.saveCalls.last?.savedQuoteIDs.contains(savedQuote.id) == false)
+        viewModel.refresh()
+        #expect(viewModel.state.savedIDs == [])
+        viewModel.toggleSaved(quote.id)
+        #expect(viewModel.state.savedIDs == [quote.id])
+        #expect(try preferences.snapshot().savedQuoteIDs == [quote.id])
+        viewModel.toggleSaved(quote.id)
+        #expect(viewModel.visibleQuotes(in: [quote], savedOnly: true).isEmpty)
+        #expect(try preferences.snapshot().savedQuoteIDs.isEmpty)
     }
 
     @Test
-    func toggleSavedSurfacesPersistenceErrors() async throws {
-        let savedQuote = TestSupport.makeQuoteRecord()
-        let repository = TestQuoteRepository()
-        repository.allQuotesValue = [savedQuote]
-        let preferences = TestPreferencesRepository()
-        var snapshot = UserPreferencesSnapshot()
-        snapshot.savedQuoteIDs = [savedQuote.id]
-        preferences.snapshotResult = .success(snapshot)
-        preferences.saveResult = .failure(TestError(message: "save failed"))
-
-        let viewModel = try SavedQuotesViewModel(
-            quoteProvider: QuoteProvider(modelContainer: TestSupport.makeModelContainer(), repositoryFactory: { _ in repository }),
-            preferencesRepository: preferences,
-        )
-        viewModel.onAppear()
-        #expect(await TestSupport.eventually { !viewModel.state.isLoading })
-
-        viewModel.toggleSaved(savedQuote.id)
-
-        #expect(viewModel.state.errorMessage == "Failed to save changes: save failed")
-    }
-
-    @Test
-    func reappearanceLoadsNewBookmarksAndExcludesArchivedQuotes() async throws {
+    func refreshPicksUpOtherScreensAndExcludesArchivedQuotesUntilRestored() throws {
         let context = try TestSupport.makeModelContext()
         let repository = SwiftDataQuoteRepository(modelContext: context)
         let quote = try repository.createQuote(textLatin: "A newly saved passage", author: "Reader", source: nil, collection: .motivation)
         let preferences = SwiftDataUserPreferencesRepository(modelContext: context)
-        let viewModel = SavedQuotesViewModel(
-            quoteProvider: QuoteProvider(modelContainer: context.container),
-            preferencesRepository: preferences,
-        )
-        viewModel.onAppear()
-        #expect(await TestSupport.eventually { !viewModel.state.isLoading })
-        #expect(viewModel.state.savedQuotes.isEmpty)
+        let viewModel = SavedQuotesViewModel(preferencesRepository: preferences)
+        viewModel.refresh()
+        #expect(viewModel.visibleQuotes(in: [quote], savedOnly: true).isEmpty)
+
         try preferences.apply([.toggleSavedQuote(quote.id)])
-        viewModel.onAppear()
-        #expect(await TestSupport.eventually { !viewModel.state.isLoading })
-        #expect(viewModel.state.savedQuotes.map(\.id) == [quote.id])
-        _ = try repository.hideQuote(id: quote.id)
-        viewModel.onAppear()
-        #expect(await TestSupport.eventually { !viewModel.state.isLoading })
-        #expect(viewModel.state.savedQuotes.isEmpty)
+        viewModel.refresh()
+        #expect(try viewModel.visibleQuotes(in: repository.allQuotes(), savedOnly: true).map(\.id) == [quote.id])
+
+        let hidden = try repository.hideQuote(id: quote.id)
+        #expect(viewModel.visibleQuotes(in: [hidden], savedOnly: true).isEmpty)
+        #expect(try viewModel.visibleQuotes(in: repository.allQuotes(), savedOnly: true).isEmpty)
+        _ = try repository.restoreQuote(id: quote.id)
+        let deleted = try repository.softDeleteQuote(id: quote.id)
+        #expect(viewModel.visibleQuotes(in: [deleted], savedOnly: true).isEmpty)
+        #expect(viewModel.visibleQuotes(in: [deleted], savedOnly: false).isEmpty)
+        _ = try repository.restoreQuote(id: quote.id)
+        #expect(try viewModel.visibleQuotes(in: repository.allQuotes(), savedOnly: true).map(\.id) == [quote.id])
     }
 
     @Test
-    func copyQuoteTextFormatsForSharing() throws {
-        let quote = TestSupport.makeQuoteRecord(text: "Fortune favors the bold", author: "Virgil")
-        let viewModel = try SavedQuotesViewModel(
-            quoteProvider: QuoteProvider(modelContainer: TestSupport.makeModelContainer(), repositoryFactory: { _ in TestQuoteRepository() }),
-            preferencesRepository: TestPreferencesRepository(),
-        )
-
-        #expect(viewModel.copyQuoteText(quote) == "\"Fortune favors the bold\" -- Virgil")
-    }
-
-    @Test
-    func onAppearSurfacesLoadErrors() async throws {
-        let repository = TestQuoteRepository()
-        repository.allQuotesError = TestError(message: "quotes failed")
+    func failedWriteKeepsTheLastPersistedSelectionAndCanRecover() {
+        let saved = TestSupport.makeQuoteRecord()
         let preferences = TestPreferencesRepository()
-        preferences.snapshotResult = .success(UserPreferencesSnapshot())
+        var snapshot = UserPreferencesSnapshot()
+        snapshot.savedQuoteIDs = [saved.id]
+        preferences.snapshotResult = .success(snapshot)
+        preferences.saveResult = .failure(TestError(message: "save failed"))
+        let viewModel = SavedQuotesViewModel(preferencesRepository: preferences)
+        viewModel.refresh()
 
-        let viewModel = try SavedQuotesViewModel(
-            quoteProvider: QuoteProvider(modelContainer: TestSupport.makeModelContainer(), repositoryFactory: { _ in repository }),
-            preferencesRepository: preferences,
-        )
+        viewModel.toggleSaved(saved.id)
 
-        viewModel.onAppear()
+        #expect(viewModel.state.errorMessage == "Couldn’t update the bookmark. save failed")
+        #expect(viewModel.visibleQuotes(in: [saved], savedOnly: true).map(\.id) == [saved.id])
+        preferences.saveResult = .success(())
+        viewModel.toggleSaved(saved.id)
+        #expect(viewModel.state.errorMessage == nil)
+        #expect(viewModel.state.savedIDs == [])
+        #expect(preferences.saveCalls.last?.savedQuoteIDs.isEmpty == true)
+    }
 
-        #expect(await TestSupport.eventually {
-            !viewModel.state.isLoading && viewModel.state.errorMessage != nil
-        })
-        #expect(viewModel.state.errorMessage == "Failed to load saved quotes: quotes failed")
+    @Test
+    func missingSnapshotDisablesChangesAndRefreshFailureRetainsKnownBookmarks() {
+        let id = UUID()
+        let preferences = TestPreferencesRepository()
+        let viewModel = SavedQuotesViewModel(preferencesRepository: preferences)
+        preferences.snapshotResult = .failure(TestError(message: "read failed"))
+        viewModel.refresh()
+        #expect(viewModel.state.savedIDs == nil)
+        #expect(viewModel.state.errorMessage == "Couldn’t load bookmarks. read failed")
+
+        var snapshot = UserPreferencesSnapshot()
+        snapshot.savedQuoteIDs = [id]
+        preferences.snapshotResult = .success(snapshot)
+        viewModel.toggleSaved(id)
+        #expect(preferences.saveCalls.isEmpty)
+        viewModel.refresh()
+        #expect(viewModel.state.savedIDs == [id])
+        #expect(viewModel.state.errorMessage == nil)
+
+        preferences.snapshotResult = .failure(TestError(message: "read failed"))
+        viewModel.refresh()
+        #expect(viewModel.state.savedIDs == [id])
+        #expect(viewModel.state.errorMessage == "Couldn’t load bookmarks. read failed")
+    }
+
+    @Test
+    func copyQuoteTextFormatsForSharing() {
+        let quote = TestSupport.makeQuoteRecord(text: "Fortune favors the bold", author: "Virgil")
+        #expect(SavedQuotesViewModel.copyQuoteText(quote) == "\"Fortune favors the bold\" -- Virgil")
     }
 }

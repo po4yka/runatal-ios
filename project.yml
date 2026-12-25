@@ -31,7 +31,7 @@ targets:
     info:
       path: RunicQuotes/App/Info.plist
       properties:
-        CFBundleDisplayName: Runic Quotes
+        CFBundleDisplayName: Runatal
         NSPhotoLibraryAddUsageDescription: Save your runic quote images to your photo library.
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: true
@@ -90,6 +90,7 @@ targets:
       - path: RunicQuotes/Data
         excludes:
           - "**/*.md"
+      - path: RunicQuotes/Views/Widget
       - path: RunicQuotes/Utilities
         excludes:
           - "**/*.md"
@@ -111,7 +112,7 @@ targets:
     info:
       path: RunicQuotesWidget/Info.plist
       properties:
-        CFBundleDisplayName: Runic Quote
+        CFBundleDisplayName: Runatal
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
         UIAppFonts:

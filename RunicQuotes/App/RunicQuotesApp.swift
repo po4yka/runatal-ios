@@ -35,19 +35,35 @@ struct RunicQuotesApp: App {
                         bootstrapViewModel: root.bootstrapViewModel,
                     )
                 } else {
-                    ContentUnavailableView {
-                        Label("Your library could not be opened", systemImage: "externaldrive.badge.exclamationmark")
-                            .accessibilityIdentifier("database_error_banner")
-                    } description: {
-                        Text("Check that your device is unlocked and has enough free space. Your library is unavailable until it can be opened.")
-                    } actions: {
-                        Button("Try again", action: self.library.open)
-                            .accessibilityIdentifier("database_retry_button")
-                    }
+                    LibraryOpenErrorView(retry: self.library.open)
                 }
             }
             .onOpenURL { self.library.enqueue($0) }
         }
+    }
+}
+
+private struct LibraryOpenErrorView: View {
+    @Environment(\.colorScheme) private var scheme
+    @AppStorage(AppConstants.selectedThemeStorageKey) private var selectedThemeRaw = AppTheme.obsidian.rawValue
+    let retry: () -> Void
+
+    var body: some View {
+        let palette = AppThemePalette.themed(.fromStorage(self.selectedThemeRaw), for: self.scheme)
+        ContentUnavailableView {
+            Label("Your library could not be opened", systemImage: "externaldrive.badge.exclamationmark")
+                .font(.system(.title2, design: .serif).weight(.medium))
+                .foregroundStyle(palette.textPrimary)
+                .accessibilityIdentifier("database_error_banner")
+        } description: {
+            Text("Check that your device is unlocked and has enough free space.")
+                .foregroundStyle(palette.textSecondary)
+        } actions: {
+            Button("Try again", action: self.retry)
+                .accessibilityIdentifier("database_retry_button")
+        }
+        .tint(palette.accent)
+        .background(palette.background.ignoresSafeArea())
     }
 }
 
@@ -101,20 +117,9 @@ private struct LibraryView: View {
     @ObservedObject var bootstrapViewModel: AppBootstrapViewModel
     @AppStorage(AppConstants.onboardingCompletedKey) private var hasCompletedOnboarding = false
     @AppStorage(AppConstants.selectedThemeStorageKey) private var selectedThemeRaw = AppTheme.obsidian.rawValue
-    @State private var completedOnboardingThisSession = false
+    @Environment(\.colorScheme) private var scheme
     @State private var isMainTabMounted = false
     @State private var didFinishBootstrapPresentation = false
-
-    private var onboardingCompletedForLaunch: Bool {
-        #if DEBUG
-            let environment = ProcessInfo.processInfo.environment
-            if environment["UI_TESTING"] == "1", let skip = environment["SKIP_ONBOARDING"] {
-                // Select the requested launch state without persisting a skip for the next test.
-                return skip == "1"
-            }
-        #endif
-        return self.hasCompletedOnboarding
-    }
 
     private var selectedTheme: AppTheme {
         AppTheme.fromStorage(self.selectedThemeRaw)
@@ -126,18 +131,10 @@ private struct LibraryView: View {
             case .loading:
                 ProgressView("Preparing your library").accessibilityIdentifier("library_bootstrap_loading")
             case .ready:
-                if self.onboardingCompletedForLaunch || self.completedOnboardingThisSession {
-                    self.rootComponent.makeMainTabView()
-                        .environmentObject(self.rootComponent.readingAppearanceController)
-                        .onAppear { self.isMainTabMounted = true; self.openQueuedURLsIfReady() }
-                        .onDisappear { self.isMainTabMounted = false }
-                } else {
-                    self.rootComponent.makeOnboardingView {
-                        self.hasCompletedOnboarding = true
-                        self.completedOnboardingThisSession = true
-                        self.featureDiscoveryController.updateOnboardingCompleted(true)
-                    }
-                }
+                MainTabView(root: self.rootComponent)
+                    .onAppear { self.isMainTabMounted = true; self.openQueuedURLsIfReady() }
+                    .onDisappear { self.isMainTabMounted = false }
+                    .task { await self.finishBootstrapPresentation() }
             case .failed(let message):
                 VStack(spacing: DesignTokens.Spacing.md) {
                     Text("Your library could not be prepared")
@@ -147,29 +144,26 @@ private struct LibraryView: View {
             }
         }
         .onChange(of: self.bootstrapViewModel.pendingURLs) { _, _ in self.openQueuedURLsIfReady() }
-        .onChange(of: self.bootstrapViewModel.phase) { _, phase in
-            if phase == .ready {
-                self.openQueuedURLsIfReady(); Task { await self.finishBootstrapPresentation() }
-            }
-        }
         .modelContainer(self.rootComponent.modelContainer)
         .environment(\.userPreferencesRepository, self.rootComponent.preferencesRepository)
         .environment(\.runicTheme, self.selectedTheme)
         .environmentObject(self.featureDiscoveryController)
         .environmentObject(self.rootComponent.dailyReminderViewModel)
         .environmentObject(self.rootComponent.navigationCoordinator)
-        .animation(DesignTokens.Motion.themeTransition, value: self.selectedThemeRaw)
+        .tint(AppThemePalette.themed(self.selectedTheme, for: self.scheme).accent)
+        .background(AppThemePalette.themed(self.selectedTheme, for: self.scheme).background.ignoresSafeArea())
         .task { await self.bootstrapViewModel.prepare() }
-        .onChange(of: self.hasCompletedOnboarding) { _, hasCompletedOnboarding in
-            self.featureDiscoveryController.updateOnboardingCompleted(hasCompletedOnboarding)
-        }
     }
 
     @MainActor
     private func finishBootstrapPresentation() async {
         guard !self.didFinishBootstrapPresentation else { return }
         self.didFinishBootstrapPresentation = true
-        self.featureDiscoveryController.updateOnboardingCompleted(self.onboardingCompletedForLaunch || self.completedOnboardingThisSession)
+        // First launch now starts in Read. A UI test must not mark a later launch as returning.
+        if ProcessInfo.processInfo.environment["UI_TESTING"] != "1" {
+            self.hasCompletedOnboarding = true
+        }
+        self.featureDiscoveryController.updateOnboardingCompleted(true)
         await self.syncThemeFromPreferences()
         await self.rootComponent.dailyReminderViewModel.onAppear()
     }
@@ -209,151 +203,4 @@ private struct LibraryView: View {
         }
     }
 
-}
-
-/// Main tab view with Home, Collections, Search, Saved, and Settings screens.
-struct MainTabView: View {
-    @State private var selectedTab: AppTab = .home
-    @State private var homePath: [HomeDestination] = []
-    // Only Search observes keystrokes. Rebuilding the tabs can remove the active search field.
-    private let searchCoordinator: AppSearchCoordinator
-    @StateObject private var homeAccessoryController: HomeAccessoryController
-    private let quoteView: QuoteView
-    private let searchView: SearchView
-    private let savedView: SavedView
-    private let settingsView: SettingsView
-
-    init(
-        searchCoordinator: AppSearchCoordinator,
-        homeAccessoryController: HomeAccessoryController,
-        quoteView: QuoteView,
-        searchView: SearchView,
-        savedView: SavedView,
-        settingsView: SettingsView,
-    ) {
-        self.searchCoordinator = searchCoordinator
-        _homeAccessoryController = StateObject(wrappedValue: homeAccessoryController)
-        self.quoteView = quoteView
-        self.searchView = searchView
-        self.savedView = savedView
-        self.settingsView = settingsView
-    }
-
-    var body: some View {
-        TabView(selection: self.$selectedTab) {
-            ForEach(AppTab.allCases) { tab in
-                Tab(tab.title, systemImage: tab.systemImage, value: tab, role: tab.role) {
-                    self.tabContent(for: tab)
-                        .environmentObject(self.homeAccessoryController)
-                }
-                .accessibilityIdentifier(tab.accessibilityID)
-            }
-        }
-        .tabBarMinimizeBehavior(self.selectedTab == .settings ? .never : .onScrollDown)
-        .onReceive(NotificationCenter.default.publisher(for: .switchToTab)) { notification in
-            if let tab = notification.userInfo?["tab"] as? AppTab {
-                if tab == .home {
-                    self.homePath.removeAll()
-                }
-                self.selectedTab = tab
-                self.searchCoordinator.isPresented = tab == .search
-            }
-            // Forward collection selection if included (e.g. from CollectionsView)
-            if let collection = notification.userInfo?["collection"] as? QuoteCollection {
-                NotificationCenter.default.post(
-                    name: .preferencesDidChange,
-                    object: nil,
-                    userInfo: ["collection": collection],
-                )
-            }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .switchToQuoteTab)) { _ in
-            self.homePath.removeAll()
-            self.selectedTab = .home
-            self.searchCoordinator.isPresented = false
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .switchToSettingsTab)) { _ in
-            self.selectedTab = .settings
-        }
-        .onChange(of: self.selectedTab) { _, newTab in
-            self.searchCoordinator.isPresented = newTab == .search
-            if newTab != .home {
-                self.homeAccessoryController.hide()
-            }
-        }
-    }
-
-    // MARK: - Tab Content
-
-    @ViewBuilder
-    private func tabContent(for tab: AppTab) -> some View {
-        switch tab {
-        case .home:
-            NavigationStack(path: self.$homePath) {
-                self.quoteView
-                    .navigationDestination(for: HomeDestination.self) { destination in
-                        switch destination {
-                        case .notifications: NotificationCenterView()
-                        }
-                    }
-            }
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                if self.homeAccessoryController.isVisible {
-                    self.homeAccessory
-                }
-            }
-        case .collections:
-            NavigationStack { CollectionsView() }
-        case .search:
-            NavigationStack {
-                self.searchView.environmentObject(self.searchCoordinator)
-            }
-        case .saved:
-            NavigationStack { self.savedView }
-        case .settings:
-            NavigationStack { self.settingsView }
-        }
-    }
-
-    private var homeAccessory: some View {
-        HomeBottomAccessoryView {
-            NotificationCenter.default.post(name: .loadNextQuote, object: nil)
-        }
-        .environmentObject(self.homeAccessoryController)
-    }
-}
-
-// MARK: - Preview
-
-#Preview {
-    MainTabView(
-        searchCoordinator: AppSearchCoordinator(),
-        homeAccessoryController: HomeAccessoryController(),
-        quoteView: QuoteView(
-            viewModel: QuoteViewModel.preview(),
-            createEditQuoteViewBuilder: CreateEditQuoteViewBuilder { mode, onSaved in
-                CreateEditQuoteView(
-                    viewModel: CreateEditQuoteViewModel.preview(mode: mode),
-                    mode: mode,
-                    onSaved: onSaved,
-                )
-            },
-            translationViewBuilder: TranslationViewBuilder {
-                TranslationView(viewModel: TranslationViewModel.preview())
-            },
-        ),
-        searchView: SearchView(viewModel: SearchViewModel.preview()),
-        savedView: SavedView(viewModel: SavedQuotesViewModel.preview()),
-        settingsView: SettingsView(
-            viewModel: SettingsViewModel.preview(),
-            translationViewBuilder: TranslationViewBuilder {
-                TranslationView(viewModel: TranslationViewModel.preview())
-            },
-            archiveViewBuilder: ArchiveViewBuilder {
-                ArchiveView(viewModel: ArchiveViewModel.preview())
-            },
-        ),
-    )
-    .modelContainer(for: [Quote.self, UserPreferences.self], inMemory: true)
-    .environmentObject(FeatureDiscoveryController.preview())
 }

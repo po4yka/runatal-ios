@@ -86,12 +86,6 @@ final class AppRootComponent: BootstrapComponent {
         }
     }
 
-    var homeAccessoryController: HomeAccessoryController {
-        shared {
-            HomeAccessoryController()
-        }
-    }
-
     var databaseCoordinator: DatabaseCoordinator {
         shared {
             DatabaseCoordinator(
@@ -143,9 +137,12 @@ final class AppRootComponent: BootstrapComponent {
                 translationProvider: self.translationProvider,
                 preferencesRepository: self.preferencesRepository,
                 createEditQuoteViewBuilder: self.createEditQuoteViewBuilder,
-                translationViewBuilder: self.translationViewBuilder,
             )
         }
+    }
+
+    var savedQuotesViewModel: SavedQuotesViewModel {
+        shared { SavedQuotesViewModel(preferencesRepository: self.preferencesRepository) }
     }
 
     var searchFeatureComponent: SearchFeatureComponent {
@@ -154,23 +151,11 @@ final class AppRootComponent: BootstrapComponent {
         }
     }
 
-    var savedFeatureComponent: SavedFeatureComponent {
-        shared {
-            SavedFeatureComponent(
-                parent: self,
-                quoteProvider: self.quoteProvider,
-                preferencesRepository: self.preferencesRepository,
-            )
-        }
-    }
-
     var settingsFeatureComponent: SettingsFeatureComponent {
         shared {
             SettingsFeatureComponent(
                 parent: self,
                 preferencesRepository: self.preferencesRepository,
-                translationViewBuilder: self.translationViewBuilder,
-                archiveViewBuilder: self.archiveViewBuilder,
             )
         }
     }

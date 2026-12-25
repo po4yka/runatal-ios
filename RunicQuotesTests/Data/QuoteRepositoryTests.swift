@@ -365,3 +365,24 @@ struct QuoteRepositoryTests {
         return (repository, context)
     }
 }
+
+extension QuoteRepositoryTests {
+    @Test
+    func movingAPassageChangesOnlyItsCollection() throws {
+        let (repository, _) = try makeRepository()
+        try repository.seedIfNeeded()
+        let previous = try #require(repository.allQuotes().first)
+        let destination: QuoteCollection = previous.collection == .stoic ? .motivation : .stoic
+        let moved = try repository.moveQuote(id: previous.id, to: destination)
+        #expect(moved.collection == destination)
+        #expect(moved.source == previous.source)
+        #expect(moved.textLatin == previous.textLatin)
+        #expect(moved.storedTranslationMetadataData == previous.storedTranslationMetadataData)
+        for script in RunicScript.allCases {
+            #expect(moved.runicText(for: script) == previous.runicText(for: script))
+        }
+        #expect(throws: QuoteInputError.self) { try repository.moveQuote(id: previous.id, to: .all) }
+        #expect(try repository.quote(id: previous.id)?.collection == destination)
+    }
+
+}

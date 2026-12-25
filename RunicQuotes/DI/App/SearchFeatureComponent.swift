@@ -24,7 +24,7 @@ final class SearchFeatureComponent: Component<SearchFeatureDependency> {
         }
     }
 
-    func view() -> SearchView {
-        SearchView(viewModel: self.viewModel)
+    func view(createEditQuoteViewBuilder: CreateEditQuoteViewBuilder, archiveViewBuilder: ArchiveViewBuilder) -> SearchView {
+        SearchView(viewModel: self.viewModel, createEditQuoteViewBuilder: createEditQuoteViewBuilder, archiveViewBuilder: archiveViewBuilder)
     }
 }

@@ -12,107 +12,44 @@ struct TranslationAccuracyContextView: View {
     @Environment(\.runicTheme) private var runicTheme
 
     var body: some View {
-        LiquidListScaffold(palette: self.palette) {
-            Section {
-                HeroHeader(
-                    eyebrow: "Reference",
-                    title: "Accuracy & Context",
-                    subtitle: "Structured translation is conservative. Strict mode refuses output when the bundled evidence cannot support it.",
-                    meta: ["Offline", "Curated", "Educational"],
-                    palette: self.palette,
-                )
-                .listRowSeparator(.hidden)
-                .listRowInsets(
-                    EdgeInsets(
-                        top: DesignTokens.Spacing.xl,
-                        leading: DesignTokens.Spacing.md,
-                        bottom: DesignTokens.Spacing.md,
-                        trailing: DesignTokens.Spacing.md,
-                    ),
-                )
-            }
-
-            Section {
-                ContentPlate(
-                    palette: self.palette,
-                    tone: .primary,
-                    cornerRadius: DesignTokens.CornerRadius.xxl,
-                    shadowRadius: DesignTokens.Elevation.low,
-                ) {
-                    VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-                        SectionLabel(title: "Reading", palette: self.palette)
-
-                        Text("How to read the results")
-                            .font(DesignTokens.Typography.sectionTitle)
-                            .foregroundStyle(self.palette.textPrimary)
-
-                        Text("Strict uses only curated attestations, phrase templates, and lexicon coverage. Readable and Decorative may preserve or paraphrase unsupported words, but those results are marked as approximations.")
-                            .font(DesignTokens.Typography.callout)
-                            .foregroundStyle(self.palette.textSecondary)
-
-                        Text("Source support is English-only in this release. Unsupported input is rejected instead of silently guessing.")
-                            .font(DesignTokens.Typography.callout)
-                            .foregroundStyle(self.palette.textSecondary)
-                    }
-                }
-                .listRowSeparator(.hidden)
-
-                ContentPlate(
-                    palette: self.palette,
-                    tone: .secondary,
-                    cornerRadius: DesignTokens.CornerRadius.xxl,
-                    shadowRadius: DesignTokens.Elevation.low,
-                ) {
-                    VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-                        SectionLabel(title: "Evidence", palette: self.palette)
-
-                        Text("Layer meanings")
-                            .font(DesignTokens.Typography.sectionTitle)
-                            .foregroundStyle(self.palette.textPrimary)
-
-                        self.labelRow(title: "Normalized", body: "Editorial reading form used for dictionary and morphology alignment.")
-                        self.labelRow(title: "Diplomatic", body: "Runic-era spelling layer used before glyph rendering.")
-                        self.labelRow(title: "Provenance", body: "Curated sources or corpus references that support the result.")
-                        self.labelRow(title: "Evidence badges", body: "Attested, Reconstructed, Approximate, and Unsupported summarize how strong the bundled evidence is.")
-                    }
-                }
-                .listRowSeparator(.hidden)
-            }
-
-            Section {
+        ScrollView {
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
+                Text("How to read the results")
+                    .font(.system(.title, design: .serif).weight(.medium))
+                    .accessibilityAddTraits(.isHeader)
+                self.paragraph("Transliterate", "Keep the original words and write them in runes. Letters that have no match can stay in the output.")
+                self.paragraph("Translate", "Start with English. Runatal uses a collection of phrases, grammar rules and dictionaries saved on this device.")
+                Divider()
+                self.paragraph("Strict", "Each result needs a source. The evidence can support a reconstruction even when no inscription records the whole phrase. If evidence is missing, the result is unavailable.")
+                self.paragraph("Readable and Decorative", "These settings can use a paraphrase or keep the sound of a modern word. Check the evidence and notes for approximations.")
+                Divider()
+                self.paragraph("Evidence", "Attested means the form is recorded in a source. Reconstructed means the reading is inferred. Approximate results can include modern adaptations. Open Sources to check the references.")
+                self.paragraph("Reading details", "The italic line gives a normalized spelling for dictionaries. The diplomatic spelling shows the form used to write the runes.")
+                self.paragraph("Cirth", "Angerthas Erebor is a fictional writing system. Its sources describe how to write English in Cirth. Copied text needs a compatible font.")
                 NavigationLink {
                     RuneReferenceView()
                 } label: {
-                    ContentPlate(
-                        palette: self.palette,
-                        tone: .secondary,
-                        cornerRadius: DesignTokens.CornerRadius.xxl,
-                        shadowRadius: DesignTokens.Elevation.low,
-                    ) {
-                        HStack {
-                            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
-                                Text("Open Rune Reference")
-                                    .font(DesignTokens.Typography.cardTitle)
-                                    .foregroundStyle(self.palette.textPrimary)
-                                Text("Cross-check script forms, notes, and historical shape guidance.")
-                                    .font(DesignTokens.Typography.callout)
-                                    .foregroundStyle(self.palette.textSecondary)
-                            }
-
-                            Spacer()
-
-                            Image(systemName: "chevron.right")
-                                .font(.footnote.weight(.semibold))
-                                .foregroundStyle(self.palette.textTertiary)
-                        }
+                    HStack {
+                        Text("Explore runes")
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                            .font(.footnote.weight(.semibold))
                     }
+                    .foregroundStyle(self.palette.accent)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
                 .accessibilityIdentifier("translation_rune_reference_link")
-                .listRowSeparator(.hidden)
             }
+            .padding(DesignTokens.Spacing.lg)
+            .frame(maxWidth: 600, alignment: .leading)
+            .frame(maxWidth: .infinity)
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("translation_accuracy_view")
+        .foregroundStyle(self.palette.textPrimary)
+        .background(self.palette.background.ignoresSafeArea())
+        .tint(self.palette.accent)
         .navigationTitle(String(localized: "translation.accuracy.title"))
         #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -123,14 +60,15 @@ struct TranslationAccuracyContextView: View {
         .themed(self.runicTheme, for: self.colorScheme)
     }
 
-    private func labelRow(title: String, body: String) -> some View {
+    private func paragraph(_ title: String, _ body: String) -> some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
             Text(title)
-                .font(DesignTokens.Typography.bodyEmphasis)
-                .foregroundStyle(self.palette.textPrimary)
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
             Text(body)
-                .font(DesignTokens.Typography.callout)
+                .font(.body)
                 .foregroundStyle(self.palette.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 }

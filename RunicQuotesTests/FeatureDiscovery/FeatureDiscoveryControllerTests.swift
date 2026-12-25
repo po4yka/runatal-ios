@@ -43,6 +43,16 @@ struct FeatureDiscoveryControllerTests {
     }
 
     @Test
+    func onboardingOverrideOnlyAffectsTheRequestedTestLaunch() {
+        let firstLaunch = ["UI_TESTING": "1", "SKIP_ONBOARDING": "0"]
+        let returning = ["UI_TESTING": "1", "SKIP_ONBOARDING": "1"]
+        #expect(!FeatureDiscoveryController.hasCompletedOnboarding(for: firstLaunch, stored: true))
+        #expect(FeatureDiscoveryController.hasCompletedOnboarding(for: returning, stored: false))
+        #expect(!FeatureDiscoveryController.hasCompletedOnboarding(for: ["SKIP_ONBOARDING": "1"], stored: false))
+        #expect(FeatureDiscoveryController.hasCompletedOnboarding(for: [:], stored: true))
+    }
+
+    @Test
     func replayTipsUpdatesRefreshIDAndPreservesEligibilityParameters() throws {
         try self.resetTipKitState()
         defer { resetTipKitStateSilently() }

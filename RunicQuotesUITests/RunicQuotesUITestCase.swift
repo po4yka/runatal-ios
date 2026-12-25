@@ -97,23 +97,17 @@ class RunicQuotesUITestCase: XCTestCase {
         )
     }
 
-    func openTranslationFromSettings(_ app: XCUIApplication) {
-        self.openSettings(in: app)
-        let link = self.translationLink(in: app)
-        XCTAssertTrue(link.waitForExistence(timeout: 5), "Translation link should exist")
-        self.tapElement(link)
+    func openLibrary(in app: XCUIApplication) {
+        self.tapElement(self.tabButton(in: app, identifier: "search_tab", labels: ["Library"]))
     }
 
-    func openTranslationFromCreateMenu(_ app: XCUIApplication) {
-        let createMenu = app.buttons["quote_create_menu"]
-        XCTAssertTrue(createMenu.waitForExistence(timeout: 5), "Create menu should exist")
-        self.tapElement(createMenu)
+    func openRunes(in app: XCUIApplication) {
+        self.tapElement(self.tabButton(in: app, identifier: "runes_tab", labels: ["Runes"]))
+    }
 
-        let choices = app.sheets["Create quote"]
-        XCTAssertTrue(choices.waitForExistence(timeout: 5), "Create choices should be presented")
-        let translateButton = choices.buttons["Translate"]
-        XCTAssertTrue(translateButton.waitForExistence(timeout: 5), "Translate menu action should exist")
-        self.tapElement(translateButton)
+    func openStudio(in app: XCUIApplication) {
+        self.tapElement(self.tabButton(in: app, identifier: "studio_tab", labels: ["Studio"]))
+        self.assertTranslationScreenVisible(in: app)
     }
 
     func assertTranslationScreenVisible(in app: XCUIApplication) {
@@ -122,35 +116,38 @@ class RunicQuotesUITestCase: XCTestCase {
     }
 
     func selectYoungerTranslationScript(in app: XCUIApplication) {
-        self.selectScriptButton(in: app.otherElements["translation_script_selector"], script: "YOUNGER_FUTHARK")
+        self.selectScript(in: app, identifier: "translation_script_selector", script: "YOUNGER_FUTHARK")
     }
 
     func selectHomeScript(in app: XCUIApplication, script: String) {
         self.waitForQuoteCard(in: app)
-        self.selectScriptButton(in: app.otherElements["quote_script_selector"], script: script) {
-            self.waitForQuoteCard(in: app)
-        }
+        self.selectScript(in: app, identifier: "quote_script_selector", script: script)
+        self.waitForQuoteCard(in: app)
     }
 
-    func selectScriptButton(in container: XCUIElement, script: String, afterTap: () -> Void = {}) {
-        let identifier = "script_option_\(script)"
-        let options = container.buttons.matching(identifier: identifier)
-        XCTAssertTrue(options.element(boundBy: 0).waitForExistence(timeout: 5), "Native script button should exist")
-        XCTAssertEqual(options.count, 1)
-        self.tapElement(options.element(boundBy: 0))
-        afterTap()
-        let refreshedOptions = container.buttons.matching(identifier: identifier)
-        XCTAssertEqual(refreshedOptions.count, 1)
-        let selected = XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "value == %@", "Selected"), object: refreshedOptions.element(boundBy: 0),
-        )
+    func selectScript(in app: XCUIApplication, identifier: String, script: String) {
+        let menu = app.descendants(matching: .any)[identifier]
+        XCTAssertTrue(menu.waitForExistence(timeout: 5))
+        self.tapElement(menu)
+        let label = ["ELDER_FUTHARK": "Elder Futhark", "YOUNGER_FUTHARK": "Younger Futhark", "CIRTH": "Cirth (Angerthas)"][script] ?? script
+        let option = self.button(in: app, identifier: "script_option_\(script)", labels: [label])
+        XCTAssertTrue(option.waitForExistence(timeout: 5))
+        self.tapElement(option)
+        let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", label), object: menu)
         XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 5), .completed)
     }
 
     func openSettings(in app: XCUIApplication) {
-        let settingsTab = self.tabButton(in: app, identifier: "settings_tab", labels: ["Settings"])
-        XCTAssertTrue(settingsTab.waitForExistence(timeout: 5), "Settings tab should exist")
-        self.tapElement(settingsTab)
+        let button = app.buttons["settings_tab"]
+        XCTAssertTrue(button.waitForExistence(timeout: 5))
+        self.tapElement(button)
+        XCTAssertTrue(app.buttons["settings_done"].waitForExistence(timeout: 5))
+    }
+
+    func closeSettings(in app: XCUIApplication) {
+        let button = app.buttons["settings_done"]
+        self.tapElement(button)
+        XCTAssertTrue(button.waitForNonExistence(timeout: 5))
     }
 
     func tabButton(in app: XCUIApplication, identifier: String, labels: [String]) -> XCUIElement {
@@ -252,24 +249,4 @@ class RunicQuotesUITestCase: XCTestCase {
         element.tap()
     }
 
-    func translationLink(in app: XCUIApplication) -> XCUIElement {
-        let identifier = app.descendants(matching: .any)["settings_translation_link"]
-        let button = app.buttons["Translation"]
-        let text = app.staticTexts["Translation"]
-
-        for _ in 0 ..< 5 {
-            if identifier.exists {
-                return identifier
-            }
-            if button.exists {
-                return button
-            }
-            if text.exists {
-                return text
-            }
-            app.swipeUp()
-        }
-
-        return identifier
-    }
 }

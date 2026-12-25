@@ -6,66 +6,69 @@
 //
 
 import SwiftUI
+#if canImport(UIKit)
+    import UIKit
+#elseif canImport(AppKit)
+    import AppKit
+#endif
 
-/// Inline quote search results shown on the home screen.
+/// Shared by search, collections and installed packs. A bookmark never opens the passage.
 struct QuoteSearchResultsSectionView: View {
-    @EnvironmentObject private var appearance: ReadingAppearanceController
-    let currentCollection: QuoteCollection
-    let results: [QuoteSearchResult]
+    let quotes: [QuoteRecord]
     let palette: AppThemePalette
-    let onSelect: (QuoteSearchResult) -> Void
+    let savedIDs: Set<UUID>?
+    let toggleSaved: (UUID) -> Void
 
     var body: some View {
-        InsetCard(
-            palette: self.palette,
-            cornerRadius: DesignTokens.CornerRadius.xl,
-            contentPadding: DesignTokens.Spacing.md,
-        ) {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-                SectionLabel(title: "Search Results", palette: self.palette)
-
-                MetaRow(
-                    items: [self.currentCollection.displayName, "\(self.results.count) matches"],
-                    palette: self.palette,
-                )
-
-                if self.results.isEmpty {
-                    Text("No matching lines surfaced in \(self.currentCollection.displayName) yet.")
-                        .font(DesignTokens.Typography.supportingBody)
-                        .foregroundStyle(self.palette.textSecondary)
-                } else {
-                    VStack(spacing: DesignTokens.Spacing.xs) {
-                        ForEach(self.results.prefix(4)) { result in
-                            Button {
-                                self.onSelect(result)
-                            } label: {
-                                QuoteListRow(
-                                    palette: self.palette,
-                                    presentation: self.appearance.presentation(for: result.quote),
-                                    script: self.appearance.script,
-                                    font: self.appearance.font,
-                                    quoteText: result.latinText,
-                                    author: result.author,
-                                    metadata: [self.currentCollection.displayName],
-                                    badge: {
-                                        EmptyView()
-                                    },
-                                    footer: {
-                                        HStack {
-                                            Label("Open", systemImage: "arrow.up.left")
-                                                .font(DesignTokens.Typography.controlLabel)
-                                                .foregroundStyle(self.palette.accent)
-
-                                            Spacer(minLength: 0)
-                                        }
-                                    },
-                                )
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
+        ForEach(self.quotes) { quote in
+            let saved = self.savedIDs?.contains(quote.id) == true
+            HStack(alignment: .top, spacing: DesignTokens.Spacing.sm) {
+                NavigationLink(value: LibraryPassage(id: quote.id)) {
+                    QuoteListRow(palette: self.palette, quoteText: quote.textLatin, author: quote.author)
+                        .lineLimit(6)
+                        .contentShape(.rect)
                 }
+                .navigationLinkIndicatorVisibility(.hidden)
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(quote.textLatin), \(quote.author)")
+                .accessibilityIdentifier("open_quote_\(quote.id.uuidString)")
+
+                Button {
+                    self.toggleSaved(quote.id)
+                } label: {
+                    Label(saved ? "Remove from Saved" : "Save", systemImage: saved ? "bookmark.fill" : "bookmark")
+                        .labelStyle(.iconOnly)
+                        .font(.title3)
+                        .foregroundStyle(saved ? self.palette.accent : self.palette.textSecondary)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .disabled(self.savedIDs == nil)
+                .accessibilityHint(quote.author)
+                .accessibilityIdentifier("library_bookmark_\(quote.id.uuidString)")
             }
+            .padding(.vertical, DesignTokens.Spacing.sm)
+            .contextMenu { self.actions(for: quote, saved: saved) }
+            .swipeActions(edge: .trailing, allowsFullSwipe: false) { self.actions(for: quote, saved: saved) }
         }
+    }
+
+    @ViewBuilder
+    private func actions(for quote: QuoteRecord, saved: Bool) -> some View {
+        Button("Copy", systemImage: "doc.on.doc") {
+            let text = SavedQuotesViewModel.copyQuoteText(quote)
+            #if canImport(UIKit)
+                UIPasteboard.general.string = text
+            #elseif canImport(AppKit)
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(text, forType: .string)
+            #endif
+        }
+        Button(saved ? "Remove from Saved" : "Save", systemImage: saved ? "bookmark.slash" : "bookmark") {
+            self.toggleSaved(quote.id)
+        }
+        .tint(self.palette.accent)
+        .disabled(self.savedIDs == nil)
     }
 }

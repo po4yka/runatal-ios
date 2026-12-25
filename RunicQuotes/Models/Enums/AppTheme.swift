@@ -24,11 +24,11 @@ enum AppTheme: String, Codable, CaseIterable, Identifiable {
     var description: String {
         switch self {
         case .obsidian:
-            "Dark mineral canvas with restrained liquid chrome"
+            "Pine ink and a terracotta sun"
         case .parchment:
-            "Warm manuscript tint with soft amber glass accents"
+            "Warm ivory and burnt sienna"
         case .nordicDawn:
-            "Pale atmospheric canvas with cool glass highlights"
+            "Blue slate and sea glass"
         }
     }
 }

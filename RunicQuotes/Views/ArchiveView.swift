@@ -7,15 +7,10 @@
 
 import SwiftUI
 
-// MARK: - ArchiveView
-
-/// Displays archived (hidden and soft-deleted) quotes with filter tabs and restore/erase actions.
 struct ArchiveView: View {
     @StateObject private var viewModel: ArchiveViewModel
-    @State private var restoredToastVisible = false
-    @State private var toastDismissTask: Task<Void, Never>?
-    @EnvironmentObject private var appearance: ReadingAppearanceController
-    @EnvironmentObject private var navigationCoordinator: QuoteNavigationCoordinator
+    @State private var pendingErase: QuoteRecord?
+    @State private var restoredID: UUID?
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.runicTheme) private var runicTheme
 
@@ -23,259 +18,166 @@ struct ArchiveView: View {
         .themed(self.runicTheme, for: self.colorScheme)
     }
 
-    // MARK: - Initialization
-
     init(viewModel: ArchiveViewModel) {
         _viewModel = StateObject(wrappedValue: viewModel)
     }
 
-    // MARK: - Body
-
     var body: some View {
-        LiquidListScaffold(palette: self.palette) {
-            if let error = self.viewModel.state.errorMessage {
-                Section { Text(error).foregroundStyle(self.palette.error).accessibilityIdentifier("archive_error_banner") }
-            }
+        List {
+            self.header
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
 
-            Section {
-                HeroHeader(
-                    eyebrow: "Archive",
-                    title: "Recovery Shelf",
-                    subtitle: "Hidden and deleted passages rest here until you decide what returns.",
-                    meta: [self.viewModel.countLabel],
-                    palette: self.palette,
-                )
-                .listRowInsets(EdgeInsets(
-                    top: DesignTokens.Spacing.lg,
-                    leading: DesignTokens.Spacing.md,
-                    bottom: DesignTokens.Spacing.md,
-                    trailing: DesignTokens.Spacing.md,
-                ))
-            }
-
-            if self.restoredToastVisible {
-                Section {
-                    FeedbackBanner(
-                        palette: self.palette,
-                        tone: .success,
-                        title: "Restored",
-                        message: "The passage returned to your library.",
-                    )
+            if self.viewModel.state.isLoading, !self.viewModel.hasArchivedQuotes {
+                ProgressView("Loading archive")
+                    .listRowBackground(Color.clear)
+            } else if self.viewModel.filteredQuotes.isEmpty, self.viewModel.state.errorMessage == nil {
+                self.emptyState
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+            } else {
+                ForEach(self.viewModel.filteredQuotes) { quote in
+                    self.row(quote)
                 }
-            }
-
-            Section {
-                if !self.viewModel.hasArchivedQuotes {
-                    self.emptyState
-                } else {
-                    self.archiveContent
-                }
+                .listRowBackground(Color.clear)
+                .listRowSeparatorTint(self.palette.separator)
             }
         }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(self.palette.background)
         .navigationTitle("Archive")
-        #if os(iOS)
-            .navigationBarTitleDisplayMode(.large)
-        #endif
-            .onReceive(NotificationCenter.default.publisher(for: .libraryDidChange).receive(on: RunLoop.main)) { _ in self.viewModel.onAppear() }
-            .task {
-                self.viewModel.onAppear()
+        .onReceive(NotificationCenter.default.publisher(for: .libraryDidChange).receive(on: RunLoop.main)) { _ in
+            self.viewModel.onAppear()
+        }
+        .task { self.viewModel.onAppear() }
+        .task(id: self.restoredID) {
+            guard self.restoredID != nil else { return }
+            try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled else { return }
+            self.restoredID = nil
+        }
+        .alert("Erase this quote permanently?", isPresented: self.showingEraseAlert, presenting: self.pendingErase) { quote in
+            Button("Erase", role: .destructive) {
+                Task { _ = await self.viewModel.eraseQuote(quote.id) }
             }
-    }
-
-    // MARK: - Empty State
-
-    private var emptyState: some View {
-        EditorialEmptyState(
-            palette: self.palette,
-            icon: "archivebox",
-            eyebrow: "Archive",
-            title: "Nothing is resting here",
-            message: "Hidden and deleted passages will appear here when you need to reverse a choice.",
-        )
-    }
-
-    // MARK: - Archive Content
-
-    private var archiveContent: some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-            self.filterTabs
-            self.quotesList
-
-            if self.viewModel.state.selectedFilter == .deleted || self.viewModel.state.selectedFilter == .all {
-                self.footerNote
-            }
+            .accessibilityIdentifier("archive_confirm_erase")
+            Button("Cancel", role: .cancel) {}
+        } message: { quote in
+            Text("You can’t undo this action.\n\n“\(self.excerpt(quote.textLatin))”\n\(self.excerpt(quote.author))")
         }
     }
 
-    // MARK: - Filter Tabs
+    private func excerpt(_ text: String) -> String {
+        let prefix = text.prefix(240)
+        return prefix.endIndex == text.endIndex ? text : String(prefix) + "…"
+    }
 
-    private var filterTabs: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: DesignTokens.Spacing.xs) {
+    private var showingEraseAlert: Binding<Bool> {
+        Binding(
+            get: { self.pendingErase != nil },
+            set: { if !$0 { self.pendingErase = nil } },
+        )
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
+            LibraryFilterPicker(
+                title: "Show quotes",
+                selection: Binding(get: { self.viewModel.state.selectedFilter }, set: self.viewModel.updateFilter),
+            ) {
                 ForEach(ArchiveFilter.allCases) { filter in
-                    FilterChip(
-                        title: filter.displayName,
-                        isSelected: self.viewModel.state.selectedFilter == filter,
-                        palette: self.palette,
-                    ) {
-                        withAnimation(DesignTokens.Motion.emphasis) {
-                            self.viewModel.updateFilter(filter)
-                        }
-                    }
+                    Text(filter.displayName).tag(filter)
                 }
             }
+            .accessibilityIdentifier("archive_filter")
+
+            if self.viewModel.state.selectedFilter != .hidden {
+                Text("Deleted quotes are removed after 30 days.")
+                    .font(.subheadline)
+                    .foregroundStyle(self.palette.textSecondary)
+            }
+
+            if let error = self.viewModel.state.errorMessage {
+                Text(error)
+                    .foregroundStyle(self.palette.error)
+                    .accessibilityIdentifier("archive_error_banner")
+                if !self.viewModel.hasArchivedQuotes {
+                    Button("Try again", action: self.viewModel.onAppear).buttonStyle(.borderless)
+                }
+            } else if self.restoredID != nil {
+                Label("Restored to Library", systemImage: "checkmark")
+                    .foregroundStyle(self.palette.accent)
+            }
+        }
+        .padding(.vertical, DesignTokens.Spacing.xs)
+    }
+
+    @ViewBuilder
+    private var emptyState: some View {
+        switch self.viewModel.state.selectedFilter {
+        case .all:
+            ContentUnavailableView("Archive is empty", systemImage: "archivebox", description: Text("Quotes you hide or delete appear here."))
+        case .hidden:
+            ContentUnavailableView("No hidden quotes", systemImage: "eye.slash")
+        case .deleted:
+            ContentUnavailableView("No deleted quotes", systemImage: "trash")
         }
     }
 
-    // MARK: - Quotes List
+    private func row(_ quote: QuoteRecord) -> some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
+            Text(quote.isDeleted ? "Deleted" : "Hidden")
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(self.palette.textSecondary)
 
-    private var quotesList: some View {
-        ForEach(self.viewModel.filteredQuotes) { quote in
-            self.archiveQuoteRow(quote)
+            QuoteListRow(palette: self.palette, quoteText: quote.textLatin, author: quote.author)
+
+            if self.viewModel.state.pendingActionIDs.contains(quote.id) {
+                ProgressView()
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: DesignTokens.Spacing.xl) { self.actions(for: quote) }
+                    VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) { self.actions(for: quote) }
+                }
+                .buttonStyle(.borderless)
+            }
         }
-    }
-
-    // MARK: - Quote Row
-
-    private func archiveQuoteRow(_ quote: QuoteRecord) -> some View {
-        QuoteListRow(
-            palette: self.palette,
-            presentation: self.appearance.presentation(for: quote),
-            script: self.appearance.script,
-            font: self.appearance.font,
-            quoteText: quote.textLatin,
-            author: quote.author,
-            metadata: [quote.collection.displayName],
-            badge: {
-                self.statusTag(for: quote)
-            },
-            footer: {
-                self.actionButtons(for: quote)
-                    .disabled(self.viewModel.state.pendingActionIDs.contains(quote.id))
-            },
-        )
+        .padding(.vertical, DesignTokens.Spacing.sm)
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-            if quote.isDeleted {
-                Button(role: .destructive) {
-                    Task { _ = await self.viewModel.eraseQuote(quote.id) }
-                } label: {
-                    Label("Erase", systemImage: "trash")
-                }
+            if !self.viewModel.state.pendingActionIDs.contains(quote.id) {
+                self.actions(for: quote)
             }
         }
     }
 
-    // MARK: - Status Tag
-
     @ViewBuilder
-    private func statusTag(for quote: QuoteRecord) -> some View {
-        let label = quote.isDeleted ? "Deleted" : "Hidden"
-        let color = quote.isDeleted ? self.palette.error : self.palette.warning
+    private func actions(for quote: QuoteRecord) -> some View {
+        Button {
+            Task {
+                if await self.viewModel.restoreQuote(quote.id) {
+                    self.restoredID = quote.id
+                }
+            }
+        } label: {
+            Label(quote.isDeleted ? "Restore" : "Unhide", systemImage: quote.isDeleted ? "arrow.uturn.backward" : "eye")
+                .frame(minHeight: 44)
+        }
+        .accessibilityIdentifier("archive_restore_\(quote.id.uuidString)")
 
-        Text(label)
-            .font(DesignTokens.Typography.listMeta.weight(.semibold))
-            .foregroundStyle(color)
-            .padding(.horizontal, DesignTokens.Spacing.xs)
-            .padding(.vertical, 2)
-            .background(
-                RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.xs)
-                    .fill(color.opacity(0.15)),
-            )
-    }
-
-    // MARK: - Action Buttons
-
-    @ViewBuilder
-    private func actionButtons(for quote: QuoteRecord) -> some View {
         if quote.isDeleted {
             Button {
-                Task {
-                    if await self.viewModel.restoreQuote(quote.id) {
-                        self.showRestoredToast()
-                    }
-                }
+                self.pendingErase = quote
             } label: {
-                Label("Restore", systemImage: "arrow.uturn.backward")
-                    .font(DesignTokens.Typography.controlLabel)
-                    .foregroundStyle(self.palette.accent)
+                Label("Erase", systemImage: "trash")
+                    .frame(minHeight: 44)
             }
-            .buttonStyle(.plain)
-        } else if quote.isHidden {
-            Button {
-                Task {
-                    if await self.viewModel.unhideQuote(quote.id) {
-                        self.showRestoredToast()
-                    }
-                }
-            } label: {
-                Label("Unhide", systemImage: "eye")
-                    .font(DesignTokens.Typography.controlLabel)
-                    .foregroundStyle(self.palette.accent)
-            }
-            .buttonStyle(.plain)
-        }
-    }
-
-    // MARK: - Footer Note
-
-    private var footerNote: some View {
-        Text("Deleted quotes are removed after 30 days.")
-            .font(DesignTokens.Typography.listMeta)
-            .foregroundStyle(self.palette.textTertiary)
-            .frame(maxWidth: .infinity, alignment: .center)
-            .padding(.top, DesignTokens.Spacing.xs)
-    }
-
-    // MARK: - Restored Toast
-
-    private var restoredToast: some View {
-        VStack {
-            Spacer()
-
-            HStack(spacing: DesignTokens.Spacing.xs) {
-                Image(systemName: "checkmark.circle.fill")
-                    .foregroundStyle(self.palette.success)
-                Text("Quote restored to your library")
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(self.palette.textPrimary)
-            }
-            .padding(.horizontal, DesignTokens.Spacing.lg)
-            .padding(.vertical, DesignTokens.Spacing.sm)
-            .background(
-                Capsule()
-                    .fill(self.palette.surface)
-                    .shadow(color: .black.opacity(0.2), radius: 8, y: 4),
-            )
-            .padding(.bottom, DesignTokens.Spacing.huge)
-        }
-        .transition(.move(edge: .bottom).combined(with: .opacity))
-        .animation(.spring(response: 0.4), value: self.restoredToastVisible)
-    }
-
-    // MARK: - Toast Helper
-
-    private func showRestoredToast() {
-        self.toastDismissTask?.cancel()
-        withAnimation {
-            self.restoredToastVisible = true
-        }
-        self.toastDismissTask = Task {
-            try? await Task.sleep(for: .seconds(2))
-            guard !Task.isCancelled else { return }
-            withAnimation {
-                self.restoredToastVisible = false
-            }
+            .tint(self.palette.error)
+            .accessibilityIdentifier("archive_erase_\(quote.id.uuidString)")
         }
     }
 }
 
-// MARK: - Preview
-
 #Preview {
-    NavigationStack {
-        ArchiveView(viewModel: ArchiveViewModel.preview())
-    }
-    .modelContainer(for: [Quote.self, UserPreferences.self], inMemory: true)
-    .environmentObject(ReadingAppearanceController.preview())
-    .environmentObject(QuoteNavigationCoordinator.preview())
+    NavigationStack { ArchiveView(viewModel: ArchiveViewModel.preview()) }
 }

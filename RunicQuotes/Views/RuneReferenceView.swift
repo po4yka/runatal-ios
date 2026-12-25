@@ -7,10 +7,11 @@
 
 import SwiftUI
 
-/// Searchable grid of rune glyphs for all 3 scripts (Elder Futhark, Younger Futhark, Cirth).
 struct RuneReferenceView: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.runicTheme) private var runicTheme
+    @ScaledMetric(relativeTo: .footnote) private var cellWidth: CGFloat = 77
     @State private var selectedScript: RunicScript = .elder
     @State private var searchText = ""
 
@@ -18,125 +19,133 @@ struct RuneReferenceView: View {
         .themed(self.runicTheme, for: self.colorScheme)
     }
 
-    private var runes: [RuneInfo] {
-        RuneInfo.runes(for: self.selectedScript)
-    }
-
     private var filteredRunes: [RuneInfo] {
-        guard !self.searchText.isEmpty else { return self.runes }
+        let catalog = RuneInfo.runes(for: self.selectedScript)
         let query = self.searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        return self.runes.filter {
+        guard !query.isEmpty else { return catalog }
+        if let number = Int(query), number > 0 {
+            if self.selectedScript == .cirth {
+                let graph = CirthGraph.erebor.first { $0.number == number }
+                return catalog.filter { $0.id == graph?.id }
+            }
+            return number <= catalog.count ? [catalog[number - 1]] : []
+        }
+        return catalog.filter {
             $0.name.localizedStandardContains(query)
                 || $0.meaning.localizedStandardContains(query)
                 || $0.sound.localizedStandardContains(query)
                 || $0.glyph.localizedStandardContains(query)
+                || $0.codePointLabel == query.uppercased()
+                || $0.codePointLabel == "U+" + query.uppercased()
         }
     }
-
-    // MARK: - Body
 
     var body: some View {
-        LiquidContentScaffold(
-            palette: self.palette,
-            spacing: DesignTokens.Spacing.lg,
-            showBackgroundExtension: false,
-        ) {
-            HeroHeader(
-                eyebrow: "Rune Reference",
-                title: self.selectedScript.displayName,
-                subtitle: RuneInfo.subtitle(for: self.selectedScript),
-                meta: ["\(self.filteredRunes.count) visible runes"],
-                palette: self.palette,
-            )
-
-            self.scriptPicker
-            self.runeGrid
-        }
-        .navigationTitle("Rune Reference")
-        .searchable(text: self.$searchText, prompt: "Search runes...")
-        .navigationDestination(for: String.self) { runeID in
-            if let rune = RuneInfo.runes(for: selectedScript).first(where: { $0.id == runeID }) {
-                RuneDetailView(rune: rune)
-            }
-        }
-    }
-
-    // MARK: - Script Picker
-
-    private var scriptPicker: some View {
-        GlassScriptSelector(
-            selectedScript: Binding(
-                get: { self.selectedScript },
-                set: { self.selectedScript = $0 },
-            ),
-        )
-    }
-
-    // MARK: - Rune Grid
-
-    @ViewBuilder
-    private var runeGrid: some View {
-        if self.filteredRunes.isEmpty {
-            EditorialEmptyState(
-                palette: self.palette,
-                icon: "character.book.closed",
-                eyebrow: "No runes",
-                title: "Nothing matched",
-                message: "Search by name, sound, meaning, or glyph.",
-            )
+        if self.typeSize.isAccessibilitySize {
+            self.catalog
         } else {
-            LazyVGrid(
-                columns: Array(
-                    repeating: GridItem(.flexible(), spacing: DesignTokens.Spacing.xs),
-                    count: 4,
-                ),
-                spacing: DesignTokens.Spacing.xs,
-            ) {
-                ForEach(self.filteredRunes) { rune in
-                    NavigationLink(value: rune.id) {
-                        self.runeCell(rune)
+            self.catalog.searchable(text: self.$searchText, placement: .readingCatalog, prompt: "Name, number or glyph")
+        }
+    }
+
+    private var catalog: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
+                Text("Runes")
+                    .font(.system(.largeTitle, design: .serif).weight(.medium))
+                    .foregroundStyle(self.palette.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
+                if self.typeSize.isAccessibilitySize {
+                    ReadingSearchField(text: self.$searchText, prompt: "Name, number or glyph")
+                }
+                self.catalogHeader
+                if self.filteredRunes.isEmpty {
+                    ContentUnavailableView {
+                        Label("No matching runes", systemImage: "magnifyingglass")
+                    } description: {
+                        Text("Search by number, name, glyph, code point, sound or meaning.")
+                    } actions: {
+                        Button("Clear search") { self.searchText = "" }
                     }
-                    .buttonStyle(.plain)
+                } else {
+                    self.runeGrid
                 }
             }
+            .padding(.horizontal, DesignTokens.Spacing.lg)
+            .padding(.bottom, DesignTokens.Spacing.xl)
+            .frame(maxWidth: 680, alignment: .leading)
+            .frame(maxWidth: .infinity)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .background(self.palette.background.ignoresSafeArea())
+        .tint(self.palette.accent)
+        #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+        #endif
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) { ReaderSettingsButton() }
+            }
+    }
+
+    private var catalogHeader: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: DesignTokens.Spacing.sm) {
+                self.scriptMenu.fixedSize()
+                Spacer(minLength: 0)
+                self.subtitle.fixedSize()
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                self.scriptMenu
+                self.subtitle
+            }
         }
     }
 
-    // MARK: - Rune Cell
+    private var scriptMenu: some View {
+        ScriptMenu(selectedScript: self.$selectedScript, identifier: "rune_script_selector")
+    }
+
+    private var subtitle: some View {
+        Text(RuneInfo.subtitle(for: self.selectedScript))
+            .font(.footnote)
+            .foregroundStyle(self.palette.textSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var runeGrid: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: self.cellWidth), spacing: 0)], spacing: 0) {
+            ForEach(self.filteredRunes) { rune in
+                NavigationLink {
+                    RuneDetailView(rune: rune)
+                } label: {
+                    self.runeCell(rune)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("rune_\(rune.id)")
+            }
+        }
+    }
 
     private func runeCell(_ rune: RuneInfo) -> some View {
-        ContentPlate(
-            palette: self.palette,
-            tone: .secondary,
-            cornerRadius: DesignTokens.CornerRadius.md,
-            shadowRadius: 0,
-            contentPadding: DesignTokens.Spacing.sm,
-        ) {
-            VStack(spacing: DesignTokens.Spacing.xxs) {
-                Text(rune.glyph)
-                    .font(.custom(RunicFontConfiguration.fontName(for: rune.script, font: .noto), size: 32))
-                    .foregroundStyle(self.palette.runeText)
-                    .frame(height: 40)
-
-                Text(rune.name)
-                    .font(DesignTokens.Typography.controlLabel)
-                    .foregroundStyle(self.palette.textPrimary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-
-                Text(rune.meaning)
-                    .font(DesignTokens.Typography.listMeta)
-                    .foregroundStyle(self.palette.textTertiary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
-            .frame(maxWidth: .infinity)
+        VStack(spacing: DesignTokens.Spacing.xs) {
+            Text(rune.glyph)
+                .runicTextStyle(script: rune.script, font: .noto, style: .title, minSize: 32)
+                .foregroundStyle(self.palette.runeText)
+                .accessibilityHidden(true)
+            Text(rune.name)
+                .font(.footnote)
+                .multilineTextAlignment(.center)
+                .foregroundStyle(self.palette.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
         }
+        .padding(.vertical, DesignTokens.Spacing.sm)
+        .frame(maxWidth: .infinity)
+        .contentShape(Rectangle())
+        .overlay(alignment: .top) { self.palette.separator.frame(height: 1) }
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(rune.name), \(rune.meaning), sound \(rune.sound)")
     }
 }
-
-// MARK: - Preview
 
 #Preview {
     NavigationStack {

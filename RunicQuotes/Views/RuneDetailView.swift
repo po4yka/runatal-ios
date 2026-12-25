@@ -7,37 +7,41 @@
 
 import SwiftUI
 
-/// Detail view for a single rune showing glyph, metadata, and description.
+extension RuneInfo {
+    var codePointLabel: String {
+        guard let scalar = glyph.unicodeScalars.first else { return "" }
+        return "U+" + String(scalar.value, radix: 16, uppercase: true)
+    }
+}
+
 struct RuneDetailView: View {
-    let rune: RuneInfo
+    @State private var rune: RuneInfo
+    private let showsSettings: Bool
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.runicTheme) private var runicTheme
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    init(rune: RuneInfo, showsSettings: Bool = true) {
+        self.showsSettings = showsSettings
+        self._rune = State(initialValue: rune)
+    }
 
     private var palette: AppThemePalette {
         .themed(self.runicTheme, for: self.colorScheme)
     }
 
-    /// Position of this rune within its script catalog (1-based).
-    private var position: String {
-        let allRunes = RuneInfo.runes(for: self.rune.script)
-        let index = allRunes.firstIndex(where: { $0.id == self.rune.id }).map { $0 + 1 } ?? 0
-        return "\(index)/\(allRunes.count)"
+    private var catalog: [RuneInfo] {
+        RuneInfo.runes(for: self.rune.script)
     }
 
-    /// Unicode code point string (e.g. "U+16A8").
-    private var unicodeLabel: String {
-        guard let scalar = rune.glyph.unicodeScalars.first else { return "--" }
-        let codePoint = String(scalar.value, radix: 16, uppercase: true)
-        let padding = String(repeating: "0", count: max(0, 4 - codePoint.count))
-        return "U+\(padding)\(codePoint)"
+    private var index: Int {
+        self.catalog.firstIndex { $0.id == self.rune.id } ?? 0
     }
 
-    /// Aett grouping for Elder Futhark runes (groups of 8).
     private var aett: String? {
         guard self.rune.script == .elder else { return nil }
-        let allRunes = RuneInfo.elderFuthark
-        guard let index = allRunes.firstIndex(where: { $0.id == rune.id }) else { return nil }
-        switch index / 8 {
+        switch self.index / 8 {
         case 0: return "Freyr"
         case 1: return "Hagal"
         case 2: return "Tyr"
@@ -45,126 +49,193 @@ struct RuneDetailView: View {
         }
     }
 
-    // MARK: - Body
-
     var body: some View {
-        LiquidContentScaffold(
-            palette: self.palette,
-            spacing: DesignTokens.Spacing.lg,
-            showBackgroundExtension: false,
-        ) {
-            HeroHeader(
-                eyebrow: self.rune.script.displayName,
-                title: self.rune.name,
-                subtitle: "\(self.rune.meaning) · /\(self.rune.sound)/",
-                meta: [self.position, self.unicodeLabel],
-                palette: self.palette,
-            )
-
-            self.heroSection
-            self.aboutSection
+        ScrollView {
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
+                self.specimen
+                self.heading
+                Divider()
+                self.about
+                self.navigation
+                self.sources
+                if let reflection = self.rune.modernReflection {
+                    DisclosureGroup("Modern reflection") {
+                        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
+                            Text(reflection)
+                            Text("A contemporary prompt by Runatal.")
+                                .font(.footnote)
+                                .foregroundStyle(self.palette.textSecondary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, DesignTokens.Spacing.xs)
+                    }
+                }
+            }
+            .padding(.horizontal, DesignTokens.Spacing.xl)
+            .padding(.bottom, DesignTokens.Spacing.xxl)
+            .frame(maxWidth: 600, alignment: .leading)
+            .frame(maxWidth: .infinity)
         }
-        .navigationTitle(self.rune.name)
+        .id(self.rune.id)
+        .foregroundStyle(self.palette.textPrimary)
+        .background(self.palette.background.ignoresSafeArea())
+        .tint(self.palette.accent)
+        .toolbar {
+            if self.showsSettings {
+                ToolbarItem(placement: .primaryAction) { ReaderSettingsButton() }
+            }
+        }
         #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
+        .navigationBarTitleDisplayMode(.inline)
         #endif
     }
 
-    // MARK: - Hero Section
-
-    private var heroSection: some View {
-        ContentPlate(
-            palette: self.palette,
-            tone: .hero,
-            cornerRadius: DesignTokens.CornerRadius.xxl,
-            shadowRadius: DesignTokens.Elevation.medium,
-        ) {
-            VStack(spacing: DesignTokens.Spacing.md) {
-                ZStack {
-                    Circle()
-                        .fill(self.palette.bannerBackground)
-                        .frame(width: 96, height: 96)
-
-                    Text(self.rune.glyph)
-                        .font(.custom(RunicFontConfiguration.fontName(for: self.rune.script, font: .noto), size: 46))
-                        .foregroundStyle(self.palette.runeText)
-                }
-
-                self.infoRow
-            }
+    private var specimen: some View {
+        VStack(spacing: DesignTokens.Spacing.xs) {
+            Text("\(self.index + 1) / \(self.catalog.count)")
+                .foregroundStyle(self.palette.accent)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityLabel("Position \(self.index + 1) of \(self.catalog.count)")
+            Text(self.rune.glyph)
+                .font(.custom(RunicFontConfiguration.fontName(for: self.rune.script, font: .noto), fixedSize: self.verticalSizeClass == .compact ? 100 : 182))
+                .lineLimit(1)
+                .minimumScaleFactor(0.65)
+                .foregroundStyle(self.palette.runeText)
+                .frame(maxWidth: .infinity)
+                .frame(height: self.verticalSizeClass == .compact ? 120 : 206)
+                .background { SpecimenGuides(palette: self.palette) }
+                .accessibilityLabel(self.rune.name)
+                .accessibilityIdentifier("rune_detail_glyph")
+            Text(self.rune.codePointLabel)
+                .foregroundStyle(self.palette.textSecondary)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .textSelection(.enabled)
         }
+        .font(.system(.caption, design: .monospaced))
     }
 
-    // MARK: - Info Row
-
-    private var infoRow: some View {
-        HStack(spacing: 0) {
+    private var heading: some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
+            let layout = self.dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading))
+                : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+            layout {
+                Text(self.rune.script == .cirth ? "Cirth · Angerthas Erebor" : self.rune.script.displayName)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(self.palette.accent)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text("/\(self.rune.sound)/")
+                    .font(.body)
+            }
+            Text(self.rune.name)
+                .font(.system(.largeTitle, design: .serif))
+                .accessibilityAddTraits(.isHeader)
+            if self.rune.script != .cirth {
+                Text(self.rune.meaning)
+                    .font(.system(.title3, design: .serif).italic())
+                    .foregroundStyle(self.palette.textSecondary)
+            }
             if let aett {
-                self.infoColumn(label: "Aett", value: aett)
+                Text("Aett · \(aett)")
+                    .font(.footnote)
+                    .foregroundStyle(self.palette.textSecondary)
             }
-
-            self.infoColumn(label: self.rune.script == .cirth ? "Private use" : "Unicode", value: self.unicodeLabel)
-
-            self.infoColumn(label: "Position", value: self.position)
         }
-        .padding(.horizontal, DesignTokens.Spacing.lg)
-        .padding(.vertical, DesignTokens.Spacing.xs)
     }
 
-    private func infoColumn(label: String, value: String) -> some View {
-        VStack(spacing: DesignTokens.Spacing.xxs) {
-            Text(label)
-                .font(DesignTokens.Typography.listMeta)
-                .foregroundStyle(self.palette.textTertiary)
-
-            Text(value)
-                .font(DesignTokens.Typography.controlLabel.weight(.bold))
-                .foregroundStyle(self.palette.textPrimary)
+    private var about: some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
+            Text(self.rune.nameEvidence.displayName)
+                .font(.headline)
+            Text(self.rune.historicalNote)
+                .font(.callout)
+                .foregroundStyle(self.palette.textSecondary)
         }
-        .frame(maxWidth: .infinity)
     }
 
-    // MARK: - About Section
+    private var sources: some View {
+        DisclosureGroup("Sources") {
+            ForEach(self.rune.referenceSources) { source in
+                if let url = URL(string: source.url) {
+                    Link(source.title, destination: url)
+                        .font(.callout)
+                        .foregroundStyle(self.palette.accent)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                }
+            }
+        }
+        .accessibilityIdentifier("rune_detail_sources")
+    }
 
-    private var aboutSection: some View {
-        ContentPlate(
-            palette: self.palette,
-            tone: .secondary,
-            cornerRadius: DesignTokens.CornerRadius.xl,
-            shadowRadius: 0,
-        ) {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-                SectionLabel(title: "Historical reference", palette: self.palette)
-                Text(self.rune.nameEvidence.displayName)
-                    .font(DesignTokens.Typography.controlLabel)
-                    .foregroundStyle(self.palette.textSecondary)
-                Text(self.rune.historicalNote)
-                    .font(DesignTokens.Typography.supportingBody)
-                    .foregroundStyle(self.palette.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                ForEach(self.rune.referenceSources) { source in
-                    if let url = URL(string: source.url) {
-                        Link(source.title, destination: url)
-                            .font(DesignTokens.Typography.supportingBody)
+    private var navigation: some View {
+        HStack(spacing: DesignTokens.Spacing.md) {
+            Button {
+                self.rune = self.catalog[(self.index + self.catalog.count - 1) % self.catalog.count]
+            } label: {
+                HStack(spacing: DesignTokens.Spacing.xs) {
+                    Image(systemName: "chevron.left")
+                    if !self.dynamicTypeSize.isAccessibilitySize {
+                        Text("Previous")
                     }
                 }
-                if let reflection = self.rune.modernReflection {
-                    SectionLabel(title: "Modern reflection", palette: self.palette)
-                    Text("Contemporary prompts written by Runatal; not attested ancient divination meanings.")
-                        .font(DesignTokens.Typography.listMeta)
-                        .foregroundStyle(self.palette.textTertiary)
-                    Text(reflection)
-                        .font(DesignTokens.Typography.supportingBody)
-                        .foregroundStyle(self.palette.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                .frame(minWidth: 44, minHeight: 44)
             }
+            .accessibilityLabel("Previous")
+            .accessibilityIdentifier("rune_previous")
+            Spacer(minLength: 0)
+            Button {
+                self.rune = self.catalog[(self.index + 1) % self.catalog.count]
+            } label: {
+                HStack(spacing: DesignTokens.Spacing.xs) {
+                    if !self.dynamicTypeSize.isAccessibilitySize {
+                        Text("Next")
+                    }
+                    Image(systemName: "chevron.right")
+                }
+                .frame(minWidth: 44, minHeight: 44)
+            }
+            .accessibilityLabel("Next")
+            .accessibilityIdentifier("rune_next")
         }
     }
-
 }
 
-// MARK: - Preview
+/// Registration marks make the proportions of adjacent glyphs easy to compare.
+private struct SpecimenGuides: View {
+    let palette: AppThemePalette
+
+    var body: some View {
+        Canvas { context, size in
+            let bounds = CGRect(origin: .zero, size: size)
+            let inset = bounds.insetBy(dx: size.width * 0.23, dy: size.height * 0.10)
+            var guides = Path()
+            var marks = Path()
+            for x in [inset.minX, inset.maxX] {
+                guides.move(to: CGPoint(x: x, y: bounds.minY))
+                guides.addLine(to: CGPoint(x: x, y: bounds.maxY))
+                for y in [inset.minY, inset.maxY] {
+                    marks.move(to: CGPoint(x: x - 5, y: y))
+                    marks.addLine(to: CGPoint(x: x + 5, y: y))
+                    marks.move(to: CGPoint(x: x, y: y - 5))
+                    marks.addLine(to: CGPoint(x: x, y: y + 5))
+                }
+            }
+            for y in [inset.minY, inset.maxY] {
+                guides.move(to: CGPoint(x: bounds.minX, y: y))
+                guides.addLine(to: CGPoint(x: bounds.maxX, y: y))
+            }
+            var center = Path()
+            center.move(to: CGPoint(x: bounds.midX, y: bounds.minY))
+            center.addLine(to: CGPoint(x: bounds.midX, y: bounds.maxY))
+            center.move(to: CGPoint(x: bounds.minX, y: bounds.midY))
+            center.addLine(to: CGPoint(x: bounds.maxX, y: bounds.midY))
+            context.stroke(guides, with: .color(self.palette.separator), lineWidth: 1)
+            context.stroke(center, with: .color(self.palette.separator), style: StrokeStyle(lineWidth: 1, dash: [3, 5]))
+            context.stroke(marks, with: .color(self.palette.accent), lineWidth: 1.5)
+        }
+        .accessibilityHidden(true)
+    }
+}
 
 #Preview {
     NavigationStack {
