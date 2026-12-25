@@ -104,15 +104,23 @@ final class LibraryInteractionUITests: RunicQuotesUITestCase {
         self.tapElement(self.tabButton(in: app, identifier: "search_tab", labels: ["Search"]))
         let search = app.searchFields.firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 5))
-        self.tapElement(search)
-        search.typeText("Within the gates ere a man shall go")
-        let passage = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Within the gates ere a man shall go")).firstMatch
-        XCTAssertTrue(passage.waitForExistence(timeout: 5))
-        let open = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "open_quote_")).firstMatch
+        // The Search tab requests focus. Tapping an active field can open the editing menu.
+        if !app.keyboards.firstMatch.waitForExistence(timeout: 1) {
+            self.tapElement(search)
+        }
+        let query = "Within the gates ere a man shall go"
+        search.typeText(query)
+        let entered = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", query), object: search)
+        XCTAssertEqual(XCTWaiter.wait(for: [entered], timeout: 5), .completed, "Search field contains \(search.value as? String ?? "no text")")
+
+        let match = NSPredicate(format: "label CONTAINS %@", query)
+        let result = app.cells.containing(match).firstMatch
+        XCTAssertTrue(result.staticTexts.matching(match).firstMatch.waitForExistence(timeout: 5))
+        let open = result.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "open_quote_")).firstMatch
         XCTAssertTrue(open.exists)
         self.tapElement(open)
         self.waitForQuoteCard(in: app)
-        XCTAssertTrue((app.staticTexts["quoteText"].value as? String ?? "").contains("Within the gates ere a man shall go"))
+        XCTAssertTrue((app.staticTexts["quoteText"].value as? String ?? "").contains(query))
         let source = self.findElement(in: app, identifier: "quote_source_button", maxSwipes: 5)
         XCTAssertTrue(source.exists)
         self.tapElement(source)
