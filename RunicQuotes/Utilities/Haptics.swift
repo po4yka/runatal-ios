@@ -12,7 +12,6 @@ import Foundation
 
 /// Importance tiers for app haptics.
 enum HapticTier {
-    case scriptSwitch
     case newQuote
     case saveOrShare
 }
@@ -23,9 +22,6 @@ enum Haptics {
     static func trigger(_ tier: HapticTier) {
         #if canImport(UIKit)
             switch tier {
-            case .scriptSwitch:
-                let generator = UISelectionFeedbackGenerator()
-                generator.selectionChanged()
             case .newQuote:
                 let generator = UIImpactFeedbackGenerator(style: .medium)
                 generator.impactOccurred()

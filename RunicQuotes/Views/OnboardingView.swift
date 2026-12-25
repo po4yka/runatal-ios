@@ -24,11 +24,11 @@ struct OnboardingView: View {
             guard script != self.selectedScript else { return }
             do {
                 try self.finish(script: script, repository: self.preferencesRepository)
-                Haptics.trigger(.scriptSwitch)
             } catch {
                 self.saveFailed = true
             }
         }
+        .sensoryFeedback(.selection, trigger: self.selectedScript)
         .alert("Could not save your script", isPresented: self.$saveFailed) {
             Button("OK", role: .cancel) {}
         } message: {

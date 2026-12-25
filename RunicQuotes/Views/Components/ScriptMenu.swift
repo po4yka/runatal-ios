@@ -18,9 +18,6 @@ struct ScriptMenu: View {
                 Button {
                     guard self.selectedScript != script else { return }
                     self.selectedScript = script
-                    if self.selectedScript == script {
-                        Haptics.trigger(.scriptSwitch)
-                    }
                 } label: {
                     if self.selectedScript == script {
                         Label(script.displayName, systemImage: "checkmark")
@@ -45,6 +42,7 @@ struct ScriptMenu: View {
         .accessibilityLabel("Script")
         .accessibilityValue(self.selectedScript.displayName)
         .accessibilityIdentifier(self.identifier)
+        .sensoryFeedback(.selection, trigger: self.selectedScript)
     }
 }
 
@@ -61,9 +59,6 @@ struct FontSelector: View {
                 Button {
                     guard self.selectedFont != font else { return }
                     self.selectedFont = font
-                    if self.selectedFont == font {
-                        Haptics.trigger(.scriptSwitch)
-                    }
                 } label: {
                     HStack(spacing: DesignTokens.Spacing.sm) {
                         Text(self.sample(for: font))
@@ -87,6 +82,7 @@ struct FontSelector: View {
                 .accessibilityAddTraits(self.selectedFont == font ? .isSelected : [])
             }
         }
+        .sensoryFeedback(.selection, trigger: self.selectedFont)
     }
 
     private func sample(for font: RunicFont) -> String {
