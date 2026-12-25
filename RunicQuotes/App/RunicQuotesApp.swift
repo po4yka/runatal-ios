@@ -101,7 +101,7 @@ private struct LibraryView: View {
     @ObservedObject var bootstrapViewModel: AppBootstrapViewModel
     @AppStorage(AppConstants.onboardingCompletedKey) private var hasCompletedOnboarding = false
     @AppStorage(AppConstants.selectedThemeStorageKey) private var selectedThemeRaw = AppTheme.obsidian.rawValue
-    @State private var showOnboarding = false
+    @State private var completedOnboardingThisSession = false
     @State private var isMainTabMounted = false
     @State private var didFinishBootstrapPresentation = false
 
@@ -126,10 +126,18 @@ private struct LibraryView: View {
             case .loading:
                 ProgressView("Preparing your library").accessibilityIdentifier("library_bootstrap_loading")
             case .ready:
-                self.rootComponent.makeMainTabView()
-                    .environmentObject(self.rootComponent.readingAppearanceController)
-                    .onAppear { self.isMainTabMounted = true; self.openQueuedURLsIfReady() }
-                    .onDisappear { self.isMainTabMounted = false }
+                if self.onboardingCompletedForLaunch || self.completedOnboardingThisSession {
+                    self.rootComponent.makeMainTabView()
+                        .environmentObject(self.rootComponent.readingAppearanceController)
+                        .onAppear { self.isMainTabMounted = true; self.openQueuedURLsIfReady() }
+                        .onDisappear { self.isMainTabMounted = false }
+                } else {
+                    self.rootComponent.makeOnboardingView {
+                        self.hasCompletedOnboarding = true
+                        self.completedOnboardingThisSession = true
+                        self.featureDiscoveryController.updateOnboardingCompleted(true)
+                    }
+                }
             case .failed(let message):
                 VStack(spacing: DesignTokens.Spacing.md) {
                     Text("Your library could not be prepared")
@@ -155,24 +163,15 @@ private struct LibraryView: View {
         .onChange(of: self.hasCompletedOnboarding) { _, hasCompletedOnboarding in
             self.featureDiscoveryController.updateOnboardingCompleted(hasCompletedOnboarding)
         }
-        .fullScreenCover(isPresented: self.$showOnboarding) {
-            self.rootComponent.makeOnboardingView {
-                self.hasCompletedOnboarding = true
-                self.featureDiscoveryController.updateOnboardingCompleted(true)
-                self.showOnboarding = false
-            }
-        }
     }
 
     @MainActor
     private func finishBootstrapPresentation() async {
         guard !self.didFinishBootstrapPresentation else { return }
         self.didFinishBootstrapPresentation = true
-        let completed = self.onboardingCompletedForLaunch
-        self.featureDiscoveryController.updateOnboardingCompleted(completed)
+        self.featureDiscoveryController.updateOnboardingCompleted(self.onboardingCompletedForLaunch || self.completedOnboardingThisSession)
         await self.syncThemeFromPreferences()
         await self.rootComponent.dailyReminderViewModel.onAppear()
-        self.showOnboarding = !completed
     }
 
     @MainActor
