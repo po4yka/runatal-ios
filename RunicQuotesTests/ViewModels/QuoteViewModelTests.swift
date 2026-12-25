@@ -361,7 +361,7 @@ struct DailyReadingTests {
     @Test
     func dailySelectionAdvancesWhileVisibleAndOnReturn() async throws {
         let clock = Clock()
-        let (model, quotes) = try self.makeModel(clock)
+        let (model, quotes) = try await self.makeModel(clock)
         model.onAppear()
         #expect(await TestSupport.eventually { !model.state.isLoading })
         let first = try #require(model.state.currentQuoteID)
@@ -387,7 +387,7 @@ struct DailyReadingTests {
     @Test
     func manualAndExplicitWidgetSelectionsSurviveMidnight() async throws {
         let clock = Clock()
-        let (model, quotes) = try self.makeModel(clock)
+        let (model, quotes) = try await self.makeModel(clock)
         model.onNextQuoteTapped()
         #expect(await TestSupport.eventually { !model.state.isLoading })
         let id = try #require(model.state.currentQuoteID)
@@ -404,12 +404,13 @@ struct DailyReadingTests {
         #expect(model.state.currentQuoteID == target.id)
     }
 
-    private func makeModel(_ clock: Clock) throws -> (QuoteViewModel, [QuoteRecord]) {
+    private func makeModel(_ clock: Clock) async throws -> (QuoteViewModel, [QuoteRecord]) {
         let context = try TestSupport.makeModelContext()
         let repository = try TestSupport.makeSeededRepository(in: context)
+        let providers = try await TestSupport.prepareReadingProviders(in: context)
         return try (QuoteViewModel(
-            quoteProvider: QuoteProvider(modelContainer: context.container),
-            translationProvider: TranslationProvider(modelContainer: context.container),
+            quoteProvider: providers.quotes,
+            translationProvider: providers.translations,
             preferencesRepository: SwiftDataUserPreferencesRepository(modelContext: context),
             now: { clock.date },
         ), repository.allQuotes())
