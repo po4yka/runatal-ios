@@ -17,7 +17,7 @@ protocol WidgetReloading: AnyObject {
 @MainActor
 final class SystemWidgetReloader: WidgetReloading {
     func reloadQuotes() {
-        WidgetCenter.shared.reloadTimelines(ofKind: "RunicQuoteWidget")
+        WidgetCenter.shared.reloadTimelines(ofKind: AppConstants.widgetKind)
     }
 }
 

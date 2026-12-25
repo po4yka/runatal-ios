@@ -10,7 +10,7 @@ import WidgetKit
 
 /// Main widget definition with AppIntent configuration
 struct RunicQuoteWidget: Widget {
-    let kind: String = "RunicQuoteWidget"
+    let kind = AppConstants.widgetKind
 
     var body: some WidgetConfiguration {
         AppIntentConfiguration(

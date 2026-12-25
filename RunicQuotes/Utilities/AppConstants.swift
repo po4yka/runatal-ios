@@ -34,6 +34,8 @@ enum AppConstants {
         return daysSinceEpoch % count
     }
 
+    static let widgetKind = "RunicQuoteWidget"
+
     /// App Group identifier for shared data between app and widget
     static let appGroupIdentifier = "group.com.po4yka.runicquotes"
 
