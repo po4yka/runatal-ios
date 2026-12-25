@@ -34,12 +34,20 @@ struct PersistentStoreMigrationTests {
     #endif
 
     @Test
-    func actualLegacyStoreUpgradePreservesQuotesBookmarksAndDuplicatePreferenceData() throws {
+    func actualLegacyStoreUpgradePreservesQuotesBookmarksAndDuplicatePreferenceData() async throws {
         let directory = FileManager.default.temporaryDirectory.appending(path: "runatal-migration-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
         let storeURL = directory.appending(path: "default.store")
         try UITestPersistentStoreConfigurator.installLegacyStore(at: storeURL, withLegacyPreferences: true)
+        // The legacy fixture needs its main-queue context. Migrate the file and import the
+        // catalog in a separate context so view model tests can process their main actor events.
+        try await Task.detached {
+            try Self.verifyMigratedStore(at: storeURL)
+        }.value
+    }
+
+    private nonisolated static func verifyMigratedStore(at storeURL: URL) throws {
         let schema = Schema([Quote.self, QuoteSeedReceipt.self, UserPreferences.self, TranslationRecord.self, TranslationBackfillState.self])
         let config = ModelConfiguration(schema: schema, url: storeURL)
         let container = try ModelContainer(for: schema, configurations: config)
