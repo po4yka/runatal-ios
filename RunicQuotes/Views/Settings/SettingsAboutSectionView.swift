@@ -35,23 +35,6 @@ struct SettingsAboutSectionView: View {
                         .fill(self.palette.separator)
                         .frame(height: 1)
 
-                    HStack {
-                        Text("Rate on App Store")
-                            .font(DesignTokens.Typography.supportingBody.weight(.medium))
-                            .foregroundStyle(self.palette.textPrimary)
-
-                        Spacer()
-
-                        Image(systemName: "chevron.right")
-                            .font(.caption)
-                            .foregroundStyle(self.palette.textTertiary)
-                    }
-                    .padding(.vertical, DesignTokens.Spacing.xxs)
-
-                    Rectangle()
-                        .fill(self.palette.separator)
-                        .frame(height: 1)
-
                     Button(action: self.showTipsAgain) {
                         HStack {
                             Text("Show Tips Again")

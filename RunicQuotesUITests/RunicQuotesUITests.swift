@@ -160,6 +160,8 @@ final class RunicQuotesUITests: RunicQuotesUITestCase {
 
         let aboutSection = self.findElement(in: app, identifier: "settings_about_section", maxSwipes: 6)
         XCTAssertTrue(aboutSection.waitForExistence(timeout: 5), "About section should exist")
+        XCTAssertFalse(aboutSection.staticTexts["Rate on App Store"].exists)
+        XCTAssertTrue(aboutSection.buttons["settings_show_tips_again_button"].exists)
     }
 
     func testSettingsCanOpenTranslationScreen() {
