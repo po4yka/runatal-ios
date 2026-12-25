@@ -77,8 +77,12 @@ struct WidgetTimelineData: Equatable {
 
 protocol WidgetTimelineServicing: Sendable {
     func loadPreferences() throws -> UserPreferencesSnapshot
-    func quoteOfTheDay(for script: RunicScript, collection: QuoteCollection, date: Date) async throws -> QuoteData
-    func randomQuote(for script: RunicScript, collection: QuoteCollection) async throws -> QuoteData
+    func snapshot(for collection: QuoteCollection) async throws -> any WidgetQuoteSelecting
+}
+
+protocol WidgetQuoteSelecting: Sendable {
+    func quoteOfTheDay(for script: RunicScript, date: Date) async throws -> QuoteData
+    func randomQuote(for script: RunicScript) async throws -> QuoteData
 }
 
 struct WidgetTimelineGenerator {
@@ -100,20 +104,19 @@ struct WidgetTimelineGenerator {
         let currentDate = self.now()
         let preferences = try service.loadPreferences()
         let configuration = configuration.resolved(using: preferences)
+        let snapshot = try await service.snapshot(for: configuration.collection)
         let currentQuote = try await resolveQuote(
-            service: service,
+            snapshot: snapshot,
             mode: configuration.widgetMode,
             script: configuration.script,
-            collection: configuration.collection,
             date: currentDate,
         )
 
         let nextUpdate = self.nextUpdateDate(after: currentDate, mode: configuration.widgetMode)
         let nextQuote = try await resolveQuote(
-            service: service,
+            snapshot: snapshot,
             mode: configuration.widgetMode,
             script: configuration.script,
-            collection: configuration.collection,
             date: nextUpdate,
         )
 
@@ -167,17 +170,16 @@ struct WidgetTimelineGenerator {
     }
 
     private func resolveQuote(
-        service: any WidgetTimelineServicing,
+        snapshot: any WidgetQuoteSelecting,
         mode: WidgetMode,
         script: RunicScript,
-        collection: QuoteCollection,
         date: Date,
     ) async throws -> QuoteData {
         switch mode {
         case .daily:
-            try await service.quoteOfTheDay(for: script, collection: collection, date: date)
+            try await snapshot.quoteOfTheDay(for: script, date: date)
         case .random:
-            try await service.randomQuote(for: script, collection: collection)
+            try await snapshot.randomQuote(for: script)
         }
     }
 

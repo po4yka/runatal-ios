@@ -8,7 +8,7 @@
 import Foundation
 import SwiftData
 
-final class WidgetLibraryService: WidgetTimelineServicing, @unchecked Sendable {
+struct WidgetLibraryService: WidgetTimelineServicing {
     private let modelContainer: ModelContainer
 
     init(modelContainer: ModelContainer) {
@@ -16,43 +16,42 @@ final class WidgetLibraryService: WidgetTimelineServicing, @unchecked Sendable {
     }
 
     func loadPreferences() throws -> UserPreferencesSnapshot {
-        try self.makePreferencesRepository().snapshot()
+        try SwiftDataUserPreferencesRepository(modelContext: ModelContext(self.modelContainer)).snapshot()
     }
 
-    func quoteOfTheDay(for script: RunicScript, collection: QuoteCollection, date: Date = Date()) async throws -> QuoteData {
-        let provider = self.makeQuoteProvider()
-        try await provider.seedIfNeeded()
-
-        let allQuotes = try await provider.allQuotes().filter(collection.contains)
-        guard !allQuotes.isEmpty else {
-            throw QuoteRepositoryError.noQuotesAvailable
+    func snapshot(for collection: QuoteCollection) async throws -> any WidgetQuoteSelecting {
+        let provider = QuoteProvider(modelContainer: self.modelContainer)
+        // The widget can run before the first app launch. After import, the app
+        // owns catalog upgrades and migrations, including erased catalog rows.
+        if try ModelContext(self.modelContainer).fetchCount(FetchDescriptor<QuoteSeedReceipt>()) == 0 {
+            try await provider.seedIfNeeded()
         }
+        let quotes = try await provider.allQuotes().filter(collection.contains)
+        guard !quotes.isEmpty else { throw QuoteRepositoryError.noQuotesAvailable }
+        return WidgetLibrarySnapshot(quotes: quotes, translations: TranslationProvider(modelContainer: self.modelContainer))
+    }
+}
 
-        let index = AppConstants.dailyQuoteIndex(for: date, totalQuotes: allQuotes.count)
-        return try await self.presentationData(for: allQuotes[index], script: script)
+/// One immutable selection pool for both entries. Each new timeline reads a fresh pool.
+private struct WidgetLibrarySnapshot: WidgetQuoteSelecting {
+    let quotes: [QuoteRecord]
+    let translations: TranslationProvider
+
+    func quoteOfTheDay(for script: RunicScript, date: Date) async throws -> QuoteData {
+        let index = AppConstants.dailyQuoteIndex(for: date, totalQuotes: self.quotes.count)
+        return try await self.presentationData(for: self.quotes[index], script: script)
     }
 
-    func randomQuote(for script: RunicScript, collection: QuoteCollection) async throws -> QuoteData {
-        let provider = self.makeQuoteProvider()
-        try await provider.seedIfNeeded()
-        let quotes = try await provider.allQuotes().filter(collection.contains)
-        guard let quote = quotes.randomElement() else { throw QuoteRepositoryError.noQuotesAvailable }
+    func randomQuote(for script: RunicScript) async throws -> QuoteData {
+        guard let quote = self.quotes.randomElement() else { throw QuoteRepositoryError.noQuotesAvailable }
         return try await self.presentationData(for: quote, script: script)
     }
 
     private func presentationData(for quote: QuoteRecord, script: RunicScript) async throws -> QuoteData {
-        let cache = try await TranslationProvider(modelContainer: self.modelContainer).latestTranslation(for: quote.id, script: script)
+        let cache = try await self.translations.latestTranslation(for: quote.id, script: script)
         var presentation = RunicPresentationResolver.resolve(RunicPresentationInput(quote: quote, script: script), currentCache: cache)
         // The widget needs the result/disclosure rather than the full token/provenance artifact payload.
         presentation.savedArtifact = nil
         return QuoteData(from: quote, presentation: presentation, script: script)
-    }
-
-    private func makeQuoteProvider() -> QuoteProvider {
-        QuoteProvider(modelContainer: self.modelContainer)
-    }
-
-    private func makePreferencesRepository() -> SwiftDataUserPreferencesRepository {
-        SwiftDataUserPreferencesRepository(modelContext: ModelContext(self.modelContainer))
     }
 }

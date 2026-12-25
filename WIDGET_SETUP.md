@@ -17,12 +17,10 @@ The widget target includes the shared translation models and storage schema for 
 RunicQuotesWidget/
   DI/
     WidgetRootComponent.swift
-    WidgetTimelineService.swift
     WidgetNeedleGenerated.swift
   Intents/
     WidgetConfigurationIntent.swift
   Models/
-    DeepLink.swift
     RunicQuoteEntry.swift
   Provider/
     QuoteTimelineProvider.swift
@@ -57,7 +55,7 @@ Shared state includes:
 - user preferences such as script, font, and theme
 - widget mode and style preferences
 
-`QuoteTimelineProvider` builds its entries from `WidgetTimelineService`, which loads preferences from the shared container and chooses either a quote of the day or a random quote.
+`QuoteTimelineProvider` uses `WidgetLibraryService` to read preferences and one snapshot of the selected collection per timeline. Both entries use the same snapshot and translation provider. If no import receipts exist, the widget can seed the initial catalog before the first app launch. The app manages later migrations.
 
 ## Configuration Surface
 

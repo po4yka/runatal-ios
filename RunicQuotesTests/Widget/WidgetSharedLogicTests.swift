@@ -63,6 +63,7 @@ struct WidgetTimelineGeneratorTests {
         let now = Date(timeIntervalSince1970: 1_700_000_000)
 
         let service = TestWidgetTimelineService()
+        service.preferences.selectedCollection = .stoic
         service.preferences.selectedFont = .babelstone
         service.preferences.selectedTheme = .nordicDawn
         service.dailyQuotes = [
@@ -88,7 +89,8 @@ struct WidgetTimelineGeneratorTests {
         #expect(timeline.entries[0].theme == .nordicDawn)
         #expect(timeline.entries[1].date == calendar.startOfDay(for: now.addingTimeInterval(AppConstants.secondsPerDay)))
         #expect(timeline.reloadPolicy == .atEnd)
-        #expect(service.dailyQuoteRequests.count == 2)
+        #expect(service.snapshotRequests == [.stoic])
+        #expect(service.dailyQuoteRequests == timeline.entries.map(\.date))
         #expect(service.randomQuoteCallCount == 0)
     }
 
@@ -116,6 +118,7 @@ struct WidgetTimelineGeneratorTests {
         #expect(timeline.entries[1].quote?.textLatin == "Second")
         #expect(timeline.entries[1].date == now.addingTimeInterval(AppConstants.secondsPerHour))
         #expect(timeline.entries[0].showsDecorativeGlyphs == false)
+        #expect(service.snapshotRequests == [.all])
         #expect(service.randomQuoteCallCount == 2)
         #expect(service.dailyQuoteRequests.isEmpty)
     }
@@ -164,11 +167,12 @@ struct WidgetTimelineGeneratorTests {
     }
 }
 
-private final class TestWidgetTimelineService: WidgetTimelineServicing, @unchecked Sendable {
+private final class TestWidgetTimelineService: WidgetTimelineServicing, WidgetQuoteSelecting, @unchecked Sendable {
     var preferences = UserPreferencesSnapshot()
     var dailyQuotes: [QuoteData] = [.sample, .sample]
     var randomQuotes: [QuoteData] = [.sample, .sample]
 
+    private(set) var snapshotRequests: [QuoteCollection] = []
     private(set) var dailyQuoteRequests: [Date] = []
     private(set) var randomQuoteCallCount = 0
 
@@ -176,12 +180,17 @@ private final class TestWidgetTimelineService: WidgetTimelineServicing, @uncheck
         self.preferences
     }
 
-    func quoteOfTheDay(for script: RunicScript, collection: QuoteCollection, date: Date) async throws -> QuoteData {
+    func snapshot(for collection: QuoteCollection) async throws -> any WidgetQuoteSelecting {
+        self.snapshotRequests.append(collection)
+        return self
+    }
+
+    func quoteOfTheDay(for script: RunicScript, date: Date) async throws -> QuoteData {
         self.dailyQuoteRequests.append(date)
         return self.dailyQuotes.removeFirst()
     }
 
-    func randomQuote(for script: RunicScript, collection: QuoteCollection) async throws -> QuoteData {
+    func randomQuote(for script: RunicScript) async throws -> QuoteData {
         self.randomQuoteCallCount += 1
         return self.randomQuotes.removeFirst()
     }
