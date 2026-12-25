@@ -8,7 +8,7 @@
 import SwiftUI
 
 struct SettingsAppearanceSectionView: View {
-    let viewModel: SettingsViewModel
+    @ObservedObject var viewModel: SettingsViewModel
     let palette: AppThemePalette
 
     var body: some View {

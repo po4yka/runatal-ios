@@ -15,6 +15,19 @@ final class LibraryInteractionUITests: RunicQuotesUITestCase {
         return environment
     }
 
+    func testSettingsShowsTheScriptSelectedOnHomeAfterReturning() {
+        let app = self.requireApp()
+        self.openSettings(in: app)
+        let elder = self.findElement(in: app, identifier: "settings_script_Elder Futhark", maxSwipes: 4)
+        XCTAssertEqual(elder.value as? String, "Selected")
+        self.tapElement(self.tabButton(in: app, identifier: "home_tab", labels: ["Home"]))
+        self.selectHomeScript(in: app, script: "CIRTH")
+        self.openSettings(in: app)
+        let cirth = self.findElement(in: app, identifier: "settings_script_Cirth (Angerthas)", maxSwipes: 4)
+        let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Selected"), object: cirth)
+        XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 5), .completed)
+    }
+
     func testBookmarkAndRemovalRefreshSavedAcrossTabReturns() {
         let app = self.requireApp()
         self.waitForQuoteCard(in: app)

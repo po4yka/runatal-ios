@@ -12,7 +12,6 @@ import SwiftUI
 struct SettingsView: View {
     @EnvironmentObject private var dailyReminderViewModel: DailyReminderViewModel
     @StateObject private var viewModel: SettingsViewModel
-    @State private var didInitialize = false
     @State private var showReplayAlert = false
     @State private var replayAlertMessage = ""
     @Environment(\.colorScheme) private var colorScheme
@@ -87,8 +86,9 @@ struct SettingsView: View {
             .scrollContentBackground(.hidden)
         }
         .task {
-            guard !self.didInitialize else { return }
-            self.didInitialize = true
+            self.viewModel.onAppear()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .preferencesDidChange).receive(on: RunLoop.main)) { _ in
             self.viewModel.onAppear()
         }
         .navigationDestination(for: SettingsDestination.self) { destination in

@@ -9,7 +9,7 @@ import SwiftUI
 import TipKit
 
 struct SettingsWidgetSectionView: View {
-    let viewModel: SettingsViewModel
+    @ObservedObject var viewModel: SettingsViewModel
     let palette: AppThemePalette
     let tipRefreshID: UUID
 
