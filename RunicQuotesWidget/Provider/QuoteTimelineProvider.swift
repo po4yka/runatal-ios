@@ -7,10 +7,11 @@
 
 import os
 import SwiftUI
-@preconcurrency import WidgetKit
+import WidgetKit
 
 /// Timeline provider for the runic quotes widget with AppIntent configuration
 struct QuoteTimelineProvider: AppIntentTimelineProvider {
+    private static let registeredFactories: Void = registerProviderFactories()
     private static let logger = Logger(subsystem: AppConstants.loggingSubsystem, category: "Widget")
     private let makeTimelineService: @Sendable () throws -> any WidgetTimelineServicing
     private let generator: WidgetTimelineGenerator
@@ -87,7 +88,7 @@ struct QuoteTimelineProvider: AppIntentTimelineProvider {
 
     private static func bootstrapTimelineService() throws -> any WidgetTimelineServicing {
         do {
-            registerProviderFactories()
+            _ = self.registeredFactories
             let rootComponent = try WidgetRootComponent(modelContainer: ModelContainerHelper.createSharedContainer())
             return rootComponent.timelineService
         } catch {
