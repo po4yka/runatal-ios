@@ -63,6 +63,11 @@ struct WidgetTimelineEntryData: Equatable {
     let widgetMode: WidgetMode
     let widgetStyle: WidgetStyle
     let showsDecorativeGlyphs: Bool
+
+    var destination: DeepLink {
+        guard self.status == .quote, let quote = self.quote else { return .openApp }
+        return .openQuote(id: quote.id, script: self.script, mode: self.widgetMode, collection: self.collection)
+    }
 }
 
 enum WidgetTimelineReloadPolicy: Equatable {

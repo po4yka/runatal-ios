@@ -14,21 +14,8 @@ struct RunicQuoteWidgetEntryView: View {
 
     var body: some View {
         WidgetReadingView(entry: self.entry.snapshot, family: self.family)
-            .widgetURL(self.destination)
+            .widgetURL(self.entry.snapshot.destination.url)
     }
-
-    private var destination: URL {
-        guard self.entry.snapshot.status == .quote, let quote = self.entry.snapshot.quote else {
-            return DeepLink.openApp.url
-        }
-        return DeepLink.openQuote(
-            id: quote.id,
-            script: self.entry.snapshot.script,
-            mode: self.entry.snapshot.widgetMode,
-            collection: self.entry.snapshot.collection,
-        ).url
-    }
-
 }
 
 #Preview(as: .systemSmall) {

@@ -35,6 +35,20 @@ struct DeepLinkTests {
 @Suite(.serialized, .tags(.widget))
 struct WidgetTimelineGeneratorTests {
     @Test
+    func onlyLiveWidgetEntriesLinkToAPassage() {
+        let quote = QuoteData.sample
+        var entry = WidgetTimelineEntryData(
+            collection: .stoic, date: .now, quote: quote, script: .younger, font: .noto,
+            theme: .obsidian, widgetMode: .random, widgetStyle: .runeFirst, showsDecorativeGlyphs: true,
+        )
+        #expect(DeepLink.from(url: entry.destination.url) == .openQuote(id: quote.id, script: .younger, mode: .random, collection: .stoic))
+        for status in [WidgetEntryStatus.preview, .emptyLibrary, .unavailable] {
+            entry.status = status
+            #expect(entry.destination == .openApp)
+        }
+    }
+
+    @Test
     func appDefaultsAndExplicitOverridesResolveIndependently() {
         var preferences = UserPreferencesSnapshot()
         preferences.selectedScript = .cirth
