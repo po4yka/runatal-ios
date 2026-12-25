@@ -203,6 +203,26 @@ final class LibraryInteractionUITests: RunicQuotesUITestCase {
         self.restorePortrait(in: app)
     }
 
+    func testQuoteRouteReturnsHomeFromPushedNotifications() throws {
+        let app = self.requireApp()
+        self.waitForQuoteCard(in: app)
+        let passage = try XCTUnwrap(app.staticTexts["quoteText"].value as? String)
+        let save = app.buttons["quote_save_button"]
+        self.tapElement(save)
+        let saved = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS[c] %@", "Saved"), object: save)
+        XCTAssertEqual(XCTWaiter.wait(for: [saved], timeout: 5), .completed)
+
+        self.tapElement(app.buttons["quote_notifications_button"])
+        XCTAssertTrue(app.navigationBars["Notifications"].waitForExistence(timeout: 5))
+        self.tapElement(self.tabButton(in: app, identifier: "saved_tab", labels: ["Saved"]))
+        let open = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "open_quote_")).firstMatch
+        XCTAssertTrue(open.waitForExistence(timeout: 5))
+        self.tapElement(open)
+        self.waitForQuoteCard(in: app)
+        XCTAssertFalse(app.navigationBars["Notifications"].exists)
+        XCTAssertEqual(app.staticTexts["quoteText"].value as? String, passage)
+    }
+
     private func restorePortrait(in app: XCUIApplication) {
         XCUIDevice.shared.orientation = .portrait
         self.waitForPortrait(in: app)

@@ -7,6 +7,10 @@
 
 import SwiftUI
 
+enum HomeDestination: Hashable {
+    case notifications
+}
+
 /// Toolbar content for the quote screen.
 struct QuoteToolbar: ToolbarContent {
     let currentCollection: QuoteCollection
@@ -21,9 +25,7 @@ struct QuoteToolbar: ToolbarContent {
         }
 
         ToolbarItemGroup(placement: .primaryAction) {
-            NavigationLink {
-                NotificationCenterView()
-            } label: {
+            NavigationLink(value: HomeDestination.notifications) {
                 Label("Notifications", systemImage: "bell")
                     .labelStyle(.iconOnly)
                     .symbolRenderingMode(.monochrome)

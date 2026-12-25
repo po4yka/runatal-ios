@@ -214,6 +214,7 @@ private struct LibraryView: View {
 /// Main tab view with Home, Collections, Search, Saved, and Settings screens.
 struct MainTabView: View {
     @State private var selectedTab: AppTab = .home
+    @State private var homePath: [HomeDestination] = []
     @StateObject private var searchCoordinator: AppSearchCoordinator
     @StateObject private var homeAccessoryController: HomeAccessoryController
     private let quoteView: QuoteView
@@ -256,6 +257,9 @@ struct MainTabView: View {
         )
         .onReceive(NotificationCenter.default.publisher(for: .switchToTab)) { notification in
             if let tab = notification.userInfo?["tab"] as? AppTab {
+                if tab == .home {
+                    self.homePath.removeAll()
+                }
                 self.selectedTab = tab
                 self.searchCoordinator.isPresented = tab == .search
             }
@@ -269,6 +273,7 @@ struct MainTabView: View {
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .switchToQuoteTab)) { _ in
+            self.homePath.removeAll()
             self.selectedTab = .home
             self.searchCoordinator.isPresented = false
         }
@@ -285,25 +290,31 @@ struct MainTabView: View {
 
     // MARK: - Tab Content
 
+    @ViewBuilder
     private func tabContent(for tab: AppTab) -> some View {
-        NavigationStack {
-            switch tab {
-            case .home:
+        switch tab {
+        case .home:
+            NavigationStack(path: self.$homePath) {
                 self.quoteView
-            case .collections:
-                CollectionsView()
-            case .search:
-                self.searchView
-            case .saved:
-                self.savedView
-            case .settings:
-                self.settingsView
+                    .navigationDestination(for: HomeDestination.self) { destination in
+                        switch destination {
+                        case .notifications: NotificationCenterView()
+                        }
+                    }
             }
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if tab == .home && self.homeAccessoryController.isVisible {
-                self.homeAccessory
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if self.homeAccessoryController.isVisible {
+                    self.homeAccessory
+                }
             }
+        case .collections:
+            NavigationStack { CollectionsView() }
+        case .search:
+            NavigationStack { self.searchView }
+        case .saved:
+            NavigationStack { self.savedView }
+        case .settings:
+            NavigationStack { self.settingsView }
         }
     }
 
