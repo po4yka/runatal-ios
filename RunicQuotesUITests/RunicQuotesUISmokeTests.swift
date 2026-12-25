@@ -39,13 +39,10 @@ final class RunicQuotesUISmokeTests: RunicQuotesUITestCase {
     }
 
     func testOnboardingCanSelectScriptAndSkipReminder() {
-        let app = self.makeApplication(extraEnvironment: [
+        let app = self.launchApp(extraEnvironment: [
             "SKIP_ONBOARDING": "0",
             "UI_TEST_RESET_PERSISTENT_STORE": "1",
         ])
-        app.launchArguments += ["-hasCompletedOnboarding", "NO"]
-        app.launch()
-        defer { app.terminate() }
 
         let intro = app.buttons["onboarding_intro_continue"]
         XCTAssertTrue(intro.waitForExistence(timeout: 12))

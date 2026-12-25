@@ -105,12 +105,15 @@ private struct LibraryView: View {
     @State private var isMainTabMounted = false
     @State private var didFinishBootstrapPresentation = false
 
-    private var shouldSkipOnboarding: Bool {
+    private var onboardingCompletedForLaunch: Bool {
         #if DEBUG
-            ProcessInfo.processInfo.environment["UI_TESTING"] == "1" && ProcessInfo.processInfo.environment["SKIP_ONBOARDING"] == "1"
-        #else
-            false
+            let environment = ProcessInfo.processInfo.environment
+            if environment["UI_TESTING"] == "1", let skip = environment["SKIP_ONBOARDING"] {
+                // Select the requested launch state without persisting a skip for the next test.
+                return skip == "1"
+            }
         #endif
+        return self.hasCompletedOnboarding
     }
 
     private var selectedTheme: AppTheme {
@@ -165,13 +168,11 @@ private struct LibraryView: View {
     private func finishBootstrapPresentation() async {
         guard !self.didFinishBootstrapPresentation else { return }
         self.didFinishBootstrapPresentation = true
-        if self.shouldSkipOnboarding {
-            self.hasCompletedOnboarding = true; self.showOnboarding = false
-        }
-        self.featureDiscoveryController.updateOnboardingCompleted(self.hasCompletedOnboarding)
+        let completed = self.onboardingCompletedForLaunch
+        self.featureDiscoveryController.updateOnboardingCompleted(completed)
         await self.syncThemeFromPreferences()
         await self.rootComponent.dailyReminderViewModel.onAppear()
-        self.showOnboarding = !self.hasCompletedOnboarding
+        self.showOnboarding = !completed
     }
 
     @MainActor
