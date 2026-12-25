@@ -14,8 +14,7 @@ struct SettingsView: View {
     @Environment(\.runicTheme) private var runicTheme
     @Environment(\.dismiss) private var dismiss
     @StateObject private var viewModel: SettingsViewModel
-    @State private var showReplayAlert = false
-    @State private var replayAlertMessage = ""
+    @State private var replayAlertMessage: String?
 
     init(viewModel: SettingsViewModel) {
         _viewModel = StateObject(wrappedValue: viewModel)
@@ -62,18 +61,18 @@ struct SettingsView: View {
             .onReceive(NotificationCenter.default.publisher(for: .preferencesDidChange).receive(on: RunLoop.main)) { _ in
                 self.viewModel.onAppear()
             }
-            .alert("Settings error", isPresented: Binding(
-                get: { self.viewModel.state.errorMessage != nil },
-                set: { if !$0 { self.viewModel.dismissError() } },
-            )) {
+            .alert("Settings error", item: Binding(
+                get: { self.viewModel.state.errorMessage },
+                set: { if $0 == nil { self.viewModel.dismissError() } },
+            )) { _ in
                 Button("OK", role: .cancel) {}
-            } message: {
-                Text(self.viewModel.state.errorMessage ?? "")
+            } message: { message in
+                Text(message)
             }
-            .alert("Reading tips", isPresented: self.$showReplayAlert) {
+            .alert("Reading tips", item: self.$replayAlertMessage) { _ in
                 Button("OK", role: .cancel) {}
-            } message: {
-                Text(self.replayAlertMessage)
+            } message: { message in
+                Text(message)
             }
     }
 
@@ -101,7 +100,6 @@ struct SettingsView: View {
         } catch {
             self.replayAlertMessage = "Could not reset tips. Try again later."
         }
-        self.showReplayAlert = true
     }
 }
 
