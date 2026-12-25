@@ -28,17 +28,6 @@ targets:
       - path: RunicQuotes
         excludes:
           - "**/*.md"
-    resources:
-      - path: RunicQuotes/Resources/Assets.xcassets
-      - path: RunicQuotes/Resources/Fonts
-        buildPhase: resources
-      - path: RunicQuotes/Resources/SeedData
-        buildPhase: resources
-      - path: RunicQuotes/Resources/Translation
-        buildPhase: resources
-      - path: RunicQuotes/Resources/LaunchScreen.storyboard
-      - path: RunicQuotes/Resources/Localizations
-        buildPhase: resources
     info:
       path: RunicQuotes/App/Info.plist
       properties:
@@ -119,11 +108,6 @@ targets:
         excludes:
           - "**/.gitkeep"
           - "**/*.md"
-    resources:
-      - path: RunicQuotes/Resources/Fonts
-        buildPhase: resources
-      - path: RunicQuotes/Resources/SeedData
-        buildPhase: resources
     info:
       path: RunicQuotesWidget/Info.plist
       properties:
