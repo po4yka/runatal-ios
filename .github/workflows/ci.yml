@@ -47,6 +47,9 @@ jobs:
       - name: Lint SwiftLint
         run: swiftlint lint --strict --reporter github-actions-logging
 
+      - name: Check translation mirrors and safe export
+        run: ./scripts/ci/check-translation-export.sh
+
       - name: Regenerate derived project files
         run: |
           xcodegen generate

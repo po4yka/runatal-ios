@@ -25,7 +25,7 @@ CI fails if these files differ from the generator output. Change the source, run
 | `RunicQuotes.xcodeproj`, and `Info.plist` and `*.entitlements` of the app and the widget | `project.yml`, and each added, moved or deleted file | `xcodegen generate` |
 | `*NeedleGenerated.swift` | Needle `Component` and `Dependency` types | `./scripts/generate-needle.sh` |
 
-`RunicQuotes/Resources/Translation` is a copy, and CI does not compare it. Edit `TranslationCuration/source/translation/*.json`, then run `./scripts/export-translation-assets.sh RunicQuotes/Resources/Translation`. For the rules for translation data, read `docs/translation/CURATION_POLICY.md`.
+`RunicQuotes/Resources/Translation` is a copy. CI compares it with the source and checks export safety. Edit `TranslationCuration/source/translation/*.json`, then run `./scripts/export-translation-assets.sh RunicQuotes/Resources/Translation`. For the rules for translation data, read `docs/translation/CURATION_POLICY.md`.
 
 ## Architecture
 
