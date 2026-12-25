@@ -58,6 +58,9 @@ extension AssetTranslationDatasetProvider {
     private func validateLexicons(sources sourceIDs: Set<String>) throws {
         try self.requireUnique(self.oldNorseLexicon().map(\.id))
         try self.requireUnique(self.protoNorseLexicon().map(\.id))
+        // The two runtime dictionaries use case-insensitive English keys, independent of stable IDs.
+        try self.requireUnique(self.oldNorseLexicon().map { $0.english.lowercased() })
+        try self.requireUnique(self.protoNorseLexicon().map { $0.english.lowercased() })
         for entry in self.oldNorseLexicon() {
             try self.validateInflection(entry)
             guard !entry.english.isEmpty, !entry.lemma.isEmpty else { throw TranslationDatasetError.invalidMetadata("Empty lexical form") }
@@ -196,7 +199,7 @@ extension AssetTranslationDatasetProvider {
 
     private func requireUnique(_ ids: [String]) throws {
         guard ids.allSatisfy({ !$0.isEmpty }), Set(ids).count == ids.count else {
-            throw TranslationDatasetError.invalidMetadata("Duplicate or empty stable identifiers")
+            throw TranslationDatasetError.invalidMetadata("Duplicate or empty identifier or lookup key")
         }
     }
 

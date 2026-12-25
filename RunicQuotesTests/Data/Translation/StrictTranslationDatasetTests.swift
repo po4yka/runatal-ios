@@ -72,6 +72,23 @@ final class StrictTranslationDatasetTests: XCTestCase {
         XCTAssertThrowsError(try AssetTranslationDatasetProvider(resourceDirectory: directory))
     }
 
+    func testDuplicateEnglishKeysRejectBothLexiconsBeforeEngineCreation() throws {
+        for name in ["old_norse_lexicon.json", "proto_norse_lexicon.json"] {
+            let directory = try self.copyDataset()
+            defer { try? FileManager.default.removeItem(at: directory) }
+            let url = directory.appendingPathComponent(name)
+            var rows = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [[String: Any]])
+            let english = try XCTUnwrap(rows[0]["english"] as? String)
+            rows[1]["english"] = english.uppercased()
+            try JSONSerialization.data(withJSONObject: rows).write(to: url)
+            XCTAssertThrowsError(try AssetTranslationDatasetProvider(resourceDirectory: directory), name)
+            let service = HistoricalTranslationService(resourceDirectory: directory)
+            let result = service.translate(text: "wolf", script: .younger)
+            XCTAssertFalse(result.isAvailable)
+            XCTAssertTrue(result.userFacingWarnings.contains { $0.contains("data is unavailable") })
+        }
+    }
+
     func testMalformedDatasetReturnsUnavailableWithoutStoppingModernTranscription() throws {
         let directory = try self.copyDataset()
         defer { try? FileManager.default.removeItem(at: directory) }
