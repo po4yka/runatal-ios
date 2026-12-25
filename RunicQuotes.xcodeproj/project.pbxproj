@@ -170,6 +170,7 @@
 		6A262E5F6A04E5B6A0A91A47 /* QuoteRepositoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 800A14271C3DC6CA765C4888 /* QuoteRepositoryTests.swift */; };
 		6A4C8E1ACAB4FC2147232F0D /* NeedleFoundation in Frameworks */ = {isa = PBXBuildFile; productRef = 35622FFEAD46B2191A965888 /* NeedleFoundation */; };
 		6A680CF7E663F46CCF1D1DF3 /* ElderFutharkMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = D46452B8F56C21A463E70BD0 /* ElderFutharkMap.swift */; };
+		6A7DFC1476666ECC31A2E925 /* OnboardingViewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A4ACF8B4790866AB511D4B8 /* OnboardingViewTests.swift */; };
 		6BD08B45794A429D3A16CFE0 /* BabelStoneRunic.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 97901C0182B80CACC32A10D7 /* BabelStoneRunic.ttf */; };
 		6C6B492202A9D5A42EE274A5 /* NotoSansRunic-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 32D3BA9B28CF8FB640C23F9F /* NotoSansRunic-Regular.ttf */; };
 		6DE03072F8C1936B967AC6B7 /* HomeAccessoryController.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3D287587E9500C7C77A17A9 /* HomeAccessoryController.swift */; };
@@ -460,6 +461,7 @@
 		151F6408DEDC4DF98AF70D77 /* ReadingAppearanceProgressTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadingAppearanceProgressTests.swift; sourceTree = "<group>"; };
 		17C99FAFF512BE3F9CF18CE3 /* RunatalCirth-OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "RunatalCirth-OFL.txt"; sourceTree = "<group>"; };
 		1883665CA5BA1E15545EA78D /* QuoteScriptPickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuoteScriptPickerView.swift; sourceTree = "<group>"; };
+		1A4ACF8B4790866AB511D4B8 /* OnboardingViewTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingViewTests.swift; sourceTree = "<group>"; };
 		1B4DCA888BC282F783C9ABDD /* RuneInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RuneInfo.swift; sourceTree = "<group>"; };
 		1C00C2B061A2AA7E98F85E9B /* PersistentStoreMigrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersistentStoreMigrationTests.swift; sourceTree = "<group>"; };
 		1C97E1A6ABA1FC67150EC1CF /* TranslationProviderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranslationProviderTests.swift; sourceTree = "<group>"; };
@@ -937,6 +939,14 @@
 			path = DI;
 			sourceTree = "<group>";
 		};
+		4290F18D2BE51F11FF49C158 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				1A4ACF8B4790866AB511D4B8 /* OnboardingViewTests.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
 		4406ADD9F561BC984BED6657 /* Localizations */ = {
 			isa = PBXGroup;
 			children = (
@@ -1148,6 +1158,7 @@
 				C3A957A3BD7AA560EC452DD4 /* TestSupport */,
 				178DC495D7B60E052C2C307C /* Utilities */,
 				A3A66065441365BED027E7C4 /* ViewModels */,
+				4290F18D2BE51F11FF49C158 /* Views */,
 				A5F65B744F4AE22FB5A54616 /* Widget */,
 			);
 			path = RunicQuotesTests;
@@ -1990,6 +2001,7 @@
 				52FFC4FA942AB92066DAEA42 /* LiquidEffectPolicyTests.swift in Sources */,
 				28BFD81192C0FCF7FF41EB08 /* NativeRunicFontTests.swift in Sources */,
 				191A6606A0D2077ECC1D8A81 /* OldNorseGrammarContractTests.swift in Sources */,
+				6A7DFC1476666ECC31A2E925 /* OnboardingViewTests.swift in Sources */,
 				396A3D47B9F051CE09A7471A /* PersistentStoreMigrationTests.swift in Sources */,
 				3C8EF4D0A605A1901C279EB7 /* PhotoLibraryImageSaverTests.swift in Sources */,
 				C63FFB725FEB46434E228302 /* QuoteArtifactEditTests.swift in Sources */,

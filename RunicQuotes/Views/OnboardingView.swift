@@ -34,6 +34,7 @@ struct OnboardingView: View {
 
     @State private var currentPage: Page = .splash
     @State private var selectedScript: RunicScript?
+    @State private var saveFailed = false
     @State private var navigationDirection: NavigationDirection = .forward
     @EnvironmentObject private var dailyReminderViewModel: DailyReminderViewModel
 
@@ -69,6 +70,11 @@ struct OnboardingView: View {
                 }
             }
             .padding(.horizontal, DesignTokens.Spacing.xxl)
+        }
+        .alert("Could not save your settings", isPresented: self.$saveFailed) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Your selection is still here. Tap Enter the Runes to try again.")
         }
     }
 
@@ -363,18 +369,24 @@ struct OnboardingView: View {
         }
     }
 
-    // MARK: - Persistence
+}
 
+// MARK: - Persistence
+
+extension OnboardingView {
     private static let logger = Logger(subsystem: AppConstants.loggingSubsystem, category: "Onboarding")
 
     private func savePreferencesAndFinish() {
         do {
-            let script = self.selectedScript ?? .elder
-            try self.preferencesRepository.apply([.script(script)])
+            try self.finish(script: self.selectedScript ?? .elder, repository: self.preferencesRepository)
         } catch {
+            self.saveFailed = true
             Self.logger.error("Failed to save onboarding preferences: \(error.localizedDescription)")
         }
+    }
 
+    func finish(script: RunicScript, repository: any UserPreferencesRepository) throws {
+        try repository.apply([.script(script)])
         self.onComplete()
     }
 }
