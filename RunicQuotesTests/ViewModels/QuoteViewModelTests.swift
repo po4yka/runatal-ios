@@ -5,6 +5,7 @@
 //  Created by Claude on 30.10.25.
 //
 
+import Foundation
 @testable import RunicQuotes
 import SwiftData
 import Testing
@@ -342,6 +343,76 @@ struct QuoteViewModelTests {
                 preferencesRepository: SwiftDataUserPreferencesRepository(modelContext: context),
             ),
             context,
+        )
+    }
+}
+
+@MainActor
+@Suite(.serialized, .tags(.viewModel))
+struct DailyReadingTests {
+    private final class Clock {
+        var date = Date(timeIntervalSince1970: 1_700_000_000)
+
+        func advanceDay() throws {
+            self.date = try #require(Calendar.current.date(byAdding: .day, value: 1, to: self.date))
+        }
+    }
+
+    @Test
+    func dailySelectionAdvancesWhileVisibleAndOnReturn() async throws {
+        let clock = Clock()
+        let model = try self.makeModel(clock)
+        model.onAppear()
+        #expect(await TestSupport.eventually { !model.state.isLoading })
+        let first = try #require(model.state.currentQuoteID)
+        model.onCalendarDayChanged()
+        #expect(!model.state.isLoading)
+        model.onToggleSaveTapped()
+        #expect(await TestSupport.eventually { model.state.isCurrentQuoteSaved && !model.state.isLoading })
+        try clock.advanceDay()
+        model.onCalendarDayChanged()
+        #expect(await TestSupport.eventually { !model.state.isLoading })
+        let second = try #require(model.state.currentQuoteID)
+        #expect(first != second)
+        let quotes = model.cachedQuotes
+        #expect(second == quotes[AppConstants.dailyQuoteIndex(for: clock.date, totalQuotes: quotes.count)].id)
+        model.onDisappear()
+        try clock.advanceDay()
+        model.onCalendarDayChanged()
+        #expect(!model.state.isLoading)
+        model.onAppear()
+        #expect(await TestSupport.eventually { !model.state.isLoading })
+        #expect(model.state.currentQuoteID == quotes[AppConstants.dailyQuoteIndex(for: clock.date, totalQuotes: quotes.count)].id)
+    }
+
+    @Test
+    func manualAndExplicitWidgetSelectionsSurviveMidnight() async throws {
+        let clock = Clock()
+        let model = try self.makeModel(clock)
+        model.onNextQuoteTapped()
+        #expect(await TestSupport.eventually { !model.state.isLoading })
+        let id = try #require(model.state.currentQuoteID)
+        try clock.advanceDay()
+        model.onCalendarDayChanged()
+        #expect(!model.state.isLoading)
+        #expect(model.state.currentQuoteID == id)
+        let target = try #require(model.cachedQuotes.first { $0.id != id })
+        model.onOpenQuoteDeepLink(quoteID: target.id, scriptRaw: nil, modeRaw: WidgetMode.daily.rawValue, collectionRaw: nil)
+        #expect(await TestSupport.eventually { model.state.currentQuoteID == target.id && !model.state.isLoading })
+        try clock.advanceDay()
+        model.onCalendarDayChanged()
+        #expect(!model.state.isLoading)
+        #expect(model.state.currentQuoteID == target.id)
+    }
+
+    private func makeModel(_ clock: Clock) throws -> QuoteViewModel {
+        let context = try TestSupport.makeModelContext()
+        _ = try TestSupport.makeSeededRepository(in: context)
+        return QuoteViewModel(
+            quoteProvider: QuoteProvider(modelContainer: context.container),
+            translationProvider: TranslationProvider(modelContainer: context.container),
+            preferencesRepository: SwiftDataUserPreferencesRepository(modelContext: context),
+            now: { clock.date },
         )
     }
 }

@@ -99,6 +99,8 @@ final class QuoteViewModel: ObservableObject {
     var cachedQuotes: [QuoteRecord] = []
     private var acceptsPassiveLoads = true
     private var desiredSelection: Selection = .daily
+    private let now: () -> Date
+    private var dailySelectionDate: Date?
     private var desiredMode: WidgetMode = .daily
     private var loadGeneration = 0
     private var loadTask: Task<Void, Never>?
@@ -111,7 +113,9 @@ final class QuoteViewModel: ObservableObject {
         quoteProvider: any QuoteReading,
         translationProvider: any QuoteTranslationReading,
         preferencesRepository: any UserPreferencesRepository,
+        now: @escaping () -> Date = Date.init,
     ) {
+        self.now = now
         self.quoteProvider = quoteProvider
         self.translationProvider = translationProvider
         self.preferencesRepository = preferencesRepository
@@ -121,7 +125,12 @@ final class QuoteViewModel: ObservableObject {
 
     func onAppear() {
         self.acceptsPassiveLoads = true
-        self.beginLoad(selection: self.desiredSelection)
+        self.beginLoad(selection: self.retainedSelection)
+    }
+
+    func onCalendarDayChanged() {
+        guard self.acceptsPassiveLoads, self.needsDailyRefresh else { return }
+        self.refresh()
     }
 
     func onDisappear() {
@@ -218,8 +227,13 @@ final class QuoteViewModel: ObservableObject {
         case focus(UUID)
     }
 
+    private var needsDailyRefresh: Bool {
+        guard let date = self.dailySelectionDate else { return false }
+        return !Calendar.current.isDate(date, inSameDayAs: self.now())
+    }
+
     private var retainedSelection: Selection {
-        self.desiredSelection
+        self.needsDailyRefresh ? .daily : self.desiredSelection
     }
 
     private func selection(for mode: WidgetMode) -> Selection {
@@ -227,6 +241,11 @@ final class QuoteViewModel: ObservableObject {
     }
 
     private func beginLoad(selection: Selection, mode: WidgetMode? = nil) {
+        switch selection {
+        case .daily: self.dailySelectionDate = self.now()
+        case .random, .focus: self.dailySelectionDate = nil
+        case .retain: break
+        }
         self.desiredSelection = selection
         if let mode {
             self.desiredMode = mode
@@ -359,7 +378,9 @@ final class QuoteViewModel: ObservableObject {
             return false
         }
     }
+}
 
+private extension QuoteViewModel {
     private func parseScript(from rawValue: String?) -> RunicScript? {
         guard let rawValue else { return nil }
         let normalized = rawValue.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -397,7 +418,7 @@ final class QuoteViewModel: ObservableObject {
     private func selectQuote(from quotes: [QuoteRecord], mode: WidgetMode) -> QuoteRecord {
         switch mode {
         case .daily:
-            let index = AppConstants.dailyQuoteIndex(totalQuotes: quotes.count)
+            let index = AppConstants.dailyQuoteIndex(for: self.dailySelectionDate ?? self.now(), totalQuotes: quotes.count)
             return quotes[index]
         case .random:
             let randomIndex = Int.random(in: 0 ..< quotes.count)
@@ -427,9 +448,6 @@ final class QuoteViewModel: ObservableObject {
         }
     }
 
-}
-
-private extension QuoteViewModel {
     private func selectedQuote(_ selection: Selection, allQuotes: [QuoteRecord], collection: inout QuoteCollection, mode: WidgetMode) throws -> QuoteRecord {
         let filtered = self.quotes(for: collection, within: allQuotes)
         switch selection {
@@ -452,7 +470,6 @@ private extension QuoteViewModel {
         guard !quotes.isEmpty else { throw QuoteViewModelError.emptyCollection(collection) }
         return self.selectQuote(from: quotes, mode: mode)
     }
-
 }
 
 enum QuoteViewModelError: LocalizedError {

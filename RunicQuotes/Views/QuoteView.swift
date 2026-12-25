@@ -28,6 +28,7 @@ struct QuoteView: View {
     @State private var isRouteConsumerReady = false
     @State private var isScriptMorphing = false
     @State private var showQuoteSource = false
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var scriptMorphTask: Task<Void, Never>?
     @State private var showShareView = false
@@ -77,6 +78,14 @@ struct QuoteView: View {
             }
             .onChange(of: self.viewModel.state.currentScript) { _, _ in
                 self.startScriptMorphTransition()
+            }
+            .onChange(of: self.scenePhase) { _, phase in
+                if phase == .active {
+                    self.viewModel.onCalendarDayChanged()
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
+                self.viewModel.onCalendarDayChanged()
             }
             .onReceive(NotificationCenter.default.publisher(for: .preferencesDidChange).receive(on: RunLoop.main)) { notification in
                 if let collection = notification.userInfo?["collection"] as? QuoteCollection {
