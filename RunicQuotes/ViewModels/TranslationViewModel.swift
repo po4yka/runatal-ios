@@ -40,6 +40,11 @@ struct TranslationUiState {
     var successMessage: String?
     var didSave = false
 
+    mutating func clearSaveConfirmation() {
+        self.didSave = false
+        self.successMessage = nil
+    }
+
     var remainingCharacters: Int {
         max(0, translationMaxInputLength - self.inputText.count)
     }
@@ -116,14 +121,12 @@ final class TranslationViewModel: ObservableObject {
     func updateInputText(_ text: String) {
         self.state.inputText = text
         self.state.errorMessage = nil
-        self.state.successMessage = nil
         self.rebuildPresentation()
     }
 
     func selectMode(_ mode: TranslationMode) {
         self.state.translationMode = mode
         self.state.errorMessage = nil
-        self.state.successMessage = nil
         self.rebuildPresentation()
     }
 
@@ -166,8 +169,7 @@ final class TranslationViewModel: ObservableObject {
         self.state.evidenceTier = nil
         self.state.derivationKind = nil
         self.state.errorMessage = nil
-        self.state.successMessage = nil
-        self.state.didSave = false
+        self.state.clearSaveConfirmation()
     }
 
     func toggleWordByWordMode() {
@@ -191,8 +193,7 @@ final class TranslationViewModel: ObservableObject {
 
         self.state.isSaving = true
         self.state.errorMessage = nil
-        self.state.successMessage = nil
-        self.state.didSave = false
+        self.state.clearSaveConfirmation()
 
         do {
             let savedQuote: QuoteRecord
@@ -256,6 +257,7 @@ final class TranslationViewModel: ObservableObject {
     }
 
     private func rebuildPresentation() {
+        self.state.clearSaveConfirmation()
         let input = self.state.inputText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !input.isEmpty, self.state.inputText.count <= translationMaxInputLength else {
             self.state.errorMessage = self.state.inputText.count > translationMaxInputLength ? TranslationInputError.textTooLong.localizedDescription : self.state.errorMessage

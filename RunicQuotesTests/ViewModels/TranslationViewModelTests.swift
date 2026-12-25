@@ -64,6 +64,34 @@ struct TranslationViewModelTests {
     }
 
     @Test
+    func changingTheTranslationRequestClearsSavedFeedback() throws {
+        let (viewModel, _) = try self.makeViewModel()
+        viewModel.onAppear()
+        viewModel.updateInputText("Wolf")
+        viewModel.selectMode(.translate)
+        viewModel.selectScript(.younger)
+        viewModel.selectFidelity(.strict)
+        viewModel.selectYoungerVariant(.longBranch)
+
+        let changes: [() -> Void] = [
+            { viewModel.selectYoungerVariant(.shortTwig) },
+            { viewModel.selectFidelity(.readable) },
+            { viewModel.selectScript(.elder) },
+            { viewModel.selectMode(.transliterate) },
+            { viewModel.updateInputText("King") },
+        ]
+        for change in changes {
+            try #require(viewModel.state.canSave)
+            viewModel.saveToLibrary()
+            try #require(viewModel.state.didSave)
+            #expect(viewModel.state.successMessage != nil)
+            change()
+            #expect(!viewModel.state.didSave)
+            #expect(viewModel.state.successMessage == nil)
+        }
+    }
+
+    @Test
     func setWordByWordEnabledUpdatesState() throws {
         let (viewModel, _) = try makeViewModel()
 
