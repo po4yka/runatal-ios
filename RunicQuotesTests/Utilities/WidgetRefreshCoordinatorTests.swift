@@ -13,6 +13,20 @@ import Testing
 @Suite(.serialized, .tags(.utility))
 struct WidgetRefreshCoordinatorTests {
     @Test
+    func translationOnlyUpdatesReloadAfterTheBurst() async {
+        let notifications = NotificationCenter()
+        let reloader = WidgetReloaderSpy()
+        let coordinator = WidgetRefreshCoordinator(reloader: reloader, notifications: notifications)
+        for _ in 0 ..< 12 {
+            notifications.post(name: .translationCacheUpdated, object: nil)
+        }
+        #expect(await TestSupport.eventually { reloader.count == 1 })
+        notifications.post(name: .translationCacheUpdated, object: nil, userInfo: ["quoteID": UUID()])
+        #expect(await TestSupport.eventually { reloader.count == 2 })
+        withExtendedLifetime(coordinator) {}
+    }
+
+    @Test
     func continuousSuccessfulStoreWritesCannotStarveTimelineInvalidation() async throws {
         let context = try TestSupport.makeModelContext()
         let repository = SwiftDataUserPreferencesRepository(modelContext: context)
