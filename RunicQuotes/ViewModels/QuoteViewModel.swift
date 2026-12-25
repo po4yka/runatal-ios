@@ -158,7 +158,9 @@ final class QuoteViewModel: ObservableObject {
             do {
                 _ = try await self.quoteProvider.moveQuote(id: id, to: collection)
                 if self.state.currentQuoteID == id { self.showQuote(withID: id) }
-            } catch { self.state.errorMessage = error.localizedDescription }
+            } catch {
+                if self.state.currentQuoteID == id { self.state.errorMessage = error.localizedDescription }
+            }
         }
     }
 
