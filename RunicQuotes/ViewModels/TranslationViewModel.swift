@@ -113,7 +113,6 @@ final class TranslationViewModel: ObservableObject {
 
     private let quoteRepository: QuoteRepository
     private let preferencesRepository: any UserPreferencesRepository
-    private var preferences = UserPreferencesSnapshot()
     private let translationService: HistoricalTranslationService
     private let logger = Logger(subsystem: AppConstants.loggingSubsystem, category: "Translation")
 
@@ -141,52 +140,54 @@ final class TranslationViewModel: ObservableObject {
     }
 
     func onAppear() {
-        let previousScript = self.state.selectedScript
-        self.loadPreferences()
-        if self.state.selectedScript != previousScript {
-            self.rebuildPresentation()
+        do {
+            let preferences = try self.preferencesRepository.snapshot()
+            let font = preferences.selectedFont.isCompatible(with: preferences.selectedScript)
+                ? preferences.selectedFont
+                : RunicFontConfiguration.recommendedFont(for: preferences.selectedScript)
+            if self.state.selectedScript != preferences.selectedScript {
+                self.updateReading {
+                    $0.selectedScript = preferences.selectedScript
+                    $0.selectedFont = font
+                }
+            } else if self.state.selectedFont != font {
+                self.state.selectedFont = font
+            }
+        } catch {
+            self.state.errorMessage = "Failed to load preferences: \(error.localizedDescription)"
         }
     }
 
     func updateInputText(_ text: String) {
-        self.state.inputText = text
-        self.state.errorMessage = nil
-        self.rebuildPresentation()
+        self.updateReading { $0.inputText = text }
     }
 
     func selectMode(_ mode: TranslationMode) {
-        self.state.translationMode = mode
-        self.state.errorMessage = nil
-        self.rebuildPresentation()
+        self.updateReading { $0.translationMode = mode }
     }
 
     func selectScript(_ script: RunicScript) {
-        self.state.selectedScript = script
-        if !self.state.selectedFont.isCompatible(with: script) {
-            self.state.selectedFont = RunicFontConfiguration.recommendedFont(for: script)
+        do {
+            let preferences = try self.preferencesRepository.apply([.script(script)])
+            self.updateReading {
+                $0.selectedScript = preferences.selectedScript
+                $0.selectedFont = preferences.selectedFont
+            }
+        } catch {
+            self.state.errorMessage = "Failed to save preferences: \(error.localizedDescription)"
         }
-        if !self.persistPreferences([.script(script)]) {
-            self.state.selectedScript = self.preferences.selectedScript
-        }
-        self.state.selectedFont = self.preferences.selectedFont
-        self.rebuildPresentation()
     }
 
     func selectFidelity(_ fidelity: TranslationFidelity) {
-        self.state.selectedFidelity = fidelity
-        self.rebuildPresentation()
+        self.updateReading { $0.selectedFidelity = fidelity }
     }
 
     func selectYoungerVariant(_ variant: YoungerFutharkVariant) {
-        self.state.selectedYoungerVariant = variant
-        self.rebuildPresentation()
+        self.updateReading { $0.selectedYoungerVariant = variant }
     }
 
     func clearInput() {
-        self.state.inputText = ""
-        self.state.clearReading()
-        self.state.errorMessage = nil
-        self.state.clearSaveConfirmation()
+        self.updateInputText("")
     }
 
     func toggleWordByWordMode() {
@@ -251,68 +252,51 @@ final class TranslationViewModel: ObservableObject {
         )
     }
 
-    private func loadPreferences() {
-        do {
-            self.preferences = try self.preferencesRepository.snapshot()
-            self.state.selectedScript = self.preferences.selectedScript
-            self.state.selectedFont = self.preferences.selectedFont.isCompatible(with: self.preferences.selectedScript)
-                ? self.preferences.selectedFont
-                : RunicFontConfiguration.recommendedFont(for: self.preferences.selectedScript)
-        } catch {
-            self.state.errorMessage = "Failed to load preferences: \(error.localizedDescription)"
-        }
-    }
-
-    private func persistPreferences(_ mutations: [UserPreferencesMutation]) -> Bool {
-        do {
-            self.preferences = try self.preferencesRepository.apply(mutations)
-            return true
-        } catch {
-            self.state.errorMessage = "Failed to save preferences: \(error.localizedDescription)"
-            return false
-        }
-    }
-
-    private func rebuildPresentation() {
-        self.state.clearSaveConfirmation()
-        let input = self.state.inputText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !input.isEmpty, self.state.inputText.count <= translationMaxInputLength else {
-            self.state.errorMessage = self.state.inputText.count > translationMaxInputLength ? TranslationInputError.textTooLong.localizedDescription : self.state.errorMessage
-            self.state.clearReading()
+    /// Observers must never see a new request with the previous passage or its evidence.
+    private func updateReading(_ change: (inout TranslationUiState) -> Void) {
+        var next = self.state
+        change(&next)
+        next.clearSaveConfirmation()
+        next.clearReading()
+        next.errorMessage = nil
+        defer { self.state = next }
+        guard next.inputText.count <= translationMaxInputLength else {
+            next.errorMessage = TranslationInputError.textTooLong.localizedDescription
             return
         }
+        let input = next.inputText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !input.isEmpty else { return }
 
-        switch self.state.translationMode {
+        switch next.translationMode {
         case .transliterate:
-            let result = RunicTransliterator.transliterate(input, to: self.state.selectedScript)
-            self.state.clearReading()
-            self.state.outputText = result.glyphOutput
-            self.state.userFacingWarnings = result.warnings
-            self.state.tokenBreakdown = self.buildTransliterationBreakdown(for: input, script: self.state.selectedScript)
+            let result = RunicTransliterator.transliterate(input, to: next.selectedScript)
+            next.outputText = result.glyphOutput
+            next.userFacingWarnings = result.warnings
+            next.tokenBreakdown = self.buildTransliterationBreakdown(for: input, script: next.selectedScript)
 
         case .translate:
             let result = self.translationService.translate(
                 text: input,
-                script: self.state.selectedScript,
-                fidelity: self.state.selectedFidelity,
-                youngerVariant: self.state.selectedYoungerVariant,
+                script: next.selectedScript,
+                fidelity: next.selectedFidelity,
+                youngerVariant: next.selectedYoungerVariant,
                 sourceLanguage: .english,
             )
-            self.state.outputText = result.glyphOutput
-            self.state.normalizedForm = result.normalizedForm.nilIfEmpty
-            self.state.diplomaticForm = result.diplomaticForm.nilIfEmpty
-            self.state.resolutionStatus = result.resolutionStatus
-            self.state.supportLevel = result.supportLevel
-            self.state.readingSource = RunicPresentationResolver.source(for: result.historicalStage)
-            self.state.evidenceTier = result.evidenceTier
-            self.state.derivationKind = result.derivationKind
-            self.state.notes = result.notes
-            self.state.provenance = result.provenance
-            self.state.tokenBreakdown = result.tokenBreakdown
-            self.state.unresolvedTokens = result.unresolvedTokens
-            self.state.attestationRefs = result.attestationRefs
-            self.state.inputLanguage = result.inputLanguage
-            self.state.userFacingWarnings = result.userFacingWarnings
+            next.outputText = result.glyphOutput
+            next.normalizedForm = result.normalizedForm.nilIfEmpty
+            next.diplomaticForm = result.diplomaticForm.nilIfEmpty
+            next.resolutionStatus = result.resolutionStatus
+            next.supportLevel = result.supportLevel
+            next.readingSource = RunicPresentationResolver.source(for: result.historicalStage)
+            next.evidenceTier = result.evidenceTier
+            next.derivationKind = result.derivationKind
+            next.notes = result.notes
+            next.provenance = result.provenance
+            next.tokenBreakdown = result.tokenBreakdown
+            next.unresolvedTokens = result.unresolvedTokens
+            next.attestationRefs = result.attestationRefs
+            next.inputLanguage = result.inputLanguage
+            next.userFacingWarnings = result.userFacingWarnings
         }
     }
 

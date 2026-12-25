@@ -5,6 +5,7 @@
 //  Created by Claude on 13.03.26.
 //
 
+import Combine
 @testable import RunicQuotes
 import SwiftData
 import Testing
@@ -12,6 +13,43 @@ import Testing
 @MainActor
 @Suite(.serialized, .tags(.viewModel))
 struct TranslationViewModelTests {
+    @Test
+    func failedScriptWriteKeepsTheDisplayedReading() {
+        let preferences = TestPreferencesRepository()
+        let model = TranslationViewModel(quoteRepository: TestQuoteRepository(), preferencesRepository: preferences)
+        model.onAppear()
+        model.updateInputText("Wolf")
+        let before = model.state
+        preferences.saveResult = .failure(TestError(message: "Write failed"))
+        model.selectScript(.cirth)
+        #expect(model.state.selectedScript == before.selectedScript)
+        #expect(model.state.selectedFont == before.selectedFont)
+        #expect(model.state.outputText == before.outputText)
+        #expect(model.state.errorMessage?.contains("Write failed") == true)
+    }
+
+    @Test
+    func studioPublishesTheInputAndItsEvidenceTogether() throws {
+        let (model, _) = try self.makeViewModel()
+        model.onAppear()
+        model.selectMode(.translate)
+        model.updateInputText("Wolf")
+        try #require(!model.state.outputText.isEmpty)
+        var snapshots: [TranslationUiState] = []
+        let observer = model.$state.dropFirst().sink { snapshots.append($0) }
+        defer { observer.cancel() }
+        model.updateInputText(String(repeating: "x", count: AppConstants.maxTranslationInputLength + 1))
+        #expect(snapshots.count == 1)
+        let invalid = try #require(snapshots.first)
+        #expect(invalid.errorMessage != nil)
+        #expect(!invalid.canSave)
+        #expect(invalid.outputText.isEmpty)
+        #expect(invalid.provenance.isEmpty)
+        #expect(invalid.evidenceTier == nil)
+        model.clearInput()
+        #expect(model.state.errorMessage == nil)
+    }
+
     @Test
     func unavailableSelectedScriptCannotSaveAnotherScriptsAvailableResult() throws {
         let (viewModel, context) = try self.makeViewModel()
