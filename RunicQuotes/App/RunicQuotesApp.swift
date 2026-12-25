@@ -250,11 +250,6 @@ struct MainTabView: View {
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
-        .searchable(
-            text: self.$searchCoordinator.query,
-            isPresented: self.$searchCoordinator.isPresented,
-            prompt: "Quotes, authors, themes...",
-        )
         .onReceive(NotificationCenter.default.publisher(for: .switchToTab)) { notification in
             if let tab = notification.userInfo?["tab"] as? AppTab {
                 if tab == .home {
@@ -310,7 +305,13 @@ struct MainTabView: View {
         case .collections:
             NavigationStack { CollectionsView() }
         case .search:
+            // Keep the search field in this tab. On the TabView, its presentation state rebuilds all tabs in a loop on iOS 27.3.
             NavigationStack { self.searchView }
+                .searchable(
+                    text: self.$searchCoordinator.query,
+                    isPresented: self.$searchCoordinator.isPresented,
+                    prompt: "Quotes, authors, themes...",
+                )
         case .saved:
             NavigationStack { self.savedView }
         case .settings:

@@ -88,12 +88,6 @@ struct SearchView: View {
         .onReceive(NotificationCenter.default.publisher(for: .libraryDidChange).receive(on: RunLoop.main)) { _ in
             self.viewModel.onAppear()
         }
-        .onAppear {
-            self.searchCoordinator.isPresented = true
-        }
-        .onDisappear {
-            self.searchCoordinator.isPresented = false
-        }
         .onChange(of: self.searchCoordinator.query) { _, newValue in
             self.viewModel.updateSearchText(newValue)
         }
