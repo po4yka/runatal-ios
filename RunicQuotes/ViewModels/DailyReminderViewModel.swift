@@ -14,13 +14,20 @@ final class DailyReminderViewModel: ObservableObject {
     private let client: any DailyReminderClient
     private let preferencesRepository: any UserPreferencesRepository
 
-    init(client: any DailyReminderClient, preferencesRepository: any UserPreferencesRepository) {
+    private let canManageReminders: Bool
+
+    init(
+        client: any DailyReminderClient,
+        preferencesRepository: any UserPreferencesRepository,
+        canManageReminders: Bool = true,
+    ) {
+        self.canManageReminders = canManageReminders
         self.client = client
         self.preferencesRepository = preferencesRepository
     }
 
     func onAppear() async {
-        guard !self.state.isWorking else { return }
+        guard self.canManageReminders, !self.state.isWorking else { return }
         self.state.isWorking = true
         defer { self.state.isWorking = false }
         self.state.errorMessage = nil
@@ -58,7 +65,7 @@ final class DailyReminderViewModel: ObservableObject {
     }
 
     private func update(enabled: Bool, time: DailyReminderTime) async -> Bool {
-        guard !self.state.isWorking else { return false }
+        guard self.canManageReminders, !self.state.isWorking else { return false }
         self.state.isWorking = true
         self.state.errorMessage = nil
         defer { self.state.isWorking = false }

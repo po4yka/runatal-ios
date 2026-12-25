@@ -14,6 +14,19 @@ import UserNotifications
 @Suite(.serialized, .tags(.viewModel))
 struct DailyReminderViewModelTests {
     @Test
+    func temporaryPreferencesNeverChangeScheduledReminders() async {
+        let client = ReminderClientSpy()
+        let repository = ReminderPreferencesSpy()
+        let model = DailyReminderViewModel(client: client, preferencesRepository: repository, canManageReminders: false)
+        await model.onAppear()
+        #expect(await !model.setEnabled(true))
+        #expect(await !model.setEnabled(false))
+        #expect(client.cancelCount == 0)
+        #expect(client.scheduledTimes.isEmpty)
+        #expect(!repository.value.dailyReminderEnabled)
+    }
+
+    @Test
     func enablingRequiresAcceptedRequestAndPersistedPreference() async throws {
         let context = try TestSupport.makeModelContext()
         let repository = SwiftDataUserPreferencesRepository(modelContext: context)

@@ -31,7 +31,13 @@ final class AppRootComponent: BootstrapComponent {
     }
 
     var dailyReminderViewModel: DailyReminderViewModel {
-        shared { DailyReminderViewModel(client: SystemDailyReminderClient(), preferencesRepository: self.preferencesRepository) }
+        shared {
+            DailyReminderViewModel(
+                client: SystemDailyReminderClient(),
+                preferencesRepository: self.preferencesRepository,
+                canManageReminders: !self.modelContainer.configurations.contains(where: \.isStoredInMemoryOnly),
+            )
+        }
     }
 
     var dailyReminderNotificationDelegate: DailyReminderNotificationDelegate {
