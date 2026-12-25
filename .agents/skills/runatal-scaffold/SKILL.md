@@ -1,227 +1,182 @@
 ---
 name: runatal-scaffold
-description: >
-  Use when creating a new screen, component, or feature module in RunicQuotes.
-  Scaffolds Model, ViewModel, View, and Test files following project conventions.
-  Don't use for modifying existing files.
+description: Use when adding a new screen or feature module to RunicQuotes. Creates the ViewModel, View, DI component and tests. Not for changes to existing files.
 disable-model-invocation: true
 ---
 
-# Scaffold New Feature
+# Scaffold a feature
 
-Generate files for a new RunicQuotes feature following exact project conventions.
+The Archive feature is the reference: `ArchiveViewModel`, `ArchiveView`, `ArchiveFeatureComponent`, `ArchiveViewModelTests`. If a template below differs from it, follow the code and correct the template.
 
-## What to Generate
+Replace `<Name>` with the feature name. Inject only what the feature needs: `QuoteProvider`, `TranslationProvider`, `any UserPreferencesRepository` or `any QuoteRepository`. The templates use `QuoteProvider`.
 
-Given a feature name (e.g., `Bookmark`), create these files:
-
-### 1. Enum Model — `RunicQuotes/Models/Enums/<Name>.swift`
+## 1. ViewModel: `RunicQuotes/ViewModels/<Name>ViewModel.swift`
 
 ```swift
-//
-//  <Name>.swift
-//  RunicQuotes
-//
-
+import Combine
 import Foundation
 
-/// <Description>
-enum <Name>: String, Codable, CaseIterable, Identifiable, Sendable {
-    case <value1> = "<Display 1>"
-    case <value2> = "<Display 2>"
-
-    var id: String { rawValue }
-
-    var displayName: String { rawValue }
-}
-```
-
-### 2. ViewModel — `RunicQuotes/ViewModels/<Name>ViewModel.swift`
-
-```swift
-//
-//  <Name>ViewModel.swift
-//  RunicQuotes
-//
-
-import Foundation
-import SwiftUI
-import SwiftData
-
-/// UI state for the <name> view
-struct <Name>UiState: Sendable {
-    var isLoading: Bool = true
-    var errorMessage: String?
-}
-
-/// ViewModel for <name> screen
+/// ViewModel for the <name> screen.
 @MainActor
 final class <Name>ViewModel: ObservableObject {
-    // MARK: - Published State
+    // MARK: - State
 
-    @Published private(set) var state = <Name>UiState()
+    struct State {
+        var quotes: [QuoteRecord] = []
+        var isLoading = true
+        var errorMessage: String?
+    }
+
+    @Published private(set) var state = State()
 
     // MARK: - Dependencies
 
-    private var modelContext: ModelContext
+    private let quoteProvider: QuoteProvider
 
     // MARK: - Initialization
 
-    init(modelContext: ModelContext) {
-        self.modelContext = modelContext
+    init(quoteProvider: QuoteProvider) {
+        self.quoteProvider = quoteProvider
     }
 
     // MARK: - Public API
 
     func onAppear() {
-        Task {
-            await load()
-        }
+        Task { await self.load() }
     }
 
     // MARK: - Private
 
     private func load() async {
-        state.isLoading = false
+        self.state.isLoading = true
+        self.state.errorMessage = nil
+        defer { self.state.isLoading = false }
+        do {
+            self.state.quotes = try await self.quoteProvider.readingLibraryQuotes()
+        } catch {
+            self.state.errorMessage = "Failed to load quotes: \(error.localizedDescription)"
+        }
     }
+}
 
-    // MARK: - Preview Support
+// MARK: - Preview Helper
 
+extension <Name>ViewModel {
     static func preview() -> <Name>ViewModel {
         let container = ModelContainerHelper.createPlaceholderContainer()
-        return <Name>ViewModel(modelContext: ModelContext(container))
+        return <Name>ViewModel(quoteProvider: QuoteProvider(modelContainer: container))
     }
 }
 ```
 
-### 3. View — `RunicQuotes/Views/<Name>View.swift`
+## 2. View: `RunicQuotes/Views/<Name>View.swift`
 
 ```swift
-//
-//  <Name>View.swift
-//  RunicQuotes
-//
-
 import SwiftUI
-import SwiftData
 
-/// <Description> view
+/// Displays the <name> screen.
 struct <Name>View: View {
-    // MARK: - Properties
-
     @StateObject private var viewModel: <Name>ViewModel
-    @Environment(\.modelContext) private var modelContext
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.runicTheme) private var runicTheme
+
+    private var palette: AppThemePalette {
+        .themed(self.runicTheme, for: self.colorScheme)
+    }
 
     // MARK: - Initialization
 
-    init() {
-        let placeholderContainer = ModelContainerHelper.createPlaceholderContainer()
-        _viewModel = StateObject(wrappedValue: <Name>ViewModel(
-            modelContext: ModelContext(placeholderContainer)
-        ))
+    init(viewModel: <Name>ViewModel) {
+        _viewModel = StateObject(wrappedValue: viewModel)
     }
 
     // MARK: - Body
 
     var body: some View {
-        GlassCard {
-            if viewModel.state.isLoading {
+        LiquidListScaffold(palette: self.palette) {
+            if let error = self.viewModel.state.errorMessage {
+                Text(error).foregroundStyle(self.palette.error)
+            }
+            if self.viewModel.state.isLoading {
                 ProgressView()
             } else {
-                contentView
+                ForEach(self.viewModel.state.quotes, id: \.id) { quote in
+                    Text(quote.textLatin).foregroundStyle(self.palette.primaryText)
+                }
             }
         }
-        .task {
-            viewModel.configureIfNeeded(modelContext: modelContext)
-            viewModel.onAppear()
-        }
-    }
-
-    // MARK: - Subviews
-
-    private var contentView: some View {
-        Text("<Name>")
+        .navigationTitle("<Name>")
+        .task { self.viewModel.onAppear() }
     }
 }
 
 #Preview {
-    <Name>View()
+    NavigationStack {
+        <Name>View(viewModel: .preview())
+    }
 }
 ```
 
-### 4. Test — `RunicQuotesTests/ViewModels/<Name>ViewModelTests.swift`
+`LiquidListScaffold` is for lists. For other screens, see `LiquidContentScaffold`.
+
+## 3. DI component: `RunicQuotes/DI/App/<Name>FeatureComponent.swift`
 
 ```swift
-//
-//  <Name>ViewModelTests.swift
-//  RunicQuotesTests
-//
+import NeedleFoundation
 
-import XCTest
-import SwiftData
-@testable import RunicQuotes
+protocol <Name>FeatureDependency: Dependency {}
 
-final class <Name>ViewModelTests: XCTestCase {
-    // MARK: - Initialization
+@MainActor
+final class <Name>FeatureComponent: Component<<Name>FeatureDependency> {
+    private let quoteProvider: QuoteProvider
 
-    @MainActor
-    func testInitialStateIsLoading() throws {
-        let viewModel = try makeViewModel()
-        XCTAssertTrue(viewModel.state.isLoading)
+    init(parent: Scope, quoteProvider: QuoteProvider) {
+        self.quoteProvider = quoteProvider
+        super.init(parent: parent)
     }
 
-    // MARK: - Loading
-
-    @MainActor
-    func testOnAppearCompletesLoading() throws {
-        let viewModel = try makeViewModel()
-        viewModel.onAppear()
-
-        await waitUntil("loading completes") {
-            !viewModel.state.isLoading
-        }
+    var viewModel: <Name>ViewModel {
+        <Name>ViewModel(quoteProvider: self.quoteProvider)
     }
 
-    // MARK: - Helpers
-
-    @MainActor
-    private func makeViewModel(seedData: Bool = true) throws -> <Name>ViewModel {
-        let schema = Schema([Quote.self, UserPreferences.self])
-        let config = ModelConfiguration(isStoredInMemoryOnly: true)
-        let modelContainer = try ModelContainer(for: schema, configurations: config)
-        let modelContext = ModelContext(modelContainer)
-
-        if seedData {
-            let repository = SwiftDataQuoteRepository(modelContext: modelContext)
-            try repository.seedIfNeeded()
-        }
-
-        return <Name>ViewModel(modelContext: modelContext)
-    }
-
-    @MainActor
-    private func waitUntil(
-        _ description: String,
-        timeoutNanoseconds: UInt64 = 2_000_000_000,
-        pollIntervalNanoseconds: UInt64 = 25_000_000,
-        condition: () -> Bool
-    ) async {
-        let deadline = DispatchTime.now().uptimeNanoseconds + timeoutNanoseconds
-        while DispatchTime.now().uptimeNanoseconds < deadline {
-            if condition() { return }
-            try? await Task.sleep(nanoseconds: pollIntervalNanoseconds)
-        }
-        XCTFail("Timed out waiting for condition: \(description)")
+    func view() -> <Name>View {
+        <Name>View(viewModel: self.viewModel)
     }
 }
 ```
 
-## Checklist
+Create the component in `AppRootComponent`. If another feature opens the screen, add a builder to `FeatureBuilders.swift`, as `ArchiveViewBuilder` does.
 
-After scaffolding, verify:
-- [ ] All files use correct file header (filename, target)
-- [ ] ViewModel is `@MainActor final class` with Sendable state struct
-- [ ] View uses `@StateObject` + placeholder init pattern
-- [ ] Test uses in-memory `ModelContainer` and `@MainActor`
-- [ ] File paths match project directory conventions
-- [ ] `swift build` succeeds
+## 4. Tests: `RunicQuotesTests/ViewModels/<Name>ViewModelTests.swift`
+
+```swift
+@testable import RunicQuotes
+import Testing
+
+@MainActor
+@Suite(.serialized, .tags(.viewModel))
+struct <Name>ViewModelTests {
+    @Test
+    func onAppearLoadsQuotes() async throws {
+        let repository = TestQuoteRepository()
+        let record = TestSupport.makeQuoteRecord()
+        repository.quoteByID = [record.id: record]
+        let viewModel = try <Name>ViewModel(quoteProvider: QuoteProvider(
+            modelContainer: TestSupport.makeModelContainer(),
+            repositoryFactory: { _ in repository },
+        ))
+
+        viewModel.onAppear()
+
+        #expect(await TestSupport.eventually { !viewModel.state.isLoading })
+        #expect(viewModel.state.quotes.map(\.id) == [record.id])
+    }
+}
+```
+
+## Done when
+
+- The screen opens from the app through its DI component.
+- `./scripts/generate-needle.sh` and `xcodegen generate` were run, and their output is part of the change.
+- `swiftformat <new files>` was run (it writes the file header), and `swiftlint lint --strict` passes.
+- `swift test --filter <Name>ViewModelTests` passes, and the `RunicQuotes` scheme builds.

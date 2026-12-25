@@ -1,0 +1,7 @@
+interface:
+  display_name: "App Store Screenshots"
+  short_description: "Creates App Store screenshots for Runic Quotes."
+  default_prompt: "Use $app-store-screenshots to create the store screenshots."
+
+policy:
+  allow_implicit_invocation: true

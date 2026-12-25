@@ -1,124 +1,64 @@
 ---
 name: runatal-test-gen
-description: >
-  Use when the user asks to add tests for a ViewModel, repository, or data type
-  in RunicQuotes. Generates unit tests following established patterns from
-  QuoteViewModelTests.swift. Don't use for UI tests or widget tests.
+description: Use when adding unit tests for a ViewModel, repository, provider or data type in RunicQuotes. Not for UI tests or widget tests.
 disable-model-invocation: true
 ---
 
-# Generate Unit Tests
+# Generate unit tests
 
-Generate tests for existing RunicQuotes types matching the project's established patterns.
+Before you write a test, read the initializer and the public methods of the type, and the nearest existing suite in `RunicQuotesTests/`.
 
-## Test File Template
+## Template
 
 ```swift
-//
-//  <Type>Tests.swift
-//  RunicQuotesTests
-//
-
-import XCTest
-import SwiftData
+import Foundation
 @testable import RunicQuotes
+import Testing
 
-final class <Type>Tests: XCTestCase {
-    // MARK: - Initialization
+@MainActor
+@Suite(.serialized, .tags(.viewModel))
+struct QuoteViewModelScriptTests {
+    @Test
+    func scriptChangeUpdatesState() async throws {
+        let viewModel = try makeViewModel()
+        viewModel.onAppear()
+        #expect(await TestSupport.eventually { !viewModel.state.isLoading })
 
-    // MARK: - <Behavior Group>
+        viewModel.onScriptChanged(.younger)
+
+        #expect(await TestSupport.eventually {
+            viewModel.state.currentScript == .younger && !viewModel.state.isLoading
+        })
+    }
 
     // MARK: - Helpers
 
-    @MainActor
-    private func makeViewModel(seedData: Bool = true) throws -> <Type> {
-        let schema = Schema([Quote.self, UserPreferences.self])
-        let config = ModelConfiguration(isStoredInMemoryOnly: true)
-        let modelContainer = try ModelContainer(for: schema, configurations: config)
-        let modelContext = ModelContext(modelContainer)
-
-        if seedData {
-            let repository = SwiftDataQuoteRepository(modelContext: modelContext)
-            try repository.seedIfNeeded()
-        }
-
-        return <Type>(modelContext: modelContext)
-    }
-
-    @MainActor
-    private func waitUntil(
-        _ description: String,
-        timeoutNanoseconds: UInt64 = 2_000_000_000,
-        pollIntervalNanoseconds: UInt64 = 25_000_000,
-        condition: () -> Bool
-    ) async {
-        let deadline = DispatchTime.now().uptimeNanoseconds + timeoutNanoseconds
-        while DispatchTime.now().uptimeNanoseconds < deadline {
-            if condition() { return }
-            try? await Task.sleep(nanoseconds: pollIntervalNanoseconds)
-        }
-        XCTFail("Timed out waiting for condition: \(description)")
+    private func makeViewModel() throws -> QuoteViewModel {
+        let context = try TestSupport.makeModelContext()
+        _ = try TestSupport.makeSeededRepository(in: context)
+        return QuoteViewModel(
+            quoteProvider: QuoteProvider(modelContainer: context.container),
+            translationProvider: TranslationProvider(modelContainer: context.container),
+            preferencesRepository: SwiftDataUserPreferencesRepository(modelContext: context),
+        )
     }
 }
 ```
 
-## Conventions
+## Rules
 
-| Rule | Pattern |
-|------|---------|
-| **Naming** | `test<Behavior><Expected>` (e.g., `testOnAppearLoadsQuote`) |
-| **MARK sections** | Initialization, Loading, behavior groups, Helpers |
-| **Actor isolation** | `@MainActor` on all methods touching ViewModel/ModelContext |
-| **Container** | In-memory `ModelContainer` via `makeViewModel` factory |
-| **Async polling** | `waitUntil` helper for async state changes |
-| **File path** | Mirrors source: `ViewModels/FooVM.swift` -> `RunicQuotesTests/ViewModels/FooVMTests.swift` |
-| **Imports** | `import XCTest`, `import SwiftData`, `@testable import RunicQuotes` |
+- Use Swift Testing. Use XCTest only for UI tests and `measure` performance tests, and keep the framework of an existing file.
+- Name a `@Test` function for its behavior, without a `test` prefix.
+- Select the tag from `TestSupport/TestTags.swift`. Repository and ViewModel suites are `.serialized`.
+- Get containers and seeded data from `TestSupport`. Do not write a local `Schema`.
+- Poll asynchronous state with `TestSupport.eventually`.
+- For error paths and exact inputs, use the doubles in `TestSupport/TestDoubles.swift`. `QuoteProvider` takes one through `repositoryFactory:`.
+- Put the file where the "Tests" section of `AGENTS.md` says.
 
-## What to Test
+Test the behavior that can break: loading, the effect of each public method, error and empty states, and persistence. Do not test raw values or `allCases.count` alone, unless the value is persisted or is part of a contract.
 
-For **ViewModels**:
-- Initial state values (isLoading, defaults)
-- `onAppear()` loads data and updates state
-- Each public method's effect on state
-- Error paths (empty data, missing preferences)
-- Script/font/collection switching
+## Done when
 
-For **Repositories**:
-- `seedIfNeeded()` populates data
-- CRUD operations
-- Query filtering by collection/script
-
-For **Data types** (enums, DTOs):
-- All cases exist and have expected raw values
-- `Codable` round-trip encoding/decoding
-- Computed properties return expected values
-- `CaseIterable.allCases` count
-
-## Example: Testing a ViewModel Method
-
-```swift
-@MainActor
-func testChangeScriptUpdatesState() throws {
-    let viewModel = try makeViewModel()
-    viewModel.onAppear()
-
-    await waitUntil("initial load") {
-        !viewModel.state.isLoading
-    }
-
-    viewModel.changeScript(.younger)
-
-    XCTAssertEqual(viewModel.state.currentScript, .younger)
-    XCTAssertFalse(viewModel.state.runicText.isEmpty, "Should re-transliterate")
-}
-```
-
-## Checklist
-
-After generating tests:
-- [ ] All test methods are `@MainActor` if they touch ViewModel/ModelContext
-- [ ] `makeViewModel` factory uses in-memory container
-- [ ] `waitUntil` helper is present for async tests
-- [ ] Test file path mirrors source path
-- [ ] `swift test` passes
-- [ ] No strict concurrency warnings
+- `swift test --filter <SuiteName>` passes.
+- `swiftformat <new files>` was run (it writes the file header), and `swiftlint lint --strict` passes.
+- `xcodegen generate` was run for the new file.

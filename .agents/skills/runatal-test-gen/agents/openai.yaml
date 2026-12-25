@@ -4,4 +4,4 @@ interface:
   default_prompt: "Use $runatal-test-gen to generate tests for a type."
 
 policy:
-  allow_implicit_invocation: true
+  allow_implicit_invocation: false

@@ -13,6 +13,10 @@
     "runatal-test-gen": {
       "source": "local",
       "sourceType": "local"
+    },
+    "app-store-screenshots": {
+      "source": "local",
+      "sourceType": "local"
     }
   }
 }
