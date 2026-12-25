@@ -54,7 +54,7 @@ Stable ids are required because the app persists provenance and uses `referenceI
 Validation in this repo is enforced by the export workflow plus Swift test coverage. The curation policy fails when:
 
 - a required file is missing
-- ids are duplicated
+- ids or lowercased English lookup keys in the same lexicon are duplicated
 - a `sourceId` is unknown
 - a strict lexical entry has no citation
 - a strict lexical entry is not in a strict inventory
@@ -79,6 +79,10 @@ The Android mirror can enforce equivalent checks in its own build pipeline after
 - a curated phrase template
 - an attested short form
 - a cited lexical entry used in token composition
+
+Each translated word in a runtime composition needs a cited lexical or grammar source. A bare preposition mapping can supply only a readable or decorative approximation. Cited inflections and dictionary forms remain available in strict mode. Literal numbers and punctuation do not require citations.
+
+Strict templates and eligible gold examples require known references to their curated source. A project-authored reconstruction must have an approved inventory and its own reference. It does not establish historical attestation.
 
 If those conditions are not met, the engine must return `UNAVAILABLE`.
 

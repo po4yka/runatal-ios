@@ -72,6 +72,28 @@ final class StrictTranslationDatasetTests: XCTestCase {
         XCTAssertThrowsError(try AssetTranslationDatasetProvider(resourceDirectory: directory))
     }
 
+    func testStrictTemplatesAndGoldResultsRejectMissingEvidence() throws {
+        let mutations: [String: (String, Any)] = [
+            "younger_phrase_templates.json": ("inventory", "READABLE_PARAPHRASE"),
+            "elder_attested_forms.json": ("referenceIds", [String]()),
+            "gold_examples.json": ("provenance", [String]()),
+            "old_norse_lexicon.json": ("citations", ["  "]),
+        ]
+        for (name, mutation) in mutations {
+            let (field, value) = mutation
+            let directory = try self.copyDataset()
+            defer { try? FileManager.default.removeItem(at: directory) }
+            let url = directory.appendingPathComponent(name)
+            let rows = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url), options: [.mutableContainers]) as? NSMutableArray)
+            let row = try XCTUnwrap(rows.firstObject as? NSMutableDictionary)
+            let results = row["results"] as? NSMutableArray
+            let record = results?.firstObject as? NSMutableDictionary ?? row
+            record[field] = value
+            try JSONSerialization.data(withJSONObject: rows).write(to: url)
+            XCTAssertThrowsError(try AssetTranslationDatasetProvider(resourceDirectory: directory), field)
+        }
+    }
+
     func testDuplicateEnglishKeysRejectBothLexiconsBeforeEngineCreation() throws {
         for name in ["old_norse_lexicon.json", "proto_norse_lexicon.json"] {
             let directory = try self.copyDataset()

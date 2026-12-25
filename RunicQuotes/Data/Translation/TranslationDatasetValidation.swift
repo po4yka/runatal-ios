@@ -91,6 +91,11 @@ extension AssetTranslationDatasetProvider {
         let templates = self.youngerPhraseTemplates() + self.elderAttestedForms()
         try self.requireUnique(templates.map(\.id))
         for template in templates {
+            if template.fidelity == TranslationFidelity.strict.rawValue {
+                guard template.inventory.isStrictEligible, !template.referenceIDs.isEmpty,
+                      !template.tokenBreakdown.isEmpty, template.tokenBreakdown.allSatisfy({ !$0.referenceIDs.isEmpty })
+                else { throw TranslationDatasetError.invalidMetadata("Strict template lacks eligible evidence") }
+            }
             try self.requireReferences(template.referenceIDs, known: referenceIDs)
             for token in template.tokenBreakdown {
                 try self.requireReferences(token.referenceIDs, known: referenceIDs)
@@ -103,6 +108,11 @@ extension AssetTranslationDatasetProvider {
         for example in self.goldExamples() {
             guard !example.results.isEmpty, !(example.regressionID ?? "").isEmpty else { throw TranslationDatasetError.invalidMetadata("Empty gold example") }
             for result in example.results {
+                if result.fidelity == TranslationFidelity.strict.rawValue, result.inventory.isStrictEligible {
+                    guard !result.provenance.isEmpty, !result.attestationRefs.isEmpty,
+                          result.tokenBreakdown.allSatisfy({ !$0.provenance.isEmpty || !$0.sourceToken.contains(where: \.isLetter) })
+                    else { throw TranslationDatasetError.invalidMetadata("Strict gold result lacks evidence") }
+                }
                 try self.requireReferences(result.attestationRefs, known: referenceIDs)
                 for provenance in result.provenance + result.tokenBreakdown.flatMap(\.provenance) {
                     guard sourceIDs.contains(provenance.sourceID) else { throw TranslationDatasetError.invalidMetadata("Unknown provenance source") }
@@ -136,14 +146,18 @@ extension AssetTranslationDatasetProvider {
                 throw TranslationDatasetError.invalidMetadata("Rule inventory lacks source metadata")
             }
         }
+        guard self.grammarRules().metadata.inventory.isStrictEligible, self.ereborTables().metadata.inventory.isStrictEligible else {
+            throw TranslationDatasetError.invalidMetadata("Strict grammar and transcription require eligible inventories")
+        }
         for rule in self.grammarRules().governedPrepositions.values {
-            guard sourceIDs.contains(rule.sourceID), !rule.citations.isEmpty,
+            guard sourceIDs.contains(rule.sourceID), rule.sourceID != "internal_heuristics", !rule.citations.isEmpty,
                   rule.citations.allSatisfy({ !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
             else {
                 throw TranslationDatasetError.invalidMetadata("Governed preposition lacks a known source and citations")
             }
         }
         for phrase in self.ereborTables().phraseMappings {
+            guard !phrase.referenceIDs.isEmpty else { throw TranslationDatasetError.invalidMetadata("Erebor phrase lacks evidence") }
             try self.requireReferences(phrase.referenceIDs, known: referenceIDs)
         }
         let manifest = self.datasetManifest()
@@ -192,7 +206,10 @@ extension AssetTranslationDatasetProvider {
         inventory: TranslationInventoryKind,
         sources: Set<String>,
     ) throws {
-        guard sources.contains(sourceID), !citations.isEmpty, !strict || inventory.isStrictEligible else {
+        guard sources.contains(sourceID), !citations.isEmpty,
+              citations.allSatisfy({ !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }),
+              !strict || inventory.isStrictEligible
+        else {
             throw TranslationDatasetError.invalidMetadata("Lexical evidence is incomplete or ineligible")
         }
     }

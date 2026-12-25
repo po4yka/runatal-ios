@@ -28,6 +28,24 @@ struct HistoricalTranslationServiceTests {
     }
 
     @Test
+    func strictPrepositionsRequireLocalGrammarOrCitedLexicon() {
+        for text in ["on", "wolf on", "on a mountain"] {
+            let result = self.service.translate(text: text, script: .younger, fidelity: .strict)
+            #expect(!result.isAvailable)
+            #expect(result.unresolvedTokens.contains("on"))
+        }
+        let lexical = self.service.translate(text: "in", script: .younger, fidelity: .strict)
+        #expect(lexical.isAvailable)
+        #expect(lexical.provenance.contains { $0.sourceID == "zoega" && $0.detail == "í" })
+        let governed = self.service.translate(text: "He hunts into a great mountain", script: .younger, fidelity: .strict)
+        #expect(governed.isAvailable)
+        #expect(governed.tokenBreakdown.first { $0.sourceToken == "into" }?.provenance.first?.sourceID == "barnes_nion")
+        let readable = self.service.translate(text: "on", script: .younger, fidelity: .readable)
+        #expect(readable.isAvailable)
+        #expect(readable.evidenceTier == .approximate)
+    }
+
+    @Test
     func strictElderTranslationReturnsUnavailableForUnsupportedWords() {
         let result = self.service.translate(
             text: "signal",

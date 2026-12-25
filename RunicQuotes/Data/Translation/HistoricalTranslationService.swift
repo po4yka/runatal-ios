@@ -298,7 +298,7 @@ private struct TranslationEngineFactory: Sendable {
 
 private struct YoungerFutharkTranslationEngine: TranslationEngine {
     let script: RunicScript = .younger
-    let engineVersion = "yf-translation-v18"
+    let engineVersion = "yf-translation-v19"
 
     private let parser = EnglishSyntaxParser()
     private let sourceCatalog: HistoricalSourceCatalog
@@ -404,14 +404,14 @@ private struct YoungerFutharkTranslationEngine: TranslationEngine {
                 ),
             )
             normalized = pronoun
-        } else if let preposition = lexiconLookup.grammarRules().prepositionMap[token.normalized] {
+        } else if let grammaticalForm, lexiconLookup.grammarRules().governedPrepositions[token.normalized] != nil {
             provenance.append(
                 self.lexiconLookup.provenanceFor(
-                    sourceID: grammaticalForm?.sourceID ?? "internal_heuristics",
-                    detail: grammaticalForm?.citations.joined(separator: "; ") ?? "Preposition mapping",
+                    sourceID: grammaticalForm.sourceID,
+                    detail: grammaticalForm.citations.joined(separator: "; "),
                 ),
             )
-            normalized = preposition
+            normalized = grammaticalForm.form
         } else if request.fidelity != .strict, let name = lexiconLookup.resolveName(token.normalized) {
             resolutionStatus = .approximated
             notes.append("Project-authored readable name adaptation; no historical name attestation is claimed.")
@@ -437,6 +437,11 @@ private struct YoungerFutharkTranslationEngine: TranslationEngine {
                 normalized = entry.lemma
                 notes.append("Lexical lemma gloss; no uncited inflection is guessed.")
             }
+        } else if request.fidelity != .strict, let preposition = lexiconLookup.grammarRules().prepositionMap[token.normalized] {
+            // Bare mappings have no citation. Only readable and decorative modes may use them.
+            resolutionStatus = .approximated
+            provenance.append(self.lexiconLookup.provenanceFor(sourceID: "internal_heuristics", detail: "Preposition mapping"))
+            normalized = preposition
         } else if token.isProperNameCandidate, request.fidelity != .strict {
             resolutionStatus = .approximated
             historicalStage = .modernEnglish
@@ -508,7 +513,7 @@ private struct YoungerFutharkTranslationEngine: TranslationEngine {
 
 private struct ElderFutharkTranslationEngine: TranslationEngine {
     let script: RunicScript = .elder
-    let engineVersion = "ef-translation-v13"
+    let engineVersion = "ef-translation-v14"
 
     private let parser = EnglishSyntaxParser()
     private let goldExampleResolver: TranslationGoldExampleResolver
@@ -640,7 +645,7 @@ private struct ElderFutharkTranslationEngine: TranslationEngine {
 
 private struct EreborCirthTranslationEngine: TranslationEngine {
     let script: RunicScript = .cirth
-    let engineVersion = "cirth-translation-v11"
+    let engineVersion = "cirth-translation-v12"
 
     private let parser = EnglishSyntaxParser()
     private let goldExampleResolver: TranslationGoldExampleResolver
@@ -1097,7 +1102,7 @@ private struct TranslationGoldExampleResolver {
             return nil
         }
 
-        if request.fidelity == .strict, !result.inventory.isStrictEligible {
+        if request.fidelity == .strict || request.evidenceCap == .attestedOnly, !result.inventory.isStrictEligible {
             return nil
         }
         let resolvedEvidenceTier = TranslationEvidenceTier(rawValue: result.evidenceTierRaw ?? "")
@@ -1408,7 +1413,8 @@ private struct RunicPhraseTemplateResolver {
                 PhraseMatchInput($0.sourceText).key == PhraseMatchInput(request.sourceText).key
         }
         let eligibleCandidates = candidates.filter {
-            request.evidenceCap != .attestedOnly || $0.attestationStatus == .attested
+            (request.fidelity != .strict && request.evidenceCap != .attestedOnly || $0.inventory.isStrictEligible)
+                && (request.evidenceCap != .attestedOnly || $0.attestationStatus == .attested)
         }
         return eligibleCandidates.first(where: { $0.fidelity == request.fidelity.rawValue }) ??
             eligibleCandidates.first(where: { $0.fidelity == TranslationFidelity.strict.rawValue })
@@ -1936,6 +1942,16 @@ private struct TranslationEvidenceRequest {
 private struct TranslationEvidenceSynthesizer {
     let datasetVersion: String
 
+    /// This path composes words at runtime. Curated complete phrases have their own references.
+    private func hasCitedWords(_ resolutions: [TranslationTokenResolution]) -> Bool {
+        let words = resolutions.filter { $0.sourceToken.contains(where: \.isLetter) }
+        return !words.isEmpty && words.allSatisfy { word in
+            word.provenance.contains { source in
+                source.sourceID != "internal_heuristics" && !(source.detail ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            }
+        }
+    }
+
     func buildResult(
         request: TranslationRequest,
         resolutions: [TranslationTokenResolution],
@@ -1964,12 +1980,7 @@ private struct TranslationEvidenceSynthesizer {
             ? ["Modern English spelling is preserved for some words; their meaning has not been translated into a historical language."] : []
         let userFacingWarnings = Array(Set(evidenceRequest.analysisWarnings + stageWarnings))
 
-        let needsStrictUnavailableFallback =
-            request.fidelity == .strict &&
-            resolutionStatus != .unavailable &&
-            provenance.isEmpty
-
-        if needsStrictUnavailableFallback {
+        if request.fidelity == .strict, resolutionStatus != .unavailable, !self.hasCitedWords(available) {
             return TranslationResult(
                 sourceText: request.sourceText,
                 script: evidenceRequest.script,
@@ -1984,7 +1995,7 @@ private struct TranslationEvidenceSynthesizer {
                 supportLevel: .unsupported,
                 evidenceTier: .unsupported,
                 confidence: 0,
-                notes: ["Strict mode refused output because no provenance was available."],
+                notes: ["Strict mode requires a citation for each translated word."],
                 unresolvedTokens: unresolvedTokens.isEmpty ? [request.sourceText] : unresolvedTokens,
                 provenance: [],
                 tokenBreakdown: [],
