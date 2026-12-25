@@ -11,6 +11,7 @@ import TipKit
 struct PassageActions: View {
     @ObservedObject var viewModel: QuoteViewModel
     let palette: AppThemePalette
+    @State private var bookmarkFeedback = false
     @Binding var showShare: Bool
     @Binding var showInspector: Bool
     @EnvironmentObject private var discovery: FeatureDiscoveryController
@@ -24,6 +25,7 @@ struct PassageActions: View {
             }
             .accessibilityLabel(self.viewModel.state.isCurrentQuoteSaved ? "Remove from Saved" : "Save")
             .accessibilityIdentifier("quote_save_button")
+            .sensoryFeedback(.success, trigger: self.bookmarkFeedback)
             .popoverTip(HomeSaveQuoteTip(), arrowEdge: .bottom)
 
             Button { self.showShare = true } label: {
@@ -75,10 +77,9 @@ struct PassageActions: View {
     }
 
     private func save() {
-        let wasSaved = self.viewModel.state.isCurrentQuoteSaved
-        Haptics.trigger(.saveOrShare)
-        self.viewModel.onToggleSaveTapped()
-        guard !wasSaved else { return }
+        guard let saved = self.viewModel.onToggleSaveTapped() else { return }
+        self.bookmarkFeedback.toggle()
+        guard saved else { return }
         FeatureDiscoveryEvents.homeSavedQuote.sendDonation()
         HomeSaveQuoteTip().invalidate(reason: .actionPerformed)
         self.discovery.recordHomeQuoteSaved()

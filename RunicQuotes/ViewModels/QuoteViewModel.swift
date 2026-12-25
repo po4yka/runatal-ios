@@ -95,9 +95,13 @@ final class QuoteViewModel: ObservableObject {
         self.beginLoad(selection: .random, mode: .random)
     }
 
-    func onToggleSaveTapped() {
-        guard let id = self.state.currentQuoteID, self.persistPreferences([.toggleSavedQuote(id)]) else { return }
+    /// Return the persisted bookmark state. A failed write has no success feedback.
+    @discardableResult
+    func onToggleSaveTapped() -> Bool? {
+        guard let id = self.state.currentQuoteID, self.persistPreferences([.toggleSavedQuote(id)]) else { return nil }
+        let saved = self.preferences.isQuoteSaved(id)
         self.beginLoad(selection: .retain(id))
+        return saved
     }
 
     func onScriptChanged(_ script: RunicScript) {

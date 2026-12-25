@@ -165,10 +165,10 @@ struct QuoteViewModelTests {
         })
         #expect(!viewModel.state.isCurrentQuoteSaved)
 
-        viewModel.onToggleSaveTapped()
+        #expect(viewModel.onToggleSaveTapped() == true)
         #expect(await TestSupport.eventually { viewModel.state.isCurrentQuoteSaved })
 
-        viewModel.onToggleSaveTapped()
+        #expect(viewModel.onToggleSaveTapped() == false)
         #expect(await TestSupport.eventually { !viewModel.state.isCurrentQuoteSaved })
     }
 
@@ -370,6 +370,24 @@ extension QuoteViewModelTests {
         #expect(try repository.quote(id: next.id)?.isDeleted == true)
         #expect(try repository.quote(id: original.id)?.isDeleted == false)
         #expect(await TestSupport.eventually { !model.state.isLoading })
+    }
+
+    @Test
+    func failedBookmarkWriteDoesNotReportSuccess() async throws {
+        let context = try TestSupport.makeModelContext()
+        _ = try TestSupport.makeSeededRepository(in: context)
+        let preferences = TestPreferencesRepository()
+        preferences.saveResult = .failure(TestError(message: "Write failed"))
+        let model = QuoteViewModel(
+            quoteProvider: QuoteProvider(modelContainer: context.container),
+            translationProvider: TranslationProvider(modelContainer: context.container),
+            preferencesRepository: preferences,
+        )
+        model.onAppear()
+        #expect(await TestSupport.eventually { model.state.currentQuoteID != nil })
+        #expect(model.onToggleSaveTapped() == nil)
+        #expect(!model.state.isCurrentQuoteSaved)
+        #expect(model.state.errorMessage?.contains("Write failed") == true)
     }
 }
 
