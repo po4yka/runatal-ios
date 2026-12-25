@@ -32,6 +32,7 @@ let package = Package(
                 "Resources/Assets.xcassets",
                 "Resources/LaunchScreen.storyboard",
                 "Resources/Localizations",
+                "Resources/PrivacyInfo.xcprivacy",
             ],
             resources: [
                 .process("Resources/SeedData"),

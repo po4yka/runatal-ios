@@ -300,6 +300,7 @@
 		C1364C06B4D1106BB9FC5F42 /* QuoteViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 867E3D7B78E5CD810F554534 /* QuoteViewModelTests.swift */; };
 		C166FC38D249AAB99453B989 /* QuotePackInstaller.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BB7429440AC24120F509384 /* QuotePackInstaller.swift */; };
 		C1D1104F7D68F07C2993C2BB /* RuneReferenceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A31FDDC9898A40F38E16018 /* RuneReferenceView.swift */; };
+		C1D5481ADF8890A64DE9814C /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = B17C5A115A183F4FAF4CADF8 /* PrivacyInfo.xcprivacy */; };
 		C2627DFEEEEE506F9D3D9A34 /* AppThemePalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D057DD4B6AA1E732D565F36 /* AppThemePalette.swift */; };
 		C31F2FF88A380C28D63E54DC /* HistoricalRuneContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 298F22C07F27A2A380014AF3 /* HistoricalRuneContractTests.swift */; };
 		C40CA8AFB1DCE3271435CA97 /* ArchiveViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE5D2237F9A54CEB21360101 /* ArchiveViewModel.swift */; };
@@ -641,6 +642,7 @@
 		AF506C3FB98899BD3DF16FA2 /* QuoteNavigationCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuoteNavigationCoordinator.swift; sourceTree = "<group>"; };
 		B0185373B369090B54886138 /* HistoricalTranslationServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoricalTranslationServiceTests.swift; sourceTree = "<group>"; };
 		B0E61E0F369C75C40DB778C1 /* SettingsTypographySectionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsTypographySectionView.swift; sourceTree = "<group>"; };
+		B17C5A115A183F4FAF4CADF8 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		B1C901D68B1DE369B306CD39 /* WidgetTimelineGenerator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetTimelineGenerator.swift; sourceTree = "<group>"; };
 		B61E21E7B9A4101FEDBCED99 /* paradigm_tables.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = paradigm_tables.json; sourceTree = "<group>"; };
 		B6CBFE370E4B6FB5AAAA5DF7 /* runic_corpus_refs.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = runic_corpus_refs.json; sourceTree = "<group>"; };
@@ -1023,6 +1025,7 @@
 				44E63B5B0087B360C0E851EF /* Translation */,
 				4C42400DDAC27061BF67A62E /* Assets.xcassets */,
 				D66DF992AD1C9DB6BB78E142 /* LaunchScreen.storyboard */,
+				B17C5A115A183F4FAF4CADF8 /* PrivacyInfo.xcprivacy */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -1655,6 +1658,7 @@
 				2A59105385340183C91A5D40 /* LaunchScreen.storyboard in Resources */,
 				A088A32763F073C1700BECDC /* Localizable.xcstrings in Resources */,
 				6C6B492202A9D5A42EE274A5 /* NotoSansRunic-Regular.ttf in Resources */,
+				C1D5481ADF8890A64DE9814C /* PrivacyInfo.xcprivacy in Resources */,
 				7D1A20FD7FE1F1637A4C30F1 /* RunatalCirth-OFL.txt in Resources */,
 				4B30C02446582FCBCB284DD3 /* RunatalCirth-Regular.ttf in Resources */,
 				2A695DE651B4B834619F0BC7 /* attested-quotes.json in Resources */,
