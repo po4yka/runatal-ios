@@ -165,7 +165,7 @@ struct DailyReminderViewModelTests {
 private final class ReminderClientSpy: DailyReminderClient {
     var permissionGranted = true
     var authorized = true
-    var schedulingError: (any Error)?
+    var schedulingError: any Error?
     var scheduledTimes: [DailyReminderTime] = []
     var cancelCount = 0
 
@@ -191,7 +191,7 @@ private final class ReminderClientSpy: DailyReminderClient {
 
 private final class ReminderPreferencesSpy: UserPreferencesRepository, @unchecked Sendable {
     var value = UserPreferencesSnapshot()
-    var saveError: (any Error)?
+    var saveError: any Error?
     func snapshot() throws -> UserPreferencesSnapshot {
         self.value
     }

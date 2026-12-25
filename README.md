@@ -4,8 +4,8 @@ RunicQuotes is an iOS app for reading and saving quotes in Elder Futhark, Younge
 
 ## Current Baseline
 
-- Platform: iOS 26.0+
-- Toolchain: Xcode 27.0, Swift 6.4 (Swift 6 language mode)
+- Platform: iOS 27.3+
+- Toolchain: Xcode 27.3, Swift 6.4 (Swift 6 language mode)
 - UI: SwiftUI + WidgetKit
 - Storage: SwiftData with ModelActor-isolated persistence
 - DI: Needle + generated components
@@ -33,7 +33,7 @@ For a simulator build from the CLI:
 
 ```bash
 xcodebuild -scheme RunicQuotes \
-  -destination 'platform=iOS Simulator,name=iPhone 17,OS=27.0' \
+  -destination 'platform=iOS Simulator,name=iPhone 17,OS=27.3' \
   build
 ```
 

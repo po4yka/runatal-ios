@@ -19,7 +19,7 @@ env:
   WIDGET_SCHEME: RunicQuotesWidgetCI
   UI_SCHEME: RunicQuotesUICI
   PROJECT_PATH: RunicQuotes.xcodeproj
-  DESTINATION: platform=iOS Simulator,name=iPhone 17,OS=27.0
+  DESTINATION: platform=iOS Simulator,name=iPhone 17,OS=27.3
   DERIVED_DATA_PATH: build/DerivedData
   RESULTS_DIR: build/results
   REPORTS_DIR: build/reports
@@ -168,7 +168,7 @@ jobs:
   xcode-validation:
     name: Xcode Validation
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -336,7 +336,7 @@ jobs:
             coverage.lcov
 
       - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           files: ./coverage.lcov
           disable_search: true
@@ -346,7 +346,7 @@ jobs:
     name: UI Validation
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop'
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 75
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

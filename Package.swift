@@ -6,8 +6,8 @@ import PackageDescription
 let package = Package(
     name: "RunicQuotes",
     platforms: [
-        .iOS(.v26),
-        .macOS(.v26),
+        .iOS("27.3"),
+        .macOS(.v27),
     ],
     products: [
         .library(

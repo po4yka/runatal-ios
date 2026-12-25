@@ -1,5 +1,29 @@
 #!/usr/bin/env bash
 set -euo pipefail
+
+# The runner image can supply a new Xcode before its Simulator runtime. Install the runtime when it is missing.
+REQUESTED_OS=$(sed -n 's/.*OS=\([0-9.]*\).*/\1/p' <<< "$DESTINATION")
+REQUESTED_DEVICE=$(sed -n 's/.*name=\([^,]*\).*/\1/p' <<< "$DESTINATION")
+find_runtime() {
+  xcrun simctl list runtimes --json | jq -r --arg os "$REQUESTED_OS" \
+    '[.runtimes[] | select(.isAvailable and .version == $os and (.identifier | contains("SimRuntime.iOS-")))][0].identifier // empty'
+}
+RUNTIME_ID=$(find_runtime)
+if [ -z "$RUNTIME_ID" ]; then
+  echo "iOS $REQUESTED_OS Simulator runtime is missing. Downloading it."
+  xcodebuild -downloadPlatform iOS -buildVersion "$REQUESTED_OS"
+  RUNTIME_ID=$(find_runtime)
+fi
+if [ -z "$RUNTIME_ID" ]; then
+  echo "iOS $REQUESTED_OS Simulator runtime is not available after the download." >&2
+  exit 1
+fi
+DEVICE_COUNT=$(xcrun simctl list devices --json | jq --arg runtime "$RUNTIME_ID" --arg name "$REQUESTED_DEVICE" \
+  '[.devices[$runtime][]? | select(.isAvailable and .name == $name)] | length')
+if [ "$DEVICE_COUNT" -eq 0 ]; then
+  xcrun simctl create "$REQUESTED_DEVICE" "$REQUESTED_DEVICE" "$RUNTIME_ID"
+fi
+
 xcrun simctl list --json > "$RUNNER_TEMP/runatal-simulators.json"
 python3 - <<'PY_SIM'
 import json

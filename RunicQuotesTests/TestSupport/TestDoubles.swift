@@ -33,7 +33,7 @@ final class TestPreferencesRepository: UserPreferencesRepository, @unchecked Sen
     func snapshot() throws -> UserPreferencesSnapshot {
         switch self.snapshotResult {
         case .success(let snapshot):
-            return snapshot
+            snapshot
         case .failure(let error):
             throw error
         }

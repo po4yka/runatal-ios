@@ -54,8 +54,7 @@ struct TranslationUiState {
     }
 
     var fallbackSuggestion: String? {
-        guard self.translationMode == .translate else { return nil }
-        guard self.resolutionStatus == .unavailable else { return nil }
+        guard self.translationMode == .translate, self.resolutionStatus == .unavailable else { return nil }
         if self.selectedFidelity == .strict {
             return "Try Readable or Decorative to allow approximated output."
         }

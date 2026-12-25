@@ -28,9 +28,9 @@ fi
 for tool in "$@"; do
   case "$tool" in
     needle) check_version needle 0.25.1 needle version ;;
-    swiftformat) check_version swiftformat 0.63.1 swiftformat --version ;;
+    swiftformat) check_version swiftformat 0.64.8 swiftformat --version ;;
     swiftlint) check_version swiftlint 0.65.1 swiftlint version ;;
-    xcodegen) check_version xcodegen 2.46.0 xcodegen --version ;;
+    xcodegen) check_version xcodegen 2.49.1 xcodegen --version ;;
     *) echo "Unknown project tool: $tool" >&2; exit 1 ;;
   esac
 done

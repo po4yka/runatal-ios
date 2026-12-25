@@ -40,7 +40,7 @@ enum DesignTokens {
 
     // MARK: - Corner Radius
 
-    /// iOS 26 shape language corner radius tokens.
+    /// iOS shape language corner radius tokens.
     enum CornerRadius {
         /// 6pt
         static let xs: CGFloat = 6
@@ -152,11 +152,11 @@ enum DesignTokens {
         static func background(for colorScheme: ColorScheme) -> Color {
             switch colorScheme {
             case .dark:
-                return Color(red: 18 / 255, green: 24 / 255, blue: 38 / 255).opacity(0.52)
+                Color(red: 18 / 255, green: 24 / 255, blue: 38 / 255).opacity(0.52)
             case .light:
-                return Color(red: 252 / 255, green: 253 / 255, blue: 255 / 255).opacity(0.58)
+                Color(red: 252 / 255, green: 253 / 255, blue: 255 / 255).opacity(0.58)
             @unknown default:
-                return Color(red: 18 / 255, green: 24 / 255, blue: 38 / 255).opacity(0.52)
+                Color(red: 18 / 255, green: 24 / 255, blue: 38 / 255).opacity(0.52)
             }
         }
 
@@ -164,11 +164,11 @@ enum DesignTokens {
         static func border(for colorScheme: ColorScheme) -> Color {
             switch colorScheme {
             case .dark:
-                return Color.white.opacity(0.10)
+                Color.white.opacity(0.10)
             case .light:
-                return Color.white.opacity(0.55)
+                Color.white.opacity(0.55)
             @unknown default:
-                return Color.white.opacity(0.10)
+                Color.white.opacity(0.10)
             }
         }
 
@@ -176,11 +176,11 @@ enum DesignTokens {
         static func highlight(for colorScheme: ColorScheme) -> Color {
             switch colorScheme {
             case .dark:
-                return Color.white.opacity(0.06)
+                Color.white.opacity(0.06)
             case .light:
-                return Color.white.opacity(0.9)
+                Color.white.opacity(0.9)
             @unknown default:
-                return Color.white.opacity(0.06)
+                Color.white.opacity(0.06)
             }
         }
     }

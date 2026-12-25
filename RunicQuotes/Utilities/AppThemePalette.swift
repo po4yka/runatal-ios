@@ -42,19 +42,19 @@ extension AppThemePalette {
     static func themed(_ theme: AppTheme, for colorScheme: ColorScheme) -> AppThemePalette {
         switch (theme, colorScheme) {
         case (.obsidian, .dark):
-            return self.obsidianDark
+            self.obsidianDark
         case (.obsidian, .light):
-            return self.obsidianLight
+            self.obsidianLight
         case (.parchment, .dark):
-            return self.parchmentDark
+            self.parchmentDark
         case (.parchment, .light):
-            return self.parchmentLight
+            self.parchmentLight
         case (.nordicDawn, .dark):
-            return self.nordicDawnDark
+            self.nordicDawnDark
         case (.nordicDawn, .light):
-            return self.nordicDawnLight
+            self.nordicDawnLight
         @unknown default:
-            return self.obsidianDark
+            self.obsidianDark
         }
     }
 

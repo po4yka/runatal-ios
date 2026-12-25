@@ -23,7 +23,6 @@ struct LiquidEffectPolicy {
         !self.reduceTransparency && !self.isNested && self.role != .content
     }
 
-    @available(iOS 26.0, *)
     func glass(using palette: AppThemePalette, interactive: Bool = false) -> Glass {
         let base: Glass = switch self.role {
         case .chrome:

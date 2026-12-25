@@ -1089,11 +1089,7 @@ private struct TranslationGoldExampleResolver {
     func resolve(request: TranslationRequest, engineVersion: String) -> TranslationResult? {
         guard let example = runicCorpusStore.goldExamples().first(where: {
             PhraseMatchInput($0.sourceText).key == PhraseMatchInput(request.sourceText).key
-        }) else {
-            return nil
-        }
-
-        guard let result = example.results.first(where: {
+        }), let result = example.results.first(where: {
             $0.script == request.script.translationScriptName &&
                 $0.fidelity == request.fidelity.rawValue &&
                 (request.script != .younger || $0.requestedVariant == nil || $0.requestedVariant == request.youngerVariant.rawValue)

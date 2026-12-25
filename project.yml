@@ -2,8 +2,8 @@ name: RunicQuotes
 options:
   bundleIdPrefix: com.po4yka
   deploymentTarget:
-    iOS: "26.0"
-  xcodeVersion: "27.0"
+    iOS: "27.3"
+  xcodeVersion: "27.3"
   createIntermediateGroups: true
   generateEmptyDirectories: false
   groupSortPosition: top

@@ -2,14 +2,14 @@
 
 ## Current Toolchain
 
-- Xcode 27.0 or newer
+- Xcode 27.3 or newer
 - Swift 6.4 (Swift 6 language mode)
-- iOS deployment target: 26.0
-- Recommended simulator for CLI validation: iPhone 17, iOS 27.0
+- iOS deployment target: 27.3
+- Recommended simulator for CLI validation: iPhone 17, iOS 27.3
 
-The package requires Swift 6.4 tools, while `SWIFT_VERSION` uses the supported Swift 6 language mode (`6.0`). App and widget deployment targets remain iOS 26.0; builds use the iOS 27 SDK.
+The package requires Swift 6.4 tools, while `SWIFT_VERSION` uses the supported Swift 6 language mode (`6.0`). App and widget deployment targets are iOS 27.3, which includes iOS 27.3.1 devices; builds use the iOS 27.3 SDK. Apple does not supply a separate SDK or Simulator runtime for iOS 27.3.1.
 
-CI uses GitHub's [`xcode-27` Apple silicon image](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md) with stable Xcode 27.0 selected explicitly. [The runner is currently in public preview](https://github.com/actions/runner-images/issues/14404).
+CI uses GitHub's [`xcode-27` Apple silicon image](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md) with stable Xcode 27.3 selected explicitly. [The runner is currently in public preview](https://github.com/actions/runner-images/issues/14404).
 
 ## Required Tools
 
@@ -42,7 +42,7 @@ swift test
 swiftlint lint --strict
 swiftformat --lint .
 xcodebuild -scheme RunicQuotes \
-  -destination 'platform=iOS Simulator,name=iPhone 17,OS=27.0' \
+  -destination 'platform=iOS Simulator,name=iPhone 17,OS=27.3' \
   build
 ```
 
