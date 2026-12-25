@@ -199,13 +199,10 @@ struct ShareQuoteView: View {
             .sheet(item: self.$shareSheet) { sheet in
                 ActivityViewControllerWrapper(activityItems: sheet.items)
             }
-            .alert("Could not save the image", isPresented: Binding(
-                get: { self.saveErrorMessage != nil },
-                set: { if !$0 { self.saveErrorMessage = nil } },
-            )) {
+            .alert("Could not save the image", item: self.$saveErrorMessage) { _ in
                 Button("OK", role: .cancel) {}
-            } message: {
-                Text(self.saveErrorMessage ?? "")
+            } message: { message in
+                Text(message)
             }
         #endif
     }
