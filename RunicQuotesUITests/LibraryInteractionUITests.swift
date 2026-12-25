@@ -60,8 +60,7 @@ final class LibraryInteractionUITests: RunicQuotesUITestCase {
     func testDailyReminderSchedulesAndRetainsEnabledStateAcrossRelaunch() {
         let app = self.requireApp()
         self.openSettings(in: app)
-        let toggle = self.findElement(in: app, identifier: "daily_reminder_enabled", maxSwipes: 7)
-        XCTAssertTrue(toggle.exists)
+        let toggle = self.reminderSwitch(in: app)
         self.tapElement(toggle)
         // This interaction runs only on the CI job's dedicated Simulator.
         // The system may already have authorization from an earlier normal interaction.
@@ -75,18 +74,31 @@ final class LibraryInteractionUITests: RunicQuotesUITestCase {
         self.waitForQuoteCard(in: relaunched)
         self.tapElement(relaunched.buttons["quote_notifications_button"])
         XCTAssertTrue(relaunched.navigationBars["Notifications"].waitForExistence(timeout: 5))
-        let reminder = relaunched.descendants(matching: .any)["daily_reminder_enabled"]
+        let reminder = self.reminderSwitch(in: relaunched)
         let active = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "1"), object: reminder)
         XCTAssertEqual(XCTWaiter.wait(for: [active], timeout: 5), .completed)
         XCTAssertTrue(relaunched.descendants(matching: .any)["daily_reminder_time"].exists)
         self.openSettings(in: relaunched)
-        let restored = self.findElement(in: relaunched, identifier: "daily_reminder_enabled", maxSwipes: 7)
+        let restored = self.reminderSwitch(in: relaunched)
         let persisted = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "1"), object: restored)
         XCTAssertEqual(XCTWaiter.wait(for: [persisted], timeout: 5), .completed)
         XCTAssertFalse(relaunched.staticTexts["daily_reminder_error"].exists)
         self.tapElement(restored)
         let disabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "0"), object: restored)
         XCTAssertEqual(XCTWaiter.wait(for: [disabled], timeout: 5), .completed)
+        XCTAssertFalse(relaunched.staticTexts["daily_reminder_error"].exists)
+    }
+
+    private func reminderSwitch(in app: XCUIApplication) -> XCUIElement {
+        let control = app.switches["daily_reminder_enabled"]
+        for _ in 0 ..< 7 {
+            if control.exists, control.isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(control.waitForExistence(timeout: 5))
+        XCTAssertTrue(control.isHittable)
+        XCTAssertTrue(control.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        return control
     }
 
     func testInstalledPackAppearsInSearchAndOpensItsSourcedPassage() {
