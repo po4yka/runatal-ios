@@ -57,7 +57,7 @@ struct ArchiveView: View {
             guard !Task.isCancelled else { return }
             self.restoredID = nil
         }
-        .alert("Erase this quote permanently?", isPresented: self.showingEraseAlert, presenting: self.pendingErase) { quote in
+        .alert("Erase this quote permanently?", item: self.$pendingErase) { quote in
             Button("Erase", role: .destructive) {
                 Task { _ = await self.viewModel.eraseQuote(quote.id) }
             }
@@ -71,13 +71,6 @@ struct ArchiveView: View {
     private func excerpt(_ text: String) -> String {
         let prefix = text.prefix(240)
         return prefix.endIndex == text.endIndex ? text : String(prefix) + "…"
-    }
-
-    private var showingEraseAlert: Binding<Bool> {
-        Binding(
-            get: { self.pendingErase != nil },
-            set: { if !$0 { self.pendingErase = nil } },
-        )
     }
 
     private var header: some View {
