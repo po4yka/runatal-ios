@@ -81,6 +81,11 @@ struct SearchView: View {
             }
         }
         .navigationTitle("Search")
+        .searchable(
+            text: self.$searchCoordinator.query,
+            isPresented: self.$searchCoordinator.isPresented,
+            prompt: "Quotes, authors, themes...",
+        )
         .task {
             self.viewModel.onAppear()
             self.viewModel.updateSearchText(self.searchCoordinator.query)
@@ -297,6 +302,7 @@ private struct FlowLayout: Layout {
         SearchView(viewModel: SearchViewModel.preview())
     }
     .modelContainer(for: [Quote.self, UserPreferences.self], inMemory: true)
+    .environmentObject(AppSearchCoordinator())
     .environmentObject(FeatureDiscoveryController.preview())
     .environmentObject(ReadingAppearanceController.preview())
     .environmentObject(QuoteNavigationCoordinator.preview())

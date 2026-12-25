@@ -215,7 +215,8 @@ private struct LibraryView: View {
 struct MainTabView: View {
     @State private var selectedTab: AppTab = .home
     @State private var homePath: [HomeDestination] = []
-    @StateObject private var searchCoordinator: AppSearchCoordinator
+    // Only Search observes keystrokes. Rebuilding the tabs can remove the active search field.
+    private let searchCoordinator: AppSearchCoordinator
     @StateObject private var homeAccessoryController: HomeAccessoryController
     private let quoteView: QuoteView
     private let searchView: SearchView
@@ -230,7 +231,7 @@ struct MainTabView: View {
         savedView: SavedView,
         settingsView: SettingsView,
     ) {
-        _searchCoordinator = StateObject(wrappedValue: searchCoordinator)
+        self.searchCoordinator = searchCoordinator
         _homeAccessoryController = StateObject(wrappedValue: homeAccessoryController)
         self.quoteView = quoteView
         self.searchView = searchView
@@ -243,7 +244,6 @@ struct MainTabView: View {
             ForEach(AppTab.allCases) { tab in
                 Tab(tab.title, systemImage: tab.systemImage, value: tab, role: tab.role) {
                     self.tabContent(for: tab)
-                        .environmentObject(self.searchCoordinator)
                         .environmentObject(self.homeAccessoryController)
                 }
                 .accessibilityIdentifier(tab.accessibilityID)
@@ -305,13 +305,9 @@ struct MainTabView: View {
         case .collections:
             NavigationStack { CollectionsView() }
         case .search:
-            // Keep the search field in this tab. On the TabView, its presentation state rebuilds all tabs in a loop on iOS 27.3.
-            NavigationStack { self.searchView }
-                .searchable(
-                    text: self.$searchCoordinator.query,
-                    isPresented: self.$searchCoordinator.isPresented,
-                    prompt: "Quotes, authors, themes...",
-                )
+            NavigationStack {
+                self.searchView.environmentObject(self.searchCoordinator)
+            }
         case .saved:
             NavigationStack { self.savedView }
         case .settings:
