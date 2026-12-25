@@ -13,7 +13,7 @@ Runatal is a SwiftUI iOS application with a WidgetKit extension and an offline h
 
 ## Architecture
 
-The app uses a pragmatic layered structure:
+The app uses these layers.
 
 - MVVM for screen orchestration
 - Repository protocols backed by SwiftData implementations
@@ -21,7 +21,14 @@ The app uses a pragmatic layered structure:
 - Needle for dependency injection
 - XcodeGen for project generation
 
-Important runtime boundaries:
+### Ownership and navigation
+
+- The app owns the SwiftData container, providers, library preparation, reminder service and widget updates. All windows await the same preparation task. A window can close while another waits.
+- Each window owns its navigation coordinator and the Needle components for Read, Library and Settings. Keep a component for the lifetime of its window. Requesting another component from the root creates a separate screen model.
+- SwiftUI delivers a link to the receiving window. That window keeps the request until Read can consume it. An active window claims a reminder response once. Store change notifications still reach all windows.
+- Search and Studio publish input and results together. A delete confirmation carries the passage ID. A change of passage cancels the confirmation.
+
+### Runtime boundaries
 
 - `RunicTransliterator` Modern spelling transcription returning glyphs plus unresolved-character warnings.
 - `HistoricalTranslationService` Offline structured translation with cited bounded grammar, whole-phrase evidence caps, and Erebor transcription.
@@ -35,7 +42,7 @@ Important runtime boundaries:
 - Seed quotes are bundled locally in `RunicQuotes/Resources/SeedData/`.
 - Read gets passages from SwiftData and renders transliterated or structured runic output depending on availability.
 - Metadata-only edits preserve exact saved output and its assessment. Changed Latin sources invalidate derived cache.
-- The app completes migration and removes expired quotes before it opens Read or handles a link. Versioned backfill then runs in bounded batches.
+- The app completes migration and removes expired quotes before it displays a linked passage. Versioned backfill then runs in bounded batches.
 - Read checks the load generation before it publishes a passage. Library updates after writes. It opens the selected quote by ID and keeps the search query and filters.
 - The inspector lists the distinct signs in the current passage. A sign opens its entry in the Runes catalog. Closing the inspector keeps the current passage and script.
 - Shared rune presentation preserves permanent/custom artifacts before current approved cache, with explicit recorded-evidence, stage, unsupported-character and encoding disclosures. Original passage source and translation provenance have separate sheets.
