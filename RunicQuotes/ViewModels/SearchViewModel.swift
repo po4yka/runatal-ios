@@ -29,7 +29,7 @@ final class SearchViewModel: ObservableObject {
 
     private let quoteProvider: QuoteProvider
     private var cachedQuotes: [QuoteRecord] = []
-    private var loadGeneration = 0
+    private var loadTask: Task<Void, Never>?
 
     // MARK: - Initialization
 
@@ -39,76 +39,67 @@ final class SearchViewModel: ObservableObject {
 
     /// Load all visible quotes into cache when the view appears.
     func onAppear() {
-        self.loadGeneration += 1
-        let generation = self.loadGeneration
-        self.state.isLoading = true
-        self.state.errorMessage = nil
-        Task {
-            await self.loadQuotes(generation: generation)
+        self.loadTask?.cancel()
+        var loading = self.state
+        loading.isLoading = true
+        loading.errorMessage = nil
+        self.state = loading
+        self.loadTask = Task { [weak self, quoteProvider] in
+            do {
+                try Task.checkCancellation()
+                let quotes = try await quoteProvider.allQuotes()
+                guard let self, !Task.isCancelled else { return }
+                self.cachedQuotes = quotes
+                var loaded = self.state
+                loaded.isLoading = false
+                self.publish(loaded)
+            } catch {
+                guard let self, !Task.isCancelled else { return }
+                var failed = self.state
+                failed.errorMessage = error.localizedDescription
+                failed.isLoading = false
+                self.state = failed
+            }
         }
     }
 
-    /// Update the search text and recompute filtered results.
+    /// Publish the search controls and their results in one change.
     func updateSearchText(_ text: String) {
-        self.state.searchText = text
-        self.state.isSearchActive = !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        if !self.state.isSearchActive {
-            self.state.selectedCollection = nil
-        }
-        self.applyFilters()
+        guard text != self.state.searchText else { return }
+        var next = self.state
+        next.searchText = text
+        next.isSearchActive = !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        if !next.isSearchActive { next.selectedCollection = nil }
+        self.publish(next)
     }
 
-    /// Toggle the selected collection filter and recompute results.
     func updateSelectedCollection(_ collection: QuoteCollection?) {
-        if self.state.selectedCollection == collection {
-            self.state.selectedCollection = nil
-        } else {
-            self.state.selectedCollection = collection
-        }
-        self.applyFilters()
+        var next = self.state
+        next.selectedCollection = next.selectedCollection == collection ? nil : collection
+        self.publish(next)
     }
 
-    /// Reset search state to initial values.
     func clearSearch() {
-        self.state.searchText = ""
-        self.state.selectedCollection = nil
-        self.state.isSearchActive = false
-        self.state.filteredQuotes = self.cachedQuotes
+        var next = self.state
+        next.searchText = ""
+        next.selectedCollection = nil
+        next.isSearchActive = false
+        self.publish(next)
     }
 
-    // MARK: - Private Methods
-
-    private func loadQuotes(generation: Int) async {
-        do {
-            let quotes = try await self.quoteProvider.allQuotes()
-            guard generation == self.loadGeneration else { return }
-            self.cachedQuotes = quotes
-            self.applyFilters()
-            self.state.isLoading = false
-        } catch {
-            guard generation == self.loadGeneration else { return }
-            self.state.errorMessage = error.localizedDescription
-            self.state.isLoading = false
+    private func publish(_ next: State) {
+        var next = next
+        if next.isSearchActive {
+            let query = next.searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+            let collection = next.selectedCollection ?? .all
+            next.filteredQuotes = self.cachedQuotes.filter { quote in
+                collection.contains(quote) && (quote.textLatin.localizedStandardContains(query)
+                    || quote.author.localizedStandardContains(query))
+            }
+        } else {
+            next.filteredQuotes = self.cachedQuotes
         }
-    }
-
-    private func applyFilters() {
-        guard self.state.isSearchActive else {
-            self.state.filteredQuotes = self.cachedQuotes
-            return
-        }
-
-        var results = self.cachedQuotes
-
-        if let collection = state.selectedCollection, collection != .all {
-            results = results.filter { $0.collection == collection }
-        }
-
-        let query = self.state.searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        self.state.filteredQuotes = results.filter { quote in
-            quote.textLatin.localizedStandardContains(query)
-                || quote.author.localizedStandardContains(query)
-        }
+        self.state = next
     }
 }
 

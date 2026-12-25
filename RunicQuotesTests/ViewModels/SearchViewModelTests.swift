@@ -5,12 +5,35 @@
 //  Created by Claude on 13.03.26.
 //
 
+import Combine
 @testable import RunicQuotes
 import Testing
 
 @MainActor
 @Suite(.serialized, .tags(.viewModel))
 struct SearchViewModelTests {
+    @Test
+    func queryAndMatchingResultsPublishTogether() async throws {
+        let context = try TestSupport.makeModelContext()
+        let repository = SwiftDataQuoteRepository(modelContext: context)
+        let match = try repository.createQuote(textLatin: "Quiet", author: "Reader", source: nil, collection: .stoic)
+        _ = try repository.createQuote(textLatin: "Another", author: "Reader", source: nil, collection: .tolkien)
+        let model = SearchViewModel(quoteProvider: QuoteProvider(modelContainer: context.container))
+        model.onAppear()
+        #expect(await TestSupport.eventually { !model.state.isLoading })
+        var updates: [SearchViewModel.State] = []
+        let observer = model.$state.dropFirst().sink { updates.append($0) }
+        defer { observer.cancel() }
+
+        model.updateSearchText("quiet")
+        model.updateSearchText("quiet")
+        #expect(updates.count == 1)
+        let result = try #require(updates.first)
+        #expect(result.searchText == "quiet")
+        #expect(result.isSearchActive)
+        #expect(result.filteredQuotes.map(\.id) == [match.id])
+    }
+
     @Test
     func onAppearLoadsQuotesAndFiltersBySearchText() async throws {
         let repository = TestQuoteRepository()
