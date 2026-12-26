@@ -28,6 +28,7 @@ struct QuoteRecord: Identifiable, Equatable {
     let isDeleted: Bool
     let deletedAt: Date?
     let isUserGenerated: Bool
+    let isPersonal: Bool
 
     init(from quote: Quote) {
         self.id = quote.id
@@ -49,6 +50,7 @@ struct QuoteRecord: Identifiable, Equatable {
         self.isDeleted = quote.isSoftDeleted
         self.deletedAt = quote.deletedAt
         self.isUserGenerated = quote.isUserGenerated
+        self.isPersonal = quote.isPersonal
     }
 
     func runicText(for script: RunicScript) -> String? {

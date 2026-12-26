@@ -61,8 +61,13 @@ final class Quote {
     /// Timestamp when the quote was created
     var createdAt: Date
 
-    /// Whether this is a user-generated quote (for future feature)
+    /// True for user-created quotes and edited catalog content.
     var isUserGenerated: Bool
+
+    /// A legacy row without confirmed catalog provenance may contain the reader's own words.
+    var isPersonal: Bool {
+        self.isUserGenerated || self.builtInID == nil
+    }
 
     /// Whether the quote is hidden from the main feed.
     var isHidden: Bool

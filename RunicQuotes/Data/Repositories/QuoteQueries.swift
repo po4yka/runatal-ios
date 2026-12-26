@@ -23,7 +23,8 @@ enum QuoteQueries {
         let fallback = QuoteCollection.motivation.rawValue
         var descriptor = self.descriptor()
         descriptor.predicate = #Predicate<Quote> {
-            !$0.isHidden && !$0.isSoftDeleted && $0.catalogAlias == nil && (includesPersonal || !$0.isUserGenerated)
+            !$0.isHidden && !$0.isSoftDeleted && $0.catalogAlias == nil
+                && (includesPersonal || (!$0.isUserGenerated && $0.builtInID != nil))
                 && (all || ($0.collectionRaw ?? fallback) == raw)
         }
         return descriptor

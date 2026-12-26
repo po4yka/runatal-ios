@@ -35,6 +35,8 @@ struct QuoteProviderTests {
         let context = try TestSupport.makeModelContext()
         let first = Quote(textLatin: "The only way out is through.", author: "Robert Frost")
         let second = Quote(textLatin: "Not all those who wander are lost.", author: "J.R.R. Tolkien", collection: .tolkien)
+        first.builtInID = "builtin-0005"
+        second.builtInID = "builtin-0002"
         context.insert(first)
         context.insert(second)
         try context.save()
@@ -56,9 +58,29 @@ struct QuoteProviderTests {
         #expect(try await provider.previewQuote(in: .all, includesPersonal: false) == nil)
         #expect(try await provider.previewQuote(in: .all, includesPersonal: true)?.id == personal.id)
         let published = Quote(textLatin: "The only way out is through.", author: "Robert Frost")
+        published.builtInID = "builtin-0005"
         context.insert(published)
         try context.save()
         #expect(try await provider.previewQuote(in: .all, includesPersonal: false)?.id == published.id)
+    }
+
+    @MainActor
+    @Test
+    func unidentifiedLegacyEditsRequirePersonalPassageConsent() async throws {
+        let context = try TestSupport.makeModelContext()
+        let edited = Quote(textLatin: "My revised passage", author: "Reader")
+        context.insert(edited)
+        try context.save()
+        let provider = QuoteProvider(modelContainer: context.container)
+        #expect(try await provider.previewQuote(in: .all, includesPersonal: false) == nil)
+        #expect(try await provider.previewQuote(in: .all, includesPersonal: true)?.id == edited.id)
+        for mode in [WidgetMode.daily, .random] {
+            await #expect(throws: QuoteRepositoryError.noQuotesAvailable) {
+                try await provider.widgetQuotes(in: .all, includesPersonal: false, mode: mode, dates: [.now])
+            }
+            let allowed = try await provider.widgetQuotes(in: .all, includesPersonal: true, mode: mode, dates: [.now])
+            #expect(allowed.map(\.id) == [edited.id])
+        }
     }
 
     @Test
