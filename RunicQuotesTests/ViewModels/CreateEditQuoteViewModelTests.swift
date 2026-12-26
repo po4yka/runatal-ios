@@ -139,7 +139,7 @@ struct CreateEditQuoteViewModelTests {
         viewModel.updateAuthor("Runatal")
         viewModel.save()
 
-        #expect(viewModel.state.errorMessage == "save failed")
+        #expect(viewModel.state.errorMessage == "The operation could not be completed. Please try again.")
         #expect(viewModel.state.isSaving == false)
         #expect(viewModel.state.showSuccess == false)
 

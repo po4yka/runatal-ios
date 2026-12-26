@@ -169,7 +169,7 @@ final class TranslationViewModel: ObservableObject {
                 self.state.selectedFont = font
             }
         } catch {
-            self.state.errorMessage = "Failed to load preferences: \(error.localizedDescription)"
+            self.state.errorMessage = "Failed to load preferences: \(error.userMessage)"
         }
     }
 
@@ -195,7 +195,7 @@ final class TranslationViewModel: ObservableObject {
             self.hasLocalScript = false
             self.state.errorMessage = nil
         } catch {
-            self.state.errorMessage = "Failed to save preferences: \(error.localizedDescription)"
+            self.state.errorMessage = "Failed to save preferences: \(error.userMessage)"
         }
     }
 
@@ -209,7 +209,7 @@ final class TranslationViewModel: ObservableObject {
                 return
             }
         } catch {
-            self.state.errorMessage = error.localizedDescription
+            self.state.errorMessage = error.userMessage
         }
     }
 
@@ -287,7 +287,7 @@ final class TranslationViewModel: ObservableObject {
             self.state.savedQuoteID = savedQuote.id
         } catch {
             self.state.isSaving = false
-            self.state.errorMessage = error.localizedDescription
+            self.state.errorMessage = error.userMessage
             self.logger.error("Failed to save translation flow quote: \(error.localizedDescription, privacy: .private)")
         }
     }
@@ -425,7 +425,7 @@ final class TranslationViewModel: ObservableObject {
     }
 }
 
-private enum TranslationSaveError: LocalizedError {
+private enum TranslationSaveError: UserFacingError {
     case noStructuredTranslationsAvailable
 
     var errorDescription: String? {

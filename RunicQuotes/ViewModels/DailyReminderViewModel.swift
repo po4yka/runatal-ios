@@ -44,7 +44,7 @@ final class DailyReminderViewModel: ObservableObject {
             try await self.client.schedule(at: preferences.dailyReminderTime)
             self.state.isEnabled = true
         } catch {
-            self.state.errorMessage = error.localizedDescription
+            self.state.errorMessage = error.userMessage
         }
     }
 
@@ -67,7 +67,7 @@ final class DailyReminderViewModel: ObservableObject {
             }
             return await self.update(enabled: current.dailyReminderEnabled, time: time)
         } catch {
-            self.state.errorMessage = error.localizedDescription
+            self.state.errorMessage = error.userMessage
             return false
         }
     }
@@ -111,12 +111,12 @@ final class DailyReminderViewModel: ObservableObject {
                 } catch {
                     self.state.isEnabled = false
                     await self.client.cancel()
-                    throw DailyReminderError.reconciliationFailed("\(persistenceError.localizedDescription) \(error.localizedDescription)")
+                    throw DailyReminderError.reconciliationFailed
                 }
                 throw persistenceError
             }
         } catch {
-            self.state.errorMessage = error.localizedDescription
+            self.state.errorMessage = error.userMessage
             return false
         }
     }

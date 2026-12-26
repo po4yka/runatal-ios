@@ -59,7 +59,7 @@ struct MainTabView: View {
                 _ = try self.root.quoteRepository.restoreQuote(id: record.id, original: record)
                 self.navigation.recentlyArchived = nil
             } catch {
-                self.undoError = error.localizedDescription
+                self.undoError = error.userMessage
             }
         } label: {
             ViewThatFits {

@@ -58,7 +58,7 @@ final class SearchViewModel: ObservableObject {
                 guard let self, !Task.isCancelled else { return }
                 self.loadTask = nil
                 self.cachedQuotes = []
-                self.state = self.requestState(error: error.localizedDescription)
+                self.state = self.requestState(error: error.userMessage)
             }
         }
     }

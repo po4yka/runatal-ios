@@ -208,6 +208,6 @@ struct SearchViewModelTests {
         #expect(await TestSupport.eventually {
             !viewModel.state.isLoading && viewModel.state.errorMessage != nil
         })
-        #expect(viewModel.state.errorMessage == "load failed")
+        #expect(viewModel.state.errorMessage == "The operation could not be completed. Please try again.")
     }
 }

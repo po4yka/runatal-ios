@@ -31,16 +31,16 @@ struct DailyReminderTime: Codable, Equatable, Sendable {
     }
 }
 
-enum DailyReminderError: LocalizedError {
+enum DailyReminderError: UserFacingError {
     case invalidTime
     case permissionDenied
-    case reconciliationFailed(String)
+    case reconciliationFailed
 
     var errorDescription: String? {
         switch self {
         case .invalidTime: "Choose a valid reminder time."
         case .permissionDenied: "Allow notifications in system Settings to enable the daily reading reminder."
-        case .reconciliationFailed(let detail): "The reminder could not be restored. \(detail)"
+        case .reconciliationFailed: "The reminder could not be restored. Check your notification settings and try again."
         }
     }
 }

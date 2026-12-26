@@ -424,7 +424,7 @@ private extension SwiftDataQuoteRepository {
 
 // MARK: - Errors
 
-enum QuoteRepositoryError: LocalizedError {
+enum QuoteRepositoryError: UserFacingError {
     case seedDataNotFound
     case noQuotesAvailable
     case invalidSeedData

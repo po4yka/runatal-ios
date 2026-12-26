@@ -55,6 +55,7 @@ struct AppBootstrapViewModelTests {
         let model = AppBootstrapViewModel(database: database)
         await model.prepare()
         guard case .failed = model.phase else { Issue.record("Purge failure must block readiness"); return }
+        #expect(model.phase == .failed("The operation could not be completed. Please try again."))
         #expect(await database.backfillCount == 0)
         await database.allowImmediateCompletion()
         await model.prepare()
@@ -81,7 +82,7 @@ private actor BootstrapDatabaseSpy: AppDatabasePreparing {
     func purgeExpiredQuotes() async throws {
         self.didStartPurge = true
         if self.failsPurge {
-            throw CocoaError(.fileWriteUnknown)
+            throw CocoaError(.fileWriteUnknown, userInfo: [NSLocalizedDescriptionKey: "Private passage in /private/library.store"])
         }
         if !self.immediate {
             await withCheckedContinuation { self.purgeContinuation = $0 }

@@ -16,7 +16,7 @@ enum QuoteInputValidation {
     }
 }
 
-enum QuoteInputError: LocalizedError {
+enum QuoteInputError: UserFacingError {
     case emptyText
     case textTooLong
     case emptyAuthor
@@ -32,7 +32,7 @@ enum QuoteInputError: LocalizedError {
     }
 }
 
-enum TranslationInputError: LocalizedError {
+enum TranslationInputError: UserFacingError {
     case textTooLong
 
     var errorDescription: String? {

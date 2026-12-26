@@ -95,7 +95,7 @@ struct RuneReferenceView: View {
             do {
                 self.selectedScript = try self.preferences.snapshot().selectedScript
                 self.needsDefault = false
-            } catch { self.settingsError = error.localizedDescription }
+            } catch { self.settingsError = error.userMessage }
         }
         .alert("Script settings", item: self.$settingsError) { _ in Button("OK", role: .cancel) {} } message: { Text($0) }
         .scrollDismissesKeyboard(.interactively)
@@ -128,7 +128,7 @@ struct RuneReferenceView: View {
             do {
                 try self.preferences.apply([.script(self.selectedScript)])
             } catch {
-                self.settingsError = error.localizedDescription
+                self.settingsError = error.userMessage
             }
         }
     }

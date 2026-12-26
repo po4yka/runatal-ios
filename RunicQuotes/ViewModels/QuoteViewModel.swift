@@ -200,7 +200,7 @@ extension QuoteViewModel {
             } catch {
                 guard self.state.currentQuoteID == id else { return }
                 self.retryAction = (id, { [weak self] in self?.moveCurrentQuote(to: collection) })
-                self.state.actionErrorMessage = "Could not move this passage. \(error.localizedDescription)"
+                self.state.actionErrorMessage = "Could not move this passage. \(error.userMessage)"
             }
         }
     }
@@ -289,7 +289,7 @@ extension QuoteViewModel {
             }
         } catch {
             self.state.isLoading = false
-            self.state.errorMessage = error.localizedDescription
+            self.state.errorMessage = error.userMessage
         }
     }
 
@@ -320,7 +320,7 @@ extension QuoteViewModel {
             guard generation == self.loadGeneration else { return }
             var next = self.state
             next.isLoading = false
-            next.errorMessage = error.localizedDescription
+            next.errorMessage = error.userMessage
             if let error = error as? QuoteViewModelError, case .emptyCollection = error {
                 next.currentScript = script
                 next.currentFont = preferences.selectedFont.isCompatible(with: script) ? preferences.selectedFont : RunicFontConfiguration.recommendedFont(for: script)
@@ -390,7 +390,7 @@ extension QuoteViewModel {
                 Task { await self?.archiveQuote(id: id, deleting: deleting) }
             })
             let action = deleting ? "delete" : "hide"
-            self.state.actionErrorMessage = "Could not \(action) this passage. \(error.localizedDescription)"
+            self.state.actionErrorMessage = "Could not \(action) this passage. \(error.userMessage)"
         }
     }
 
@@ -400,7 +400,7 @@ extension QuoteViewModel {
             return true
         } catch {
             self.retryAction = nil
-            self.state.actionErrorMessage = "Failed to save preferences: \(error.localizedDescription)"
+            self.state.actionErrorMessage = "Failed to save preferences: \(error.userMessage)"
             return false
         }
     }
@@ -454,7 +454,7 @@ private extension QuoteViewModel {
     }
 }
 
-enum QuoteViewModelError: LocalizedError {
+enum QuoteViewModelError: UserFacingError {
     case emptyCollection(QuoteCollection)
 
     var errorDescription: String? {

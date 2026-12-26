@@ -89,7 +89,7 @@ struct SavedQuotesViewModelTests {
 
         viewModel.toggleSaved(saved.id)
 
-        #expect(viewModel.state.errorMessage == "Couldn’t update the bookmark. save failed")
+        #expect(viewModel.state.errorMessage == "Couldn’t update the bookmark. The operation could not be completed. Please try again.")
         #expect(viewModel.visibleQuotes(in: [saved].compactMap(LibraryQuote.init(from:)), savedOnly: true).map(\.id) == [saved.id])
         preferences.saveResult = .success(())
         viewModel.toggleSaved(saved.id)
@@ -106,7 +106,7 @@ struct SavedQuotesViewModelTests {
         preferences.snapshotResult = .failure(TestError(message: "read failed"))
         viewModel.refresh()
         #expect(viewModel.state.savedIDs == nil)
-        #expect(viewModel.state.errorMessage == "Couldn’t load bookmarks. read failed")
+        #expect(viewModel.state.errorMessage == "Couldn’t load bookmarks. The operation could not be completed. Please try again.")
 
         var snapshot = UserPreferencesSnapshot()
         snapshot.savedQuoteIDs = [id]
@@ -120,7 +120,7 @@ struct SavedQuotesViewModelTests {
         preferences.snapshotResult = .failure(TestError(message: "read failed"))
         viewModel.refresh()
         #expect(viewModel.state.savedIDs == [id])
-        #expect(viewModel.state.errorMessage == "Couldn’t load bookmarks. read failed")
+        #expect(viewModel.state.errorMessage == "Couldn’t load bookmarks. The operation could not be completed. Please try again.")
     }
 
     @Test

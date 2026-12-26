@@ -90,14 +90,14 @@ enum ModelContainerHelper {
 }
 
 /// Errors related to ModelContainer creation
-enum ModelContainerError: LocalizedError {
+enum ModelContainerError: UserFacingError {
     case failedToCreate(Error)
     case containerNotAvailable
 
     var errorDescription: String? {
         switch self {
-        case .failedToCreate(let error):
-            "Failed to create database: \(error.localizedDescription)"
+        case .failedToCreate:
+            "The library could not be opened."
         case .containerNotAvailable:
             "Database is not available"
         }

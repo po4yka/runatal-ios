@@ -30,7 +30,7 @@ final class SavedQuotesViewModel: ObservableObject {
             guard self.state.savedIDs != snapshot.savedQuoteIDs || self.state.errorMessage != nil else { return }
             self.state = State(savedIDs: snapshot.savedQuoteIDs)
         } catch {
-            self.state.errorMessage = "Couldn’t load bookmarks. \(error.localizedDescription)"
+            self.state.errorMessage = "Couldn’t load bookmarks. \(error.userMessage)"
         }
     }
 
@@ -40,7 +40,7 @@ final class SavedQuotesViewModel: ObservableObject {
             let snapshot = try self.preferencesRepository.apply([.toggleSavedQuote(id)])
             self.state = State(savedIDs: snapshot.savedQuoteIDs)
         } catch {
-            self.state.errorMessage = "Couldn’t update the bookmark. \(error.localizedDescription)"
+            self.state.errorMessage = "Couldn’t update the bookmark. \(error.userMessage)"
         }
     }
 

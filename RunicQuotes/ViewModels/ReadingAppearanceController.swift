@@ -119,7 +119,7 @@ final class ReadingAppearanceController: ObservableObject {
             } catch {
                 guard !Task.isCancelled else { return }
                 self.state.example = nil
-                self.state.errorMessage = error.localizedDescription
+                self.state.errorMessage = error.userMessage
             }
         }
     }

@@ -135,7 +135,7 @@ final class ArchiveViewModel: ObservableObject {
             self.state.isLoading = false
             return true
         } catch {
-            self.state.errorMessage = "Failed to update archive: \(error.localizedDescription)"
+            self.state.errorMessage = "Failed to update archive: \(error.userMessage)"
             return false
         }
     }
@@ -150,7 +150,7 @@ final class ArchiveViewModel: ObservableObject {
             self.state.isLoading = false
         } catch {
             guard generation == self.loadGeneration else { return }
-            self.state.errorMessage = "Failed to load archived quotes: \(error.localizedDescription)"
+            self.state.errorMessage = "Failed to load archived quotes: \(error.userMessage)"
             self.state.isLoading = false
         }
     }

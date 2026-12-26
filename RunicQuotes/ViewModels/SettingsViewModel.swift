@@ -94,7 +94,7 @@ final class SettingsViewModel: ObservableObject {
         do {
             try self.publish(self.preferencesRepository.snapshot())
         } catch {
-            self.state.errorMessage = "Failed to load preferences: \(error.localizedDescription)"
+            self.state.errorMessage = "Failed to load preferences: \(error.userMessage)"
             self.state.isLoading = false
         }
     }
@@ -167,7 +167,7 @@ final class SettingsViewModel: ObservableObject {
         do {
             try self.publish(self.preferencesRepository.apply(mutations))
         } catch {
-            self.state.errorMessage = "Failed to save preferences: \(error.localizedDescription)"
+            self.state.errorMessage = "Failed to save preferences: \(error.userMessage)"
         }
     }
 

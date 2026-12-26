@@ -291,7 +291,7 @@ struct QuoteViewModelTests {
         )
         viewModel.onPreferencesChanged()
         #expect(await TestSupport.eventually { !viewModel.state.isLoading })
-        #expect(viewModel.state.errorMessage?.contains("Preference read failed") == true)
+        #expect(viewModel.state.errorMessage == "The operation could not be completed. Please try again.")
     }
 
     @Test
@@ -390,7 +390,7 @@ extension QuoteViewModelTests {
         #expect(model.onToggleSaveTapped() == nil)
         #expect(!model.state.isCurrentQuoteSaved)
         #expect(model.state.errorMessage == nil)
-        #expect(model.state.actionErrorMessage?.contains("Write failed") == true)
+        #expect(model.state.actionErrorMessage == "Could not update the bookmark. Failed to save preferences: The operation could not be completed. Please try again.")
         model.dismissActionError()
         #expect(model.state.actionErrorMessage == nil)
         #expect(model.state.currentQuoteID == passage)

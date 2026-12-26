@@ -95,7 +95,7 @@ struct QuotePacksView: View {
             self.installedIDs = try self.preferences.snapshot().installedPackIDs
             self.errorMessage = nil
         } catch {
-            self.errorMessage = error.localizedDescription
+            self.errorMessage = error.userMessage
         }
     }
 }

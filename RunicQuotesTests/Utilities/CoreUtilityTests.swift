@@ -110,3 +110,14 @@ struct YoungerGlyphLookupTests {
         #expect(RuneInfo.inPassage("ᛅᛆᛅ", script: .younger).map(\.glyph) == ["ᛅ", "ᛆ"])
     }
 }
+
+@Suite(.tags(.utility))
+struct UserFacingErrorTests {
+    @Test
+    func systemMessagesAndUnderlyingPathsStayPrivate() {
+        let error = CocoaError(.fileWriteOutOfSpace, userInfo: [NSLocalizedDescriptionKey: "/private/library.store"])
+        #expect(error.userMessage == "Free up space on your device and try again.")
+        #expect(ModelContainerError.failedToCreate(error).userMessage == "The library could not be opened.")
+        #expect(QuoteRepositoryError.conflictingEdit.userMessage == QuoteRepositoryError.conflictingEdit.localizedDescription)
+    }
+}

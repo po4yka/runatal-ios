@@ -70,7 +70,7 @@ enum UserPreferencesMutation: Sendable {
     }
 }
 
-enum UserPreferencesMutationError: LocalizedError {
+enum UserPreferencesMutationError: UserFacingError {
     case incompatibleFont
 
     var errorDescription: String? {

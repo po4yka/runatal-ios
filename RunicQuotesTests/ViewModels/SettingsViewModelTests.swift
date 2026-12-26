@@ -116,7 +116,7 @@ struct SettingsViewModelTests {
 
         #expect(viewModel.isAtDefaults)
         #expect(!viewModel.canRestoreLastPreset)
-        #expect(viewModel.state.errorMessage?.contains("Store unavailable") == true)
+        #expect(viewModel.state.errorMessage == "Failed to save preferences: The operation could not be completed. Please try again.")
         viewModel.dismissError()
         #expect(viewModel.state.errorMessage == nil)
         repository.saveResult = .success(())

@@ -129,7 +129,7 @@ struct QuotePackDetailView: View {
             self.errorMessage = nil
         } catch {
             self.installed = nil
-            self.errorMessage = "Couldn’t check your library. \(error.localizedDescription)"
+            self.errorMessage = "Couldn’t check your library. \(error.userMessage)"
         }
     }
 
@@ -144,7 +144,7 @@ struct QuotePackDetailView: View {
                 self.errorMessage = nil
                 AccessibilityNotification.Announcement("\(self.pack.title) installed").post()
             } catch {
-                self.errorMessage = "Couldn’t install the pack. \(error.localizedDescription)"
+                self.errorMessage = "Couldn’t install the pack. \(error.userMessage)"
             }
         }
     }

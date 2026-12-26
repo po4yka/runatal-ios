@@ -59,7 +59,7 @@ final class AppBootstrapViewModel: ObservableObject {
                 await database.backfillTranslations()
             }
         } catch {
-            self.phase = .failed(error.localizedDescription)
+            self.phase = .failed(error.userMessage)
         }
     }
 

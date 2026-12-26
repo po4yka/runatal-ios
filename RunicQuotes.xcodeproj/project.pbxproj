@@ -255,6 +255,7 @@
 		AFE0E1A32A6277A143E75C82 /* HistoricalTranslationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 735E032A4D79140DE918EB09 /* HistoricalTranslationService.swift */; };
 		B0C65774673955234A23554F /* RunicThemeEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D65B56077DA6F8023641044 /* RunicThemeEnvironment.swift */; };
 		B145E686C98BD419B8596AD5 /* AppBootstrapViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 605372FBD809242F19184584 /* AppBootstrapViewModelTests.swift */; };
+		B153F93527B1493B2C56038D /* UserFacingError.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B70F09476EA32CA35454C18 /* UserFacingError.swift */; };
 		B19A3677BB8557D60D2EF285 /* UserPreferencesRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84E13AAAD7A9D226EC598ED7 /* UserPreferencesRepository.swift */; };
 		B45C0163ED26177B10220BF8 /* ArchiveViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E93A734C2BDE235186F4F711 /* ArchiveViewModelTests.swift */; };
 		B6A1B05386BB9F0DC118E51E /* QuoteProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2ED608F00B70B2BC378B5BF3 /* QuoteProvider.swift */; };
@@ -273,6 +274,7 @@
 		BB6CDC92F4D7A8FACABFDAC1 /* younger_phrase_templates.json in Resources */ = {isa = PBXBuildFile; fileRef = 8361DF9EB2E970107F3D328F /* younger_phrase_templates.json */; };
 		BC52D010671155B5E6C29045 /* YoungerFutharkTranslationEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83A6E3B0BC6638BFFA5B9B0F /* YoungerFutharkTranslationEngine.swift */; };
 		BC70B929F284050E12D43C3C /* WidgetPreviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26B0B4EFEDC1C9BA03CAE033 /* WidgetPreviewView.swift */; };
+		BD52D28C8EE02E4C7843962A /* UserFacingError.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B70F09476EA32CA35454C18 /* UserFacingError.swift */; };
 		BD87D40AD69DD4D99AD8F64D /* RunicInlineTip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 301012A14BA0437BE188B048 /* RunicInlineTip.swift */; };
 		BEAA590B865B927CBFBDA170 /* UITestPersistentStoreConfigurator.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD5F0EEAF0B1A2B31C1EDDFD /* UITestPersistentStoreConfigurator.swift */; };
 		BECA81A23E76C6B2D332DFEF /* SettingsFeatureComponent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6334DB238BC97391C1FDBBB7 /* SettingsFeatureComponent.swift */; };
@@ -445,6 +447,7 @@
 		19C8E1FD730983748E0B1FF6 /* TranslationEvidenceSynthesizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranslationEvidenceSynthesizer.swift; sourceTree = "<group>"; };
 		1A4ACF8B4790866AB511D4B8 /* OnboardingViewTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingViewTests.swift; sourceTree = "<group>"; };
 		1B4DCA888BC282F783C9ABDD /* RuneInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RuneInfo.swift; sourceTree = "<group>"; };
+		1B70F09476EA32CA35454C18 /* UserFacingError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserFacingError.swift; sourceTree = "<group>"; };
 		1C00C2B061A2AA7E98F85E9B /* PersistentStoreMigrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersistentStoreMigrationTests.swift; sourceTree = "<group>"; };
 		1C97E1A6ABA1FC67150EC1CF /* TranslationProviderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranslationProviderTests.swift; sourceTree = "<group>"; };
 		1CD62C65C9875381C9ED8440 /* RuneDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RuneDetailView.swift; sourceTree = "<group>"; };
@@ -1049,6 +1052,7 @@
 				84E5680C9E1529A0B6D900E4 /* RunicFontConfiguration.swift */,
 				0D65B56077DA6F8023641044 /* RunicThemeEnvironment.swift */,
 				DD5F0EEAF0B1A2B31C1EDDFD /* UITestPersistentStoreConfigurator.swift */,
+				1B70F09476EA32CA35454C18 /* UserFacingError.swift */,
 				4E6EF56A088A486CFE43D21E /* WidgetRefreshCoordinator.swift */,
 			);
 			path = Utilities;
@@ -1768,6 +1772,7 @@
 				F3DB5FE80B638DC0E582C830 /* TranslationView.swift in Sources */,
 				F0F9FA6A0279128481025A4A /* TranslationViewModel.swift in Sources */,
 				5CBF6EA63D8D81A8E77FE8C4 /* UITestPersistentStoreConfigurator.swift in Sources */,
+				BD52D28C8EE02E4C7843962A /* UserFacingError.swift in Sources */,
 				5A5F6272C576B4A932A2262E /* UserPreferences.swift in Sources */,
 				25D290090E22AA8D645C2A9A /* UserPreferencesMutation.swift in Sources */,
 				F9A658D0BEC463911F823FD7 /* UserPreferencesRepository+Environment.swift in Sources */,
@@ -1860,6 +1865,7 @@
 				0E868910D3C100DDE1236072 /* TranslationRecord.swift in Sources */,
 				5A4A56624D286640BECC1719 /* TranslationRepository.swift in Sources */,
 				BEAA590B865B927CBFBDA170 /* UITestPersistentStoreConfigurator.swift in Sources */,
+				B153F93527B1493B2C56038D /* UserFacingError.swift in Sources */,
 				50A9927028BEBA261290684D /* UserPreferences.swift in Sources */,
 				73955CEC8752D264A8CDADBB /* UserPreferencesMutation.swift in Sources */,
 				0B76614961E8C2A68C51FC03 /* UserPreferencesRepository.swift in Sources */,

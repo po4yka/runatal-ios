@@ -26,7 +26,7 @@ struct TranslationViewModelTests {
         #expect(model.state.selectedScript == before.selectedScript)
         #expect(model.state.selectedFont == before.selectedFont)
         #expect(model.state.outputText == before.outputText)
-        #expect(model.state.errorMessage?.contains("Write failed") == true)
+        #expect(model.state.errorMessage == "Failed to save preferences: The operation could not be completed. Please try again.")
     }
 
     @Test
