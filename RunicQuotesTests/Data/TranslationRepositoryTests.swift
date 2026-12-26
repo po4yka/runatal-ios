@@ -92,6 +92,27 @@ struct TranslationRepositoryTests {
     }
 
     @Test
+    func batchUpsertKeepsLastResultAndRejectsMixedSourcesAtomically() throws {
+        let context = try TestSupport.makeModelContext()
+        let quotes = SwiftDataQuoteRepository(modelContext: context)
+        let translations = SwiftDataTranslationRepository(modelContext: context)
+        let first = TestSupport.makeTranslationResult(glyphOutput: "ᚠ")
+        let replacement = TestSupport.makeTranslationResult(glyphOutput: "ᛏ")
+        let other = TestSupport.makeTranslationResult(script: .elder, glyphOutput: "ᚨ")
+        let quote = try quotes.createQuote(textLatin: first.sourceText, author: "Audit", source: nil, collection: .stoic)
+        try translations.cache(results: [first, other, replacement], for: quote.id, sourceText: quote.textLatin)
+        #expect(try ModelContext(context.container).fetchCount(FetchDescriptor<TranslationRecord>()) == 2)
+        #expect(try translations.latestTranslation(for: quote.id, script: .younger)?.glyphOutput == replacement.glyphOutput)
+        #expect(try translations.latestTranslation(for: quote.id, script: .elder)?.glyphOutput == other.glyphOutput)
+
+        let stale = TestSupport.makeTranslationResult(sourceText: "Changed")
+        #expect(throws: TranslationCacheError.self) {
+            try translations.cache(results: [first, stale], for: quote.id, sourceText: quote.textLatin)
+        }
+        #expect(try translations.latestTranslation(for: quote.id, script: .younger)?.glyphOutput == replacement.glyphOutput)
+    }
+
+    @Test
     func corruptedPayloadRegeneratesFromQuoteWithoutLosingExactStoredOutput() throws {
         let context = try TestSupport.makeModelContext()
         let quotes = SwiftDataQuoteRepository(modelContext: context)

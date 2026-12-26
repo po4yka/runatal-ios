@@ -49,6 +49,26 @@ struct TranslationBackfillBatchTests {
     }
 
     @Test
+    func exactBatchBoundaryFinishesOnceAndRelaunchSkipsTheCommit() async throws {
+        let context = try TestSupport.makeModelContext()
+        for _ in 0 ..< 4 { context.insert(Quote(textLatin: "The wolf hunts at night", author: "Audit")) }
+        try context.save()
+        let failure = BackfillCommitFailure()
+        let worker = TranslationBackfillWorker(
+            modelContainer: context.container,
+            translationService: HistoricalTranslationService(),
+            batchSize: 4,
+            commit: { try failure.commit($0) },
+        )
+        try await worker.run()
+        try await worker.run()
+        let state = try #require(context.fetch(FetchDescriptor<TranslationBackfillState>()).first)
+        #expect(state.isCompleted)
+        #expect(state.processedCount == 4)
+        #expect(try context.fetchCount(FetchDescriptor<TranslationRecord>()) == 8)
+    }
+
+    @Test
     func cancellationStopsBeforeFurtherBatchesWithoutMarkingCompletion() async throws {
         let context = try TestSupport.makeModelContext()
         for _ in 0 ..< 65 {

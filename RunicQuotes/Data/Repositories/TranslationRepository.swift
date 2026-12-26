@@ -45,6 +45,7 @@ final class SwiftDataTranslationRepository: TranslationRepository {
         guard !quoteIDs.isEmpty else { return [:] }
         let context = self.makeContext()
         let quotes = try context.fetch(FetchDescriptor<Quote>(predicate: #Predicate { quoteIDs.contains($0.id) && !$0.isSoftDeleted }))
+        guard !quotes.isEmpty else { return [:] }
         let byID = Dictionary(uniqueKeysWithValues: quotes.map { ($0.id, $0) })
         let scriptRaw = script.rawValue
         let engineVersion = self.translationService.engineVersion(for: script)
@@ -60,10 +61,10 @@ final class SwiftDataTranslationRepository: TranslationRepository {
             do {
                 results[record.quoteID] = try record.decodedResult()
             } catch is DecodingError {
-                results[record.quoteID] = try self.recoverInvalidRecord(record, in: context)
+                results[record.quoteID] = try self.recoverInvalidRecord(record, for: quote, in: context)
                 repairedIDs.insert(record.quoteID)
             } catch is TranslationRecordError {
-                results[record.quoteID] = try self.recoverInvalidRecord(record, in: context)
+                results[record.quoteID] = try self.recoverInvalidRecord(record, for: quote, in: context)
                 repairedIDs.insert(record.quoteID)
             }
         }
@@ -75,28 +76,17 @@ final class SwiftDataTranslationRepository: TranslationRepository {
         return results
     }
 
-    private func recoverInvalidRecord(_ record: TranslationRecord, in context: ModelContext) throws -> TranslationResult? {
+    private func recoverInvalidRecord(_ record: TranslationRecord, for quote: Quote, in context: ModelContext) throws -> TranslationResult? {
         Self.logger.error("Discarding malformed derived translation cache record")
-        let quoteID = record.quoteID
         let script = record.script
         let fidelity = record.fidelity
         let variant = record.requestedVariant ?? .longBranch
         context.delete(record)
-        var descriptor = FetchDescriptor<Quote>(predicate: #Predicate { $0.id == quoteID })
-        descriptor.fetchLimit = 1
-        var regenerated: TranslationResult?
-        if let quote = try context.fetch(descriptor).first {
-            quote.translationBackfillSignature = nil
-            quote.translationBackfillSourceText = nil
-            if !quote.isSoftDeleted {
-                let result = self.translationService.translate(text: quote.textLatin, script: script, fidelity: fidelity, youngerVariant: variant)
-                try Self.stage(results: [result], for: quoteID, sourceText: quote.textLatin, in: context)
-                if result.isAvailable {
-                    regenerated = result
-                }
-            }
-        }
-        return regenerated
+        quote.translationBackfillSignature = nil
+        quote.translationBackfillSourceText = nil
+        let result = self.translationService.translate(text: quote.textLatin, script: script, fidelity: fidelity, youngerVariant: variant)
+        try Self.stage(results: [result], for: quote, in: context)
+        return result.isAvailable ? result : nil
     }
 
     func cache(result: TranslationResult, for quoteID: UUID, sourceText: String) throws {
@@ -104,6 +94,7 @@ final class SwiftDataTranslationRepository: TranslationRepository {
     }
 
     func cache(results: [TranslationResult], for quoteID: UUID, sourceText: String) throws {
+        guard !results.isEmpty else { return }
         let context = self.makeContext()
         try Self.stage(results: results, for: quoteID, sourceText: sourceText, in: context)
         try context.save()
@@ -111,59 +102,67 @@ final class SwiftDataTranslationRepository: TranslationRepository {
     }
 
     static func stage(results: [TranslationResult], for quoteID: UUID, sourceText: String, in context: ModelContext) throws {
-        for result in results {
-            try self.stage(result: result, for: quoteID, sourceText: sourceText, in: context)
-        }
-    }
-
-    private static func stage(result: TranslationResult, for quoteID: UUID, sourceText: String, in context: ModelContext) throws {
-        guard result.sourceText == sourceText else { throw TranslationCacheError.sourceChanged }
+        guard !results.isEmpty else { return }
         var quoteDescriptor = FetchDescriptor<Quote>(predicate: #Predicate { $0.id == quoteID })
         quoteDescriptor.fetchLimit = 1
         guard let quote = try context.fetch(quoteDescriptor).first else { throw QuoteRepositoryError.quoteNotFound }
         guard quote.textLatin == sourceText else { throw TranslationCacheError.sourceChanged }
-        guard result.confidence.isFinite else { throw TranslationRecordError.invalidMetadata }
+        try self.stage(results: results, for: quote, in: context)
+    }
 
-        let cacheKey = TranslationRecord.makeCacheKey(
-            quoteID: quoteID,
-            script: result.script,
-            fidelity: result.fidelity,
-            requestedVariant: result.requestedVariant,
-            engineVersion: result.engineVersion,
-            datasetVersion: result.datasetVersion,
-        )
-
-        var descriptor = FetchDescriptor<TranslationRecord>(
-            predicate: #Predicate { $0.cacheKey == cacheKey },
-        )
-        descriptor.fetchLimit = 1
-
-        if let existing = try context.fetch(descriptor).first {
-            existing.sourceText = sourceText
-            existing.derivationKindRaw = result.derivationKind.rawValue
-            existing.historicalStageRaw = result.historicalStage.rawValue
-            existing.createdAt = result.createdAt
-            existing.normalizedForm = result.normalizedForm
-            existing.diplomaticForm = result.diplomaticForm
-            existing.glyphOutput = result.glyphOutput
-            existing.resolutionStatusRaw = result.resolutionStatus.rawValue
-            existing.supportLevelRaw = result.supportLevel.rawValue
-            existing.evidenceTierRaw = result.evidenceTier.rawValue
-            existing.confidence = result.confidence
-            existing.notesData = try JSONEncoder().encode(result.notes)
-            existing.unresolvedTokensData = try JSONEncoder().encode(result.unresolvedTokens)
-            existing.provenanceData = try JSONEncoder().encode(result.provenance)
-            existing.tokenBreakdownData = try JSONEncoder().encode(result.tokenBreakdown)
-            existing.attestationRefsData = try JSONEncoder().encode(result.attestationRefs)
-            existing.inputLanguageRaw = result.inputLanguage.rawValue
-            existing.userFacingWarningsData = try JSONEncoder().encode(result.userFacingWarnings)
-            existing.updatedAt = Date()
-        } else {
-            let record = try TranslationRecord(result: result, quoteID: quoteID)
-            record.updatedAt = Date()
-            context.insert(record)
+    /// The caller already owns this quote in the transaction. Fetch all matching records once.
+    static func stage(results: [TranslationResult], for quote: Quote, in context: ModelContext) throws {
+        guard !results.isEmpty else { return }
+        guard quote.modelContext === context else { throw QuoteRepositoryError.quoteNotFound }
+        let quoteID = quote.id
+        let sourceText = quote.textLatin
+        let keys = try results.map { result in
+            guard result.sourceText == sourceText else { throw TranslationCacheError.sourceChanged }
+            guard result.confidence.isFinite else { throw TranslationRecordError.invalidMetadata }
+            return TranslationRecord.makeCacheKey(
+                quoteID: quoteID,
+                script: result.script,
+                fidelity: result.fidelity,
+                requestedVariant: result.requestedVariant,
+                engineVersion: result.engineVersion,
+                datasetVersion: result.datasetVersion,
+            )
         }
+        let descriptor = FetchDescriptor<TranslationRecord>(predicate: #Predicate { keys.contains($0.cacheKey) })
+        var records = try Dictionary(uniqueKeysWithValues: context.fetch(descriptor).map { ($0.cacheKey, $0) })
+        for (key, result) in zip(keys, results) {
+            if let existing = records[key] {
+                try self.update(existing, with: result)
+            } else {
+                let record = try TranslationRecord(result: result, quoteID: quoteID)
+                record.updatedAt = Date()
+                context.insert(record)
+                records[key] = record
+            }
+        }
+    }
 
+    private static func update(_ existing: TranslationRecord, with result: TranslationResult) throws {
+        let encoder = JSONEncoder()
+        existing.sourceText = result.sourceText
+        existing.derivationKindRaw = result.derivationKind.rawValue
+        existing.historicalStageRaw = result.historicalStage.rawValue
+        existing.createdAt = result.createdAt
+        existing.normalizedForm = result.normalizedForm
+        existing.diplomaticForm = result.diplomaticForm
+        existing.glyphOutput = result.glyphOutput
+        existing.resolutionStatusRaw = result.resolutionStatus.rawValue
+        existing.supportLevelRaw = result.supportLevel.rawValue
+        existing.evidenceTierRaw = result.evidenceTier.rawValue
+        existing.confidence = result.confidence
+        existing.notesData = try encoder.encode(result.notes)
+        existing.unresolvedTokensData = try encoder.encode(result.unresolvedTokens)
+        existing.provenanceData = try encoder.encode(result.provenance)
+        existing.tokenBreakdownData = try encoder.encode(result.tokenBreakdown)
+        existing.attestationRefsData = try encoder.encode(result.attestationRefs)
+        existing.inputLanguageRaw = result.inputLanguage.rawValue
+        existing.userFacingWarningsData = try encoder.encode(result.userFacingWarnings)
+        existing.updatedAt = Date()
     }
 
     func deleteTranslations(for quoteID: UUID) throws {

@@ -232,7 +232,7 @@ final class SwiftDataQuoteRepository: QuoteRepository {
             quote.savedScriptRaw = storedRunic?.savedScript?.rawValue
             quote.savedAsTransliteration = storedRunic?.savedScript != nil && translations.isEmpty
             context.insert(quote)
-            try SwiftDataTranslationRepository.stage(results: translations, for: quote.id, sourceText: textLatin, in: context)
+            try SwiftDataTranslationRepository.stage(results: translations, for: quote, in: context)
             let artifacts = translations.filter(\.isAvailable)
             if !artifacts.isEmpty {
                 quote.storedTranslationMetadataData = try JSONEncoder().encode(artifacts)

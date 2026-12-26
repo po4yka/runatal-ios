@@ -23,28 +23,33 @@ struct TranslationBackfillWorker {
         let version = self.translationService.versionSignature
         let dataset = self.translationService.datasetVersion
         let signature = "\(version)|\(dataset)"
+        var didCommit = false
+        defer {
+            // One invalidation also covers a partial run interrupted after a durable batch.
+            if didCommit { NotificationCenter.default.post(name: .translationCacheUpdated, object: nil) }
+        }
         while true {
             try Task.checkCancellation()
-            if try self.processBatch(version: version, dataset: dataset, signature: signature) {
-                return
-            }
+            let batch = try self.processBatch(version: version, dataset: dataset, signature: signature)
+            didCommit = didCommit || batch.didCommit
+            if batch.isComplete { return }
             await Task.yield()
         }
     }
 
-    private func processBatch(version: String, dataset: String, signature: String) throws -> Bool {
+    private func processBatch(version: String, dataset: String, signature: String) throws -> (isComplete: Bool, didCommit: Bool) {
         let context = ModelContext(self.modelContainer)
         context.autosaveEnabled = false
         do {
             var pending = self.pendingDescriptor(signature: signature)
-            let pendingCount = try context.fetchCount(pending)
-            pending.fetchLimit = self.batchSize
-            let quotes = try context.fetch(pending)
+            pending.fetchLimit = self.batchSize == Int.max ? Int.max : self.batchSize + 1
+            let pendingQuotes = try context.fetch(pending)
+            let quotes = pendingQuotes.prefix(self.batchSize)
             let state = try self.state(in: context)
-            let completedCount = try context.fetchCount(self.completedDescriptor(signature: signature))
             if quotes.isEmpty && state.isCompleted && state.engineVersion == version && state.datasetVersion == dataset {
-                return true
+                return (true, false)
             }
+            let completedCount = try context.fetchCount(self.completedDescriptor(signature: signature))
             state.engineVersion = version
             state.datasetVersion = dataset
             if state.startedAt == nil || state.isCompleted {
@@ -53,17 +58,16 @@ struct TranslationBackfillWorker {
             for quote in quotes {
                 let elder = self.translationService.translate(text: quote.textLatin, script: .elder, fidelity: .strict)
                 let younger = self.translationService.translate(text: quote.textLatin, script: .younger, fidelity: .strict, youngerVariant: .longBranch)
-                try SwiftDataTranslationRepository.stage(results: [elder, younger], for: quote.id, sourceText: quote.textLatin, in: context)
+                try SwiftDataTranslationRepository.stage(results: [elder, younger], for: quote, in: context)
                 quote.translationBackfillSignature = signature
                 quote.translationBackfillSourceText = quote.textLatin
             }
             state.processedCount = completedCount + quotes.count
             state.updatedAt = Date()
-            state.isCompleted = pendingCount <= quotes.count
+            state.isCompleted = pendingQuotes.count <= self.batchSize
             state.completedAt = state.isCompleted ? Date() : nil
             try self.commit(context)
-            NotificationCenter.default.post(name: .translationCacheUpdated, object: nil)
-            return state.isCompleted
+            return (state.isCompleted, true)
         } catch {
             context.rollback()
             throw error
