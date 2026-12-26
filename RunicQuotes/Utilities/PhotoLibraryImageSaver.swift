@@ -52,6 +52,10 @@ enum PhotoLibraryImageSaveError: LocalizedError {
     case accessDenied
     case renderingFailed
 
+    static func message(for error: any Error) -> String {
+        (error as? Self)?.errorDescription ?? "Photos could not save this image. Try again or share the image."
+    }
+
     var errorDescription: String? {
         switch self {
         case .accessDenied:

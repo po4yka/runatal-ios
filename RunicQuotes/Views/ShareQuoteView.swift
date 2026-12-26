@@ -343,7 +343,7 @@ struct ShareQuoteView: View {
                     self.savedCard = saved
                     UIAccessibility.post(notification: .announcement, argument: "Saved to Photos")
                 } catch {
-                    self.saveErrorMessage = error.localizedDescription
+                    self.saveErrorMessage = PhotoLibraryImageSaveError.message(for: error)
                 }
             }
         }

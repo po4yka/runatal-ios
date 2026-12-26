@@ -14,6 +14,15 @@ import Testing
 @Suite(.tags(.utility))
 struct PhotoLibraryImageSaverTests {
     @Test
+    func saveAlertUsesOnlyKnownMessages() {
+        let diagnostic = NSError(domain: "Photos", code: 1, userInfo: [NSLocalizedDescriptionKey: "Private path /library/card.png"])
+        let message = PhotoLibraryImageSaveError.message(for: diagnostic)
+        #expect(message == "Photos could not save this image. Try again or share the image.")
+        let denied = PhotoLibraryImageSaveError.accessDenied
+        #expect(PhotoLibraryImageSaveError.message(for: denied) == denied.errorDescription)
+    }
+
+    @Test
     func authorizedSaveWritesImageAndAwaitsCompletion() async throws {
         let imageData = Data([0x89, 0x50, 0x4E, 0x47])
         var writtenData: Data?
