@@ -303,8 +303,8 @@ final class SwiftDataQuoteRepository: QuoteRepository {
     func hideQuote(id: UUID) throws -> QuoteRecord {
         let record = try self.transaction { context in
             let quote = try self.requireQuote(id: id, in: context)
+            guard !quote.isSoftDeleted else { throw QuoteRepositoryError.conflictingEdit }
             quote.isHidden = true
-            quote.isSoftDeleted = false
             quote.deletionID = UUID()
             quote.deletedAt = nil
             return QuoteRecord(from: quote)
@@ -316,6 +316,7 @@ final class SwiftDataQuoteRepository: QuoteRepository {
     func softDeleteQuote(id: UUID, deletedAt: Date = Date()) throws -> QuoteRecord {
         let record = try self.transaction { context in
             let quote = try self.requireQuote(id: id, in: context)
+            guard !quote.isSoftDeleted else { throw QuoteRepositoryError.conflictingEdit }
             quote.isSoftDeleted = true
             quote.isHidden = false
             quote.deletionID = UUID()

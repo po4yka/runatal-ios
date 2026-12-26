@@ -368,6 +368,17 @@ struct QuoteRepositoryTests {
 
 extension QuoteRepositoryTests {
     @Test
+    func delayedArchiveActionsCannotCancelOrExtendTrashRetention() throws {
+        let (repository, _) = try makeRepository()
+        let record = try repository.createQuote(textLatin: "Personal note", author: "Reader", source: nil, collection: .stoic)
+        let deleted = try repository.softDeleteQuote(id: record.id, deletedAt: Date(timeIntervalSince1970: 100))
+        #expect(throws: QuoteRepositoryError.conflictingEdit) { try repository.hideQuote(id: record.id) }
+        #expect(throws: QuoteRepositoryError.conflictingEdit) { try repository.softDeleteQuote(id: record.id, deletedAt: .now) }
+        #expect(try repository.quote(id: record.id) == deleted)
+        #expect(try repository.purgeDeletedQuotes(before: Date(timeIntervalSince1970: 101)) == 1)
+    }
+
+    @Test
     func movingAPassageChangesOnlyItsCollection() throws {
         let (repository, _) = try makeRepository()
         try repository.seedIfNeeded()
