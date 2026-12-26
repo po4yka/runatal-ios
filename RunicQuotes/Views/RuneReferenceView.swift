@@ -44,8 +44,6 @@ struct RuneReferenceView: View {
                 || $0.meaning.localizedStandardContains(query)
                 || $0.sound.localizedStandardContains(query)
                 || $0.glyph.localizedStandardContains(query)
-                || $0.codePointLabel == query.uppercased()
-                || $0.codePointLabel == "U+" + query.uppercased()
         }
     }
 
@@ -58,7 +56,8 @@ struct RuneReferenceView: View {
     }
 
     private var catalog: some View {
-        ScrollView {
+        let matches = self.filteredRunes
+        return ScrollView {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
                 Text("Runes")
                     .font(.system(.largeTitle, design: .serif).weight(.medium))
@@ -68,7 +67,7 @@ struct RuneReferenceView: View {
                     ReadingSearchField(text: self.$searchText, prompt: "Name, number or glyph", palette: self.palette)
                 }
                 self.catalogHeader
-                if self.filteredRunes.isEmpty {
+                if matches.isEmpty {
                     ContentUnavailableView {
                         Label("No matching runes", systemImage: "magnifyingglass")
                     } description: {
@@ -83,7 +82,7 @@ struct RuneReferenceView: View {
                         }
                     }
                 } else {
-                    self.runeGrid
+                    self.runeGrid(matches)
                 }
             }
             .padding(.horizontal, DesignTokens.Spacing.lg)
@@ -141,9 +140,9 @@ struct RuneReferenceView: View {
             .fixedSize(horizontal: false, vertical: true)
     }
 
-    private var runeGrid: some View {
+    private func runeGrid(_ matches: [RuneInfo]) -> some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: self.cellWidth), spacing: 0)], spacing: 0) {
-            ForEach(self.filteredRunes) { rune in
+            ForEach(matches) { rune in
                 NavigationLink {
                     RuneDetailView(rune: rune)
                 } label: {
