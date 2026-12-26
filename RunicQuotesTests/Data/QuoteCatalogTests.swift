@@ -115,6 +115,28 @@ struct QuoteCatalogTests {
     }
 
     @Test
+    func currentLibraryNeedsNoMigrationReadsOrWritesOnRelaunch() throws {
+        let context = try TestSupport.makeModelContext()
+        let repository = try TestSupport.makeSeededRepository(in: context)
+        _ = try repository.createQuote(textLatin: "My reading", author: "Author", source: nil, collection: .stoic)
+        _ = try SwiftDataUserPreferencesRepository(modelContext: context).snapshot()
+        #expect(try QuoteSeedCatalog.legacyIdentities().allSatisfy { $0.source == nil })
+        let candidates = QuoteCatalogUpgrade.candidates(includeUnidentified: false)
+        #expect(try context.fetchCount(candidates) == 0)
+        let readOnly = SwiftDataQuoteRepository(modelContext: context, commit: { _ in throw TestError(message: "Unexpected write") })
+        try readOnly.seedIfNeeded()
+        #expect(try readOnly.purgeDeletedQuotes(before: Date()) == 0)
+
+        let retired = Quote(textLatin: "Legacy", author: "A", isUserGenerated: true)
+        retired.runicTransliterationVersion = nil
+        context.insert(retired)
+        try context.save()
+        #expect(try context.fetch(candidates).map(\.id) == [retired.id])
+        try repository.seedIfNeeded()
+        #expect(try ModelContext(context.container).fetchCount(candidates) == 0)
+    }
+
+    @Test
     func concurrentActorSeedsCannotCreateDuplicateBuiltInIdentities() async throws {
         let container = try TestSupport.makeModelContainer()
         let first = QuoteProvider(modelContainer: container)

@@ -27,7 +27,7 @@ final class QuotePackInstaller: Sendable {
         context.autosaveEnabled = false
         do {
             let preferences = try UserPreferences.getOrCreate(in: context)
-            let added = try Self.stage(pack: pack, in: context)
+            let added = try Self.stage(packs: [pack], in: context)
             preferences.installedPackIDs.insert(pack.id)
             try self.commit(context)
             NotificationCenter.default.post(name: .libraryDidChange, object: nil)
@@ -40,13 +40,11 @@ final class QuotePackInstaller: Sendable {
     }
 
     /// Also repairs legacy installed flags that previously imported no content.
-    static func stageLegacyInstalls(in context: ModelContext) throws {
-        let preferences = try context.fetch(FetchDescriptor<UserPreferences>())
+    static func stageLegacyInstalls(preferences: [UserPreferences], in context: ModelContext) throws {
         let installed = preferences.reduce(into: Set<String>()) { $0.formUnion($1.installedPackIDs) }
         guard !installed.isEmpty else { return }
-        for pack in try QuotePack.loadCatalog() where installed.contains(pack.id) {
-            _ = try Self.stage(pack: pack, in: context)
-        }
+        let packs = try QuotePack.loadCatalog().filter { installed.contains($0.id) }
+        _ = try Self.stage(packs: packs, in: context)
     }
 
     private static func linkLegacyImport(
@@ -73,33 +71,35 @@ final class QuotePackInstaller: Sendable {
         }
     }
 
-    private static func stage(pack: QuotePack, in context: ModelContext) throws -> Int {
+    private static func stage(packs: [QuotePack], in context: ModelContext) throws -> Int {
         let receipts = try Dictionary(uniqueKeysWithValues: context.fetch(FetchDescriptor<QuoteSeedReceipt>()).map { ($0.seedID, $0) })
         let catalog = try QuoteSeedCatalog.load()
         var added = 0
-        for entry in pack.quotes {
-            let identity = "pack:\(pack.id):\(entry.id)"
-            // Compare only the two bundled catalogs. Never match a reader's own text.
-            let seed = catalog.first { $0.textLatin == entry.textLatin && $0.author == entry.author }
-            if let seed, let canonical = receipts[seed.id] {
-                if let imported = receipts[identity] {
-                    try self.linkLegacyImport(imported, to: canonical, entry: entry, seed: seed, in: context)
-                } else {
-                    context.insert(QuoteSeedReceipt(seedID: identity, quoteID: canonical.quoteID))
+        for pack in packs {
+            for entry in pack.quotes {
+                let identity = "pack:\(pack.id):\(entry.id)"
+                // Compare only the two bundled catalogs. Never match a reader's own text.
+                let seed = catalog.first { $0.textLatin == entry.textLatin && $0.author == entry.author }
+                if let seed, let canonical = receipts[seed.id] {
+                    if let imported = receipts[identity] {
+                        try self.linkLegacyImport(imported, to: canonical, entry: entry, seed: seed, in: context)
+                    } else {
+                        context.insert(QuoteSeedReceipt(seedID: identity, quoteID: canonical.quoteID))
+                    }
+                    continue
                 }
-                continue
+                guard receipts[identity] == nil else { continue }
+                let quote = Quote(textLatin: entry.textLatin, author: entry.author, collection: entry.collection)
+                quote.id = QuoteSeedReceipt.stableQuoteID(for: identity)
+                quote.builtInID = identity
+                quote.source = entry.source
+                quote.runicElder = RunicTransliterator.transliterate(entry.textLatin, to: .elder).glyphOutput
+                quote.runicYounger = RunicTransliterator.transliterate(entry.textLatin, to: .younger).glyphOutput
+                quote.runicCirth = RunicTransliterator.transliterate(entry.textLatin, to: .cirth).glyphOutput
+                context.insert(quote)
+                context.insert(QuoteSeedReceipt(seedID: identity, quoteID: quote.id))
+                added += 1
             }
-            guard receipts[identity] == nil else { continue }
-            let quote = Quote(textLatin: entry.textLatin, author: entry.author, collection: entry.collection)
-            quote.id = QuoteSeedReceipt.stableQuoteID(for: identity)
-            quote.builtInID = identity
-            quote.source = entry.source
-            quote.runicElder = RunicTransliterator.transliterate(entry.textLatin, to: .elder).glyphOutput
-            quote.runicYounger = RunicTransliterator.transliterate(entry.textLatin, to: .younger).glyphOutput
-            quote.runicCirth = RunicTransliterator.transliterate(entry.textLatin, to: .cirth).glyphOutput
-            context.insert(quote)
-            context.insert(QuoteSeedReceipt(seedID: identity, quoteID: quote.id))
-            added += 1
         }
         return added
     }
