@@ -14,6 +14,7 @@ import UserNotifications
 @main
 @MainActor
 struct RunicQuotesApp: App {
+    private let privacyCover = ScenePrivacyCover()
     @StateObject private var library: AppLibrary
     private let featureDiscoveryController: FeatureDiscoveryController
 

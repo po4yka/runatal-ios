@@ -24,6 +24,21 @@ final class RunicQuotesUISmokeTests: RunicQuotesUITestCase {
         self.assertNoFallbackBanner(in: app)
     }
 
+    func testBackgroundCoverReleasesThePresentedSheetWhenReturningToTheApp() {
+        let app = self.launchApp(extraEnvironment: ["UI_TEST_RESET_PERSISTENT_STORE": "1"])
+        self.waitForQuoteCard(in: app, timeout: 8)
+        self.openSettings(in: app)
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 5) || app.state == .runningBackgroundSuspended)
+        app.activate()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 5))
+        let done = app.buttons["settings_done"]
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        XCTAssertTrue(done.isHittable)
+        self.closeSettings(in: app)
+        self.waitForQuoteCard(in: app)
+    }
+
     func testFailedOpenBlocksWritesUntilRetryOpensTheLibrary() {
         let app = self.launchApp(extraEnvironment: [
             "UI_TEST_RESET_PERSISTENT_STORE": "1",
