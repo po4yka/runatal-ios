@@ -29,8 +29,8 @@ struct SavedQuotesViewModelTests {
 
         #expect(viewModel.state.errorMessage == nil)
         #expect(viewModel.state.savedIDs == snapshot.savedQuoteIDs)
-        #expect(viewModel.visibleQuotes(in: matches, savedOnly: true).map(\.id) == [second.id, first.id])
-        #expect(viewModel.visibleQuotes(in: matches, savedOnly: false).map(\.id) == matches.map(\.id))
+        #expect(viewModel.visibleQuotes(in: matches.compactMap(LibraryQuote.init(from:)), savedOnly: true).map(\.id) == [second.id, first.id])
+        #expect(viewModel.visibleQuotes(in: matches.compactMap(LibraryQuote.init(from:)), savedOnly: false).map(\.id) == matches.map(\.id))
     }
 
     @Test
@@ -47,7 +47,7 @@ struct SavedQuotesViewModelTests {
         #expect(viewModel.state.savedIDs == [quote.id])
         #expect(try preferences.snapshot().savedQuoteIDs == [quote.id])
         viewModel.toggleSaved(quote.id)
-        #expect(viewModel.visibleQuotes(in: [quote], savedOnly: true).isEmpty)
+        #expect(viewModel.visibleQuotes(in: [quote].compactMap(LibraryQuote.init(from:)), savedOnly: true).isEmpty)
         #expect(try preferences.snapshot().savedQuoteIDs.isEmpty)
     }
 
@@ -59,21 +59,21 @@ struct SavedQuotesViewModelTests {
         let preferences = SwiftDataUserPreferencesRepository(modelContext: context)
         let viewModel = SavedQuotesViewModel(preferencesRepository: preferences)
         viewModel.refresh()
-        #expect(viewModel.visibleQuotes(in: [quote], savedOnly: true).isEmpty)
+        #expect(viewModel.visibleQuotes(in: [quote].compactMap(LibraryQuote.init(from:)), savedOnly: true).isEmpty)
 
         try preferences.apply([.toggleSavedQuote(quote.id)])
         viewModel.refresh()
-        #expect(try viewModel.visibleQuotes(in: repository.allQuotes(), savedOnly: true).map(\.id) == [quote.id])
+        #expect(try viewModel.visibleQuotes(in: repository.libraryQuotes(), savedOnly: true).map(\.id) == [quote.id])
 
-        let hidden = try repository.hideQuote(id: quote.id)
-        #expect(viewModel.visibleQuotes(in: [hidden], savedOnly: true).isEmpty)
-        #expect(try viewModel.visibleQuotes(in: repository.allQuotes(), savedOnly: true).isEmpty)
+        _ = try repository.hideQuote(id: quote.id)
+        #expect(try repository.allQuotes().isEmpty)
+        #expect(try viewModel.visibleQuotes(in: repository.libraryQuotes(), savedOnly: true).isEmpty)
         _ = try repository.restoreQuote(id: quote.id)
-        let deleted = try repository.softDeleteQuote(id: quote.id)
-        #expect(viewModel.visibleQuotes(in: [deleted], savedOnly: true).isEmpty)
-        #expect(viewModel.visibleQuotes(in: [deleted], savedOnly: false).isEmpty)
+        _ = try repository.softDeleteQuote(id: quote.id)
+        #expect(try viewModel.visibleQuotes(in: repository.libraryQuotes(), savedOnly: true).isEmpty)
+        #expect(try viewModel.visibleQuotes(in: repository.libraryQuotes(), savedOnly: false).isEmpty)
         _ = try repository.restoreQuote(id: quote.id)
-        #expect(try viewModel.visibleQuotes(in: repository.allQuotes(), savedOnly: true).map(\.id) == [quote.id])
+        #expect(try viewModel.visibleQuotes(in: repository.libraryQuotes(), savedOnly: true).map(\.id) == [quote.id])
     }
 
     @Test
@@ -90,7 +90,7 @@ struct SavedQuotesViewModelTests {
         viewModel.toggleSaved(saved.id)
 
         #expect(viewModel.state.errorMessage == "Couldn’t update the bookmark. save failed")
-        #expect(viewModel.visibleQuotes(in: [saved], savedOnly: true).map(\.id) == [saved.id])
+        #expect(viewModel.visibleQuotes(in: [saved].compactMap(LibraryQuote.init(from:)), savedOnly: true).map(\.id) == [saved.id])
         preferences.saveResult = .success(())
         viewModel.toggleSaved(saved.id)
         #expect(viewModel.state.errorMessage == nil)
@@ -124,8 +124,9 @@ struct SavedQuotesViewModelTests {
     }
 
     @Test
-    func copyQuoteTextFormatsForSharing() {
+    func copyQuoteTextFormatsForSharing() throws {
         let quote = TestSupport.makeQuoteRecord(text: "Fortune favors the bold", author: "Virgil")
-        #expect(SavedQuotesViewModel.copyQuoteText(quote) == "\"Fortune favors the bold\" -- Virgil")
+        let row = try #require(LibraryQuote(from: quote))
+        #expect(SavedQuotesViewModel.copyQuoteText(row) == "\"Fortune favors the bold\" -- Virgil")
     }
 }

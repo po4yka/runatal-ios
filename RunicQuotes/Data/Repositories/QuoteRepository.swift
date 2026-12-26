@@ -21,8 +21,8 @@ protocol QuoteRepository: Sendable {
     /// Get a random quote for a specific script
     func randomQuote(for script: RunicScript) throws -> QuoteRecord
 
-    /// Get all quotes
     func allQuotes() throws -> [QuoteRecord]
+    func libraryQuotes() throws -> [LibraryQuote]
     /// One coherent snapshot of visible and archived records for presentation.
     func readingLibraryQuotes() throws -> [QuoteRecord]
 
@@ -199,6 +199,10 @@ final class SwiftDataQuoteRepository: QuoteRepository {
 
     func allQuotes() throws -> [QuoteRecord] {
         try QuoteQueries.visible(in: self.makeContext()).map(QuoteRecord.init(from:))
+    }
+
+    func libraryQuotes() throws -> [LibraryQuote] {
+        try self.makeContext().fetch(QuoteQueries.libraryDescriptor()).compactMap(LibraryQuote.init(from:))
     }
 
     func readingLibraryQuotes() throws -> [QuoteRecord] {

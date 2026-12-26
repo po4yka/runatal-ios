@@ -45,13 +45,13 @@ final class SavedQuotesViewModel: ObservableObject {
     }
 
     /// Keep the caller’s search scope and order. A restored quote can regain its bookmark.
-    func visibleQuotes(in quotes: [QuoteRecord], savedOnly: Bool) -> [QuoteRecord] {
-        quotes.filter { quote in
-            !quote.isDeleted && !quote.isHidden && (!savedOnly || self.state.savedIDs?.contains(quote.id) == true)
-        }
+    func visibleQuotes(in quotes: [LibraryQuote], savedOnly: Bool) -> [LibraryQuote] {
+        guard savedOnly else { return quotes }
+        guard let savedIDs = self.state.savedIDs, !savedIDs.isEmpty else { return [] }
+        return quotes.filter { savedIDs.contains($0.id) }
     }
 
-    static func copyQuoteText(_ quote: QuoteRecord) -> String {
+    static func copyQuoteText(_ quote: LibraryQuote) -> String {
         "\"\(quote.textLatin)\" -- \(quote.author)"
     }
 

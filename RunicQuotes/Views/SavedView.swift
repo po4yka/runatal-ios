@@ -13,7 +13,7 @@ struct SavedView: View {
     @EnvironmentObject private var viewModel: SavedQuotesViewModel
     @State private var bookmarkFeedback = false
 
-    let quotes: [QuoteRecord]
+    let quotes: [LibraryQuote]
     let palette: AppThemePalette
     var savedOnly = false
     var searchText = ""

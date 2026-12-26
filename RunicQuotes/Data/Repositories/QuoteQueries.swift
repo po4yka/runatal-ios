@@ -29,6 +29,12 @@ enum QuoteQueries {
         return descriptor
     }
 
+    static func libraryDescriptor(in collection: QuoteCollection = .all) -> FetchDescriptor<Quote> {
+        var descriptor = self.descriptor(in: collection, includesPersonal: true)
+        descriptor.propertiesToFetch = [\.id, \.textLatin, \.author, \.collectionRaw, \.isHidden, \.isSoftDeleted, \.catalogAlias, \.createdAt]
+        return descriptor
+    }
+
     static func visible(in context: ModelContext) throws -> [Quote] {
         try context.fetch(self.descriptor())
     }

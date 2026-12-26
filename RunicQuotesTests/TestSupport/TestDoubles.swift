@@ -208,6 +208,10 @@ final class TestQuoteRepository: QuoteRepository, @unchecked Sendable {
         }
     }
 
+    func libraryQuotes() throws -> [LibraryQuote] {
+        try self.allQuotes().compactMap(LibraryQuote.init(from:))
+    }
+
     func allQuotes() throws -> [QuoteRecord] {
         if let allQuotesError {
             throw allQuotesError
@@ -428,5 +432,12 @@ private extension NSLock {
         self.lock()
         defer { self.unlock() }
         return work()
+    }
+}
+
+extension LibraryQuote {
+    init?(from record: QuoteRecord) {
+        guard !record.isHidden, !record.isDeleted else { return nil }
+        self.init(id: record.id, textLatin: record.textLatin, author: record.author, collection: record.collection)
     }
 }

@@ -28,6 +28,7 @@ struct SearchView: View {
     @StateObject private var viewModel: SearchViewModel
     @State private var savedOnly = false
     @State private var creatingQuote = false
+    @State private var isVisible = false
 
     private let createEditQuoteViewBuilder: CreateEditQuoteViewBuilder
     private let archiveViewBuilder: ArchiveViewBuilder
@@ -111,15 +112,20 @@ struct SearchView: View {
                     }
                 }
             }
-            .task {
+            .onAppear {
+                self.isVisible = true
                 self.viewModel.onAppear()
                 self.viewModel.updateSearchText(self.searchCoordinator.query)
             }
+            .onDisappear {
+                self.isVisible = false
+                self.viewModel.onDisappear()
+            }
             .onReceive(NotificationCenter.default.publisher(for: .libraryDidChange).receive(on: RunLoop.main)) { _ in
-                self.viewModel.onAppear()
+                if self.isVisible { self.viewModel.onAppear() }
             }
             .onChange(of: self.searchCoordinator.query) { _, newValue in
-                self.viewModel.updateSearchText(newValue)
+                if self.isVisible { self.viewModel.updateSearchText(newValue) }
             }
     }
 

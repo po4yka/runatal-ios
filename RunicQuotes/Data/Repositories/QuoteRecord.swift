@@ -86,3 +86,21 @@ struct QuoteEdit {
         )
     }
 }
+
+/// Lists need only the visible row. Fetch the complete reading after navigation.
+struct LibraryQuote: Identifiable, Equatable, Sendable {
+    let id: UUID
+    let textLatin: String
+    let author: String
+    let collection: QuoteCollection
+}
+
+extension LibraryQuote {
+    init?(from quote: Quote) {
+        guard !quote.isHidden, !quote.isSoftDeleted, quote.catalogAlias == nil else { return nil }
+        self.id = quote.id
+        self.textLatin = quote.textLatin
+        self.author = quote.author
+        self.collection = quote.collection
+    }
+}

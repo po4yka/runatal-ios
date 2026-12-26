@@ -15,7 +15,7 @@ final class SearchViewModel: ObservableObject {
     // MARK: - State
 
     struct State {
-        var filteredQuotes: [QuoteRecord] = []
+        var filteredQuotes: [LibraryQuote] = []
         var isSearchActive: Bool = false
         var searchText: String = ""
         var selectedCollection: QuoteCollection?
@@ -28,8 +28,11 @@ final class SearchViewModel: ObservableObject {
     // MARK: - Dependencies
 
     private let quoteProvider: QuoteProvider
-    private var cachedQuotes: [QuoteRecord] = []
+    private var cachedQuotes: [LibraryQuote] = []
     private var loadTask: Task<Void, Never>?
+    private var filterTask: Task<Void, Never>?
+    private var requestedText = ""
+    private var requestedCollection: QuoteCollection?
 
     // MARK: - Initialization
 
@@ -37,69 +40,87 @@ final class SearchViewModel: ObservableObject {
         self.quoteProvider = quoteProvider
     }
 
-    /// Load all visible quotes into cache when the view appears.
     func onAppear() {
         self.loadTask?.cancel()
+        self.filterTask?.cancel()
         var loading = self.state
         loading.isLoading = true
         loading.errorMessage = nil
         self.state = loading
         self.loadTask = Task { [weak self, quoteProvider] in
             do {
-                try Task.checkCancellation()
-                let quotes = try await quoteProvider.allQuotes()
+                let quotes = try await quoteProvider.libraryQuotes()
                 guard let self, !Task.isCancelled else { return }
                 self.cachedQuotes = quotes
-                var loaded = self.state
-                loaded.isLoading = false
-                self.publish(loaded)
+                self.loadTask = nil
+                self.publishResults()
             } catch {
                 guard let self, !Task.isCancelled else { return }
-                var failed = self.state
-                failed.errorMessage = error.localizedDescription
-                failed.isLoading = false
-                self.state = failed
+                self.loadTask = nil
+                self.cachedQuotes = []
+                self.state = self.requestState(error: error.localizedDescription)
             }
         }
     }
 
-    /// Publish the search controls and their results in one change.
+    func onDisappear() {
+        self.loadTask?.cancel()
+        self.loadTask = nil
+        self.filterTask?.cancel()
+        self.filterTask = nil
+    }
+
     func updateSearchText(_ text: String) {
-        guard text != self.state.searchText else { return }
-        var next = self.state
-        next.searchText = text
-        next.isSearchActive = !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        if !next.isSearchActive { next.selectedCollection = nil }
-        self.publish(next)
+        guard text != self.requestedText else { return }
+        self.requestedText = text
+        if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { self.requestedCollection = nil }
+        self.publishResults()
     }
 
     func updateSelectedCollection(_ collection: QuoteCollection?) {
-        var next = self.state
-        next.selectedCollection = next.selectedCollection == collection ? nil : collection
-        self.publish(next)
+        self.requestedCollection = self.requestedCollection == collection ? nil : collection
+        self.publishResults()
     }
 
     func clearSearch() {
-        var next = self.state
-        next.searchText = ""
-        next.selectedCollection = nil
-        next.isSearchActive = false
-        self.publish(next)
+        self.updateSearchText("")
     }
 
-    private func publish(_ next: State) {
-        var next = next
-        if next.isSearchActive {
-            let query = next.searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-            let collection = next.selectedCollection ?? .all
-            next.filteredQuotes = self.cachedQuotes.filter { quote in
-                collection.contains(quote) && (quote.textLatin.localizedStandardContains(query)
-                    || quote.author.localizedStandardContains(query))
-            }
-        } else {
+    private func requestState(error: String? = nil) -> State {
+        State(
+            isSearchActive: !self.requestedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+            searchText: self.requestedText,
+            selectedCollection: self.requestedCollection,
+            errorMessage: error,
+        )
+    }
+
+    /// A reload consumes the latest query. A cancelled search cannot publish stale rows.
+    private func publishResults() {
+        guard self.loadTask == nil else { return }
+        self.filterTask?.cancel()
+        var next = self.requestState(error: self.state.errorMessage)
+        guard next.isSearchActive, !self.cachedQuotes.isEmpty else {
             next.filteredQuotes = self.cachedQuotes
+            self.state = next
+            return
         }
-        self.state = next
+        let query = next.searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let collection = next.selectedCollection ?? .all
+        self.filterTask = Task { [weak self, cachedQuotes] in
+            guard let rows = try? await Self.matches(in: cachedQuotes, query: query, collection: collection), !Task.isCancelled else { return }
+            next.filteredQuotes = rows
+            self?.state = next
+        }
+    }
+
+    @concurrent
+    private static func matches(in quotes: [LibraryQuote], query: String, collection: QuoteCollection) async throws -> [LibraryQuote] {
+        try quotes.filter { quote in
+            try Task.checkCancellation()
+            return (collection == .all || collection == quote.collection)
+                && (quote.textLatin.localizedStandardContains(query) || quote.author.localizedStandardContains(query))
+        }
     }
 }
 

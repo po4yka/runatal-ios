@@ -15,7 +15,7 @@ import SwiftUI
 
 /// Shared by search, collections and installed packs. A bookmark never opens the passage.
 struct QuoteSearchResultsSectionView: View {
-    let quotes: [QuoteRecord]
+    let quotes: [LibraryQuote]
     let palette: AppThemePalette
     let savedIDs: Set<UUID>?
     let toggleSaved: (UUID) -> Void
@@ -56,7 +56,7 @@ struct QuoteSearchResultsSectionView: View {
     }
 
     @ViewBuilder
-    private func actions(for quote: QuoteRecord, saved: Bool) -> some View {
+    private func actions(for quote: LibraryQuote, saved: Bool) -> some View {
         Button("Copy", systemImage: "doc.on.doc") {
             let text = SavedQuotesViewModel.copyQuoteText(quote)
             #if canImport(UIKit)

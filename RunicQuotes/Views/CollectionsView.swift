@@ -12,14 +12,30 @@ import TipKit
 struct CollectionsView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.runicTheme) private var runicTheme
-    @Query(filter: #Predicate<Quote> { !$0.isSoftDeleted && !$0.isHidden && $0.catalogAlias == nil }, sort: \Quote.createdAt)
-    private var quotes: [Quote]
+    @Query(QuoteQueries.libraryDescriptor()) private var quotes: [Quote]
 
     private var palette: AppThemePalette {
         .themed(self.runicTheme, for: self.colorScheme)
     }
 
+    private struct Summary {
+        var count = 0
+        var excerpt: String?
+    }
+
+    private var summaries: [QuoteCollection: Summary] {
+        var result: [QuoteCollection: Summary] = [.all: Summary(count: self.quotes.count, excerpt: self.quotes.first?.textLatin)]
+        for quote in self.quotes {
+            let collection = quote.collection
+            guard collection != .all else { continue }
+            if result[collection] == nil { result[collection] = Summary(excerpt: quote.textLatin) }
+            result[collection]?.count += 1
+        }
+        return result
+    }
+
     var body: some View {
+        let summaries = self.summaries
         List {
             NavigationLink(value: LibraryDestination.packs) {
                 Label("Quote Packs", systemImage: "books.vertical")
@@ -30,13 +46,13 @@ struct CollectionsView: View {
             .listRowBackground(Color.clear)
 
             ForEach(QuoteCollection.allCases) { collection in
-                let contents = self.quotes.filter { collection == .all || $0.collection == collection }
+                let contents = summaries[collection] ?? Summary()
                 NavigationLink(value: LibraryDestination.collection(collection)) {
                     CollectionShelfRow(
                         palette: self.palette,
                         title: collection.displayName,
                         count: contents.count,
-                        excerpt: contents.first?.textLatin,
+                        excerpt: contents.excerpt,
                     )
                 }
                 .accessibilityIdentifier("collection_\(collection.rawValue)")
@@ -70,8 +86,7 @@ struct LibraryShelfView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.runicTheme) private var runicTheme
     @EnvironmentObject private var featureDiscoveryController: FeatureDiscoveryController
-    @Query(filter: #Predicate<Quote> { !$0.isSoftDeleted && !$0.isHidden && $0.catalogAlias == nil }, sort: \Quote.createdAt)
-    private var quotes: [Quote]
+    @Query private var quotes: [Quote]
     @Query private var receipts: [QuoteSeedReceipt]
     let shelf: Shelf
 
@@ -79,20 +94,31 @@ struct LibraryShelfView: View {
         .themed(self.runicTheme, for: self.colorScheme)
     }
 
-    private var contents: [QuoteRecord] {
-        let visible: [Quote]
-        switch self.shelf {
+    init(shelf: Shelf) {
+        self.shelf = shelf
+        switch shelf {
         case .collection(let collection):
-            visible = self.quotes.filter { collection == .all || $0.collection == collection }
+            self._quotes = Query(QuoteQueries.libraryDescriptor(in: collection))
+            self._receipts = Query(filter: #Predicate<QuoteSeedReceipt> { _ in false })
         case .pack(let pack):
-            let identities = Dictionary(uniqueKeysWithValues: self.receipts.map { ($0.seedID, $0) })
-            let byID = Dictionary(uniqueKeysWithValues: self.quotes.map { ($0.id, $0) })
-            visible = pack.quotes.compactMap { entry in
-                guard let id = identities["pack:\(pack.id):\(entry.id)"]?.quoteID else { return nil }
-                return byID[id]
-            }
+            let seeds = pack.quotes.map { "pack:\(pack.id):\($0.id)" }
+            self._quotes = Query(QuoteQueries.libraryDescriptor())
+            self._receipts = Query(filter: #Predicate<QuoteSeedReceipt> { seeds.contains($0.seedID) })
         }
-        return visible.map(QuoteRecord.init(from:))
+    }
+
+    private var contents: [LibraryQuote] {
+        guard case .pack(let pack) = self.shelf else { return self.quotes.compactMap(LibraryQuote.init(from:)) }
+        let identities = Dictionary(uniqueKeysWithValues: self.receipts.map { ($0.seedID, $0) })
+        let wanted = Set(self.receipts.compactMap(\.quoteID))
+        var byID: [UUID: LibraryQuote] = [:]
+        for quote in self.quotes where wanted.contains(quote.id) {
+            byID[quote.id] = LibraryQuote(from: quote)
+        }
+        return pack.quotes.compactMap { entry in
+            guard let id = identities["pack:\(pack.id):\(entry.id)"]?.quoteID else { return nil }
+            return byID[id]
+        }
     }
 
     var body: some View {

@@ -46,6 +46,11 @@ actor QuoteProvider {
         try self.repository.allQuotes()
     }
 
+    func libraryQuotes() throws -> [LibraryQuote] {
+        try Task.checkCancellation()
+        return try self.repository.libraryQuotes()
+    }
+
     func readingLibraryQuotes() async throws -> [QuoteRecord] {
         try self.repository.readingLibraryQuotes()
     }
