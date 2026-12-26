@@ -40,6 +40,27 @@ struct TranslationCacheFreshnessTests {
     }
 
     @Test
+    func staleTranslationCannotRecreateErasedOrEditedContent() throws {
+        let context = try TestSupport.makeModelContext()
+        let quotes = SwiftDataQuoteRepository(modelContext: context)
+        for erase in [false, true] {
+            let result = TestSupport.makeTranslationResult(sourceText: "Private passage")
+            let original = try quotes.createQuote(textLatin: result.sourceText, author: "Reader", source: nil, collection: .stoic)
+            let pending = ModelContext(context.container)
+            pending.autosaveEnabled = false
+            try SwiftDataTranslationRepository.stage(results: [result], for: original.id, sourceText: original.textLatin, in: pending)
+            if erase {
+                try quotes.eraseQuote(quotes.softDeleteQuote(id: original.id))
+            } else {
+                _ = try quotes.updateQuote(id: original.id, textLatin: "Replacement", author: "Reader", source: nil, collection: .stoic)
+            }
+            #expect(try !SwiftDataTranslationRepository.commitIfCurrent(pending, sources: [original.id: original.textLatin]))
+            #expect(!pending.hasChanges)
+            #expect(try ModelContext(context.container).fetchCount(FetchDescriptor<TranslationRecord>()) == 0)
+        }
+    }
+
+    @Test
     func currentUnavailableResultSupersedesObsoleteSupportWithoutOverwritingSavedArtifact() async throws {
         let context = try TestSupport.makeModelContext()
         let quotes = SwiftDataQuoteRepository(modelContext: context)

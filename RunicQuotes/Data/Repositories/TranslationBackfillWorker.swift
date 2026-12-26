@@ -55,6 +55,7 @@ struct TranslationBackfillWorker {
             if state.startedAt == nil || state.isCompleted {
                 state.startedAt = Date()
             }
+            let sources = Dictionary(uniqueKeysWithValues: quotes.map { ($0.id, $0.textLatin) })
             for quote in quotes {
                 let elder = self.translationService.translate(text: quote.textLatin, script: .elder, fidelity: .strict)
                 let younger = self.translationService.translate(text: quote.textLatin, script: .younger, fidelity: .strict, youngerVariant: .longBranch)
@@ -66,7 +67,9 @@ struct TranslationBackfillWorker {
             state.updatedAt = Date()
             state.isCompleted = pendingQuotes.count <= self.batchSize
             state.completedAt = state.isCompleted ? Date() : nil
-            try self.commit(context)
+            guard try SwiftDataTranslationRepository.commitIfCurrent(context, sources: sources, commit: self.commit) else {
+                return (false, false)
+            }
             return (state.isCompleted, true)
         } catch {
             context.rollback()

@@ -97,7 +97,7 @@ final class SwiftDataQuoteRepository: QuoteRepository {
     }
 
     /// UI editors and the model actor use separate contexts. Serialize the read, check and commit.
-    private static let writeLock = NSLock()
+    static let writeLock = NSLock()
 
     private func transaction<T>(_ body: (ModelContext) throws -> T) throws -> T {
         Self.writeLock.lock()
@@ -270,7 +270,7 @@ final class SwiftDataQuoteRepository: QuoteRepository {
             if textChanged {
                 quote.translationBackfillSignature = nil
                 quote.translationBackfillSourceText = nil
-                try SwiftDataTranslationRepository.stageDeletion(for: id, in: context)
+                try SwiftDataTranslationRepository.stageDeletion(for: quote.id, in: context)
             }
             quote.textLatin = change.text
             quote.author = change.author

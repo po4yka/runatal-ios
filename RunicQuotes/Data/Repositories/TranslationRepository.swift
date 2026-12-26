@@ -54,23 +54,25 @@ final class SwiftDataTranslationRepository: TranslationRepository {
             quoteIDs.contains($0.quoteID) && $0.scriptRaw == scriptRaw && $0.engineVersion == engineVersion && $0.datasetVersion == datasetVersion
         }, sortBy: [SortDescriptor(\.updatedAt, order: .reverse)]))
         var results: [UUID: TranslationResult] = [:]
-        var repairedIDs: Set<UUID> = []
+        var repairedSources: [UUID: String] = [:]
         for record in records {
-            guard results[record.quoteID] == nil, !repairedIDs.contains(record.quoteID),
+            guard results[record.quoteID] == nil, repairedSources[record.quoteID] == nil,
                   let quote = byID[record.quoteID], record.sourceText == quote.textLatin else { continue }
             do {
                 results[record.quoteID] = try record.decodedResult()
             } catch is DecodingError {
                 results[record.quoteID] = try self.recoverInvalidRecord(record, for: quote, in: context)
-                repairedIDs.insert(record.quoteID)
+                repairedSources[record.quoteID] = quote.textLatin
             } catch is TranslationRecordError {
                 results[record.quoteID] = try self.recoverInvalidRecord(record, for: quote, in: context)
-                repairedIDs.insert(record.quoteID)
+                repairedSources[record.quoteID] = quote.textLatin
             }
         }
         if context.hasChanges {
-            try context.save()
-            let info: [AnyHashable: Any]? = repairedIDs.count == 1 ? ["quoteID": repairedIDs.first as Any] : nil
+            guard try Self.commitIfCurrent(context, sources: repairedSources) else {
+                return results.filter { repairedSources[$0.key] == nil }
+            }
+            let info: [AnyHashable: Any]? = repairedSources.count == 1 ? ["quoteID": repairedSources.keys.first as Any] : nil
             NotificationCenter.default.post(name: .translationCacheUpdated, object: nil, userInfo: info)
         }
         return results
@@ -95,10 +97,36 @@ final class SwiftDataTranslationRepository: TranslationRepository {
 
     func cache(results: [TranslationResult], for quoteID: UUID, sourceText: String) throws {
         guard !results.isEmpty else { return }
-        let context = self.makeContext()
-        try Self.stage(results: results, for: quoteID, sourceText: sourceText, in: context)
-        try context.save()
+        try SwiftDataQuoteRepository.writeLock.withLock {
+            let context = self.makeContext()
+            try Self.stage(results: results, for: quoteID, sourceText: sourceText, in: context)
+            try context.save()
+        }
         NotificationCenter.default.post(name: .translationCacheUpdated, object: nil, userInfo: ["quoteID": quoteID])
+    }
+
+    /// Translation runs outside the write lock. Recheck the source in a fresh context before
+    /// committing so that a concurrent edit or permanent erase also removes every cached copy.
+    static func commitIfCurrent(
+        _ context: ModelContext,
+        sources: [UUID: String],
+        commit: (ModelContext) throws -> Void = { try $0.save() },
+    ) throws -> Bool {
+        try SwiftDataQuoteRepository.writeLock.withLock {
+            let ids = Array(sources.keys)
+            if !ids.isEmpty {
+                var descriptor = FetchDescriptor<Quote>(predicate: #Predicate { ids.contains($0.id) && !$0.isSoftDeleted })
+                descriptor.propertiesToFetch = [\.id, \.textLatin]
+                let reader = ModelContext(context.container)
+                let current = try reader.fetch(descriptor)
+                guard current.count == ids.count, current.allSatisfy({ sources[$0.id] == $0.textLatin }) else {
+                    context.rollback()
+                    return false
+                }
+            }
+            try commit(context)
+            return true
+        }
     }
 
     static func stage(results: [TranslationResult], for quoteID: UUID, sourceText: String, in context: ModelContext) throws {
