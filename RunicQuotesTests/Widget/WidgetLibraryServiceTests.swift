@@ -106,6 +106,30 @@ struct WidgetLibraryServiceTests {
 
 extension WidgetLibraryServiceTests {
     @Test
+    func firstWidgetAfterUpgradeClassifiesExistingCatalogEditsBeforeDisplay() async throws {
+        let context = try TestSupport.makeModelContext()
+        _ = try TestSupport.makeSeededRepository(in: context)
+        let preferences = try UserPreferences.getOrCreate(in: context)
+        preferences.catalogIdentityVersion = "v1"
+        let quotes = try context.fetch(FetchDescriptor<Quote>()).filter { $0.collection == .tolkien }
+        let edited = try #require(quotes.first)
+        edited.textLatin = "My personal edit"
+        for other in quotes.dropFirst() {
+            other.isHidden = true
+        }
+        try context.save()
+        let service = WidgetLibraryService(modelContainer: context.container)
+        await #expect(throws: QuoteRepositoryError.noQuotesAvailable) {
+            try await self.timeline(using: service, collection: .tolkien)
+        }
+        let settings = SwiftDataUserPreferencesRepository(modelContext: context)
+        try settings.apply([.widgetIncludesPersonal(true)])
+        let timeline = try await self.timeline(using: service, collection: .tolkien)
+        #expect(timeline.entries.compactMap { $0.quote?.id } == [edited.id, edited.id])
+        #expect(timeline.entries.allSatisfy { $0.quote?.isPersonal == true })
+    }
+
+    @Test
     func personalPassagesRequireOptInForBothEntriesAndPreview() async throws {
         let context = try TestSupport.makeModelContext()
         let repository = try TestSupport.makeSeededRepository(in: context)

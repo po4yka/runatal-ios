@@ -10,6 +10,7 @@ import Foundation
 /// Simplified quote data shared by the app, package tests, and widget extension.
 struct QuoteData: Codable, Equatable {
     let id: UUID
+    let isPersonal: Bool
     let textLatin: String
     let author: String
     let runicElder: String?
@@ -34,6 +35,7 @@ struct QuoteData: Codable, Equatable {
 
     init(from quote: Quote) {
         self.id = quote.id
+        self.isPersonal = quote.isPersonal
         self.textLatin = quote.textLatin
         self.author = quote.author
         self.runicElder = quote.runicElder
@@ -47,6 +49,7 @@ struct QuoteData: Codable, Equatable {
         self.presentationScript = script
         self.savedMetadata = presentation == nil ? quote.storedTranslationMetadataData : nil
         self.id = quote.id
+        self.isPersonal = quote.isPersonal
         self.textLatin = quote.textLatin
         self.author = quote.author
         self.runicElder = quote.runicElder
@@ -63,8 +66,10 @@ struct QuoteData: Codable, Equatable {
         runicYounger: String?,
         runicCirth: String?,
         cirthEncodingRaw: String? = nil,
+        isPersonal: Bool = true,
     ) {
         self.id = id
+        self.isPersonal = isPersonal
         self.textLatin = textLatin
         self.author = author
         self.runicElder = runicElder
@@ -93,6 +98,7 @@ struct QuoteData: Codable, Equatable {
             runicElder: RunicTransliterator.transliterate(text, to: .elder).glyphOutput,
             runicYounger: RunicTransliterator.transliterate(text, to: .younger).glyphOutput,
             runicCirth: RunicTransliterator.transliterate(text, to: .cirth).glyphOutput,
+            isPersonal: false,
         )
     }
 }

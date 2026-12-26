@@ -21,9 +21,11 @@ struct WidgetLibraryService: WidgetTimelineServicing {
 
     func snapshot(for configuration: EffectiveWidgetConfiguration, dates: [Date]) async throws -> [QuoteData] {
         let provider = QuoteProvider(modelContainer: self.modelContainer)
-        // The widget can run before the first app launch. After import, the app
-        // owns catalog upgrades and migrations, including erased catalog rows.
-        if try ModelContext(self.modelContainer).fetchCount(FetchDescriptor<QuoteSeedReceipt>()) == 0 {
+        // The widget may launch before the updated app. Classify legacy edits
+        // before selecting any content for the Lock Screen.
+        let context = ModelContext(self.modelContainer)
+        let version = try context.fetch(FetchDescriptor<UserPreferences>()).first?.catalogIdentityVersion
+        if try version != QuoteCatalogUpgrade.identityVersion || context.fetchCount(FetchDescriptor<QuoteSeedReceipt>()) == 0 {
             try await provider.seedIfNeeded()
         }
         let quotes = try await provider.widgetQuotes(
