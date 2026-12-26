@@ -300,9 +300,12 @@ extension QuoteLoadConcurrencyTests {
         let repository = try TestSupport.makeSeededRepository(in: context)
         let first = try #require(try repository.allQuotes().first)
         let model = QuoteViewModel(quoteProvider: QuoteProvider(modelContainer: context.container), translationProvider: TranslationProvider(modelContainer: context.container), preferencesRepository: TestPreferencesRepository())
-        model.onAppear(isLibraryDetail: true)
-        model.showQuote(withID: first.id)
+        var frames: [UUID?] = []
+        let observation = model.$state.dropFirst().sink { frames.append($0.currentQuoteID) }
+        defer { observation.cancel() }
+        model.onAppear(isLibraryDetail: true, initialPassageID: first.id)
         try await #require(TestSupport.eventually { model.state.currentQuoteID == first.id })
+        #expect(frames == [first.id])
         await model.deleteQuote(ifCurrent: first.id)
         let deleted = try #require(model.state.archived)
         model.onLibraryChanged()

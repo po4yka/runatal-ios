@@ -73,10 +73,10 @@ final class QuoteViewModel: ObservableObject {
         self.preferencesRepository = preferencesRepository
     }
 
-    func onAppear(isLibraryDetail: Bool = false) {
+    func onAppear(isLibraryDetail: Bool = false, initialPassageID: UUID? = nil) {
         self.isLibraryDetail = isLibraryDetail
         self.acceptsPassiveLoads = true
-        self.beginLoad(selection: self.retainedSelection)
+        self.beginLoad(selection: initialPassageID.map(Selection.focus) ?? self.retainedSelection)
     }
 
     func onCalendarDayChanged() {
@@ -165,7 +165,8 @@ final class QuoteViewModel: ObservableObject {
         guard self.acceptsPassiveLoads else { return }
         if let updated = try? self.preferencesRepository.snapshot(), self.canUpdateBookmark(using: updated), let id = self.state.currentQuoteID {
             self.preferences = updated
-            self.state.isCurrentQuoteSaved = updated.isQuoteSaved(id)
+            let saved = updated.isQuoteSaved(id)
+            if self.state.isCurrentQuoteSaved != saved { self.state.isCurrentQuoteSaved = saved }
             return
         }
         self.beginLoad(selection: self.retainedSelection)
@@ -276,9 +277,14 @@ extension QuoteViewModel {
             let mode = self.desiredMode
             if self.presentationScriptOverride == preferences.selectedScript { self.presentationScriptOverride = nil }
             let script = self.presentationScriptOverride ?? preferences.selectedScript
-            self.state.isLoading = true
-            self.state.errorMessage = nil
+            if !self.state.isLoading || self.state.errorMessage != nil {
+                var next = self.state
+                next.isLoading = true
+                next.errorMessage = nil
+                self.state = next
+            }
             self.loadTask = Task {
+                guard !Task.isCancelled else { return }
                 await self.load(selection: selection, mode: mode, script: script, preferences: preferences, generation: generation)
             }
         } catch {

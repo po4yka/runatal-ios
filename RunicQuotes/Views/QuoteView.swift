@@ -88,11 +88,11 @@ struct QuoteView: View {
             }
             .task {
                 self.isVisible = true
-                self.viewModel.onAppear(isLibraryDetail: self.passageID != nil)
-                if let passageID, !self.didOpenPassage {
-                    self.didOpenPassage = true
-                    self.viewModel.showQuote(withID: passageID)
-                }
+                self.viewModel.onAppear(
+                    isLibraryDetail: self.passageID != nil,
+                    initialPassageID: self.didOpenPassage ? nil : self.passageID,
+                )
+                self.didOpenPassage = true
                 self.consumeRoute()
             }
             .onChange(of: self.state.archived) { _, archived in
