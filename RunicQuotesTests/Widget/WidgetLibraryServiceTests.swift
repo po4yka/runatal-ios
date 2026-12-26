@@ -106,6 +106,23 @@ struct WidgetLibraryServiceTests {
 
 extension WidgetLibraryServiceTests {
     @Test
+    func personalPassagesMustStillMatchTheStoreWhenTheTimelineIsReady() throws {
+        let context = try TestSupport.makeModelContext()
+        let repository = SwiftDataQuoteRepository(modelContext: context)
+        let service = WidgetLibraryService(modelContainer: context.container)
+        let passage = try repository.createQuote(textLatin: "My passage", author: "Author", source: nil, collection: .tolkien)
+        try service.validatePersonalSelection([passage, passage])
+        let edited = try repository.updateQuote(id: passage.id, textLatin: "Revised passage", author: "Author", source: nil, collection: .tolkien)
+        #expect(throws: QuoteRepositoryError.quoteNotFound) { try service.validatePersonalSelection([passage]) }
+        try service.validatePersonalSelection([edited])
+        _ = try repository.hideQuote(id: edited.id)
+        #expect(throws: QuoteRepositoryError.quoteNotFound) { try service.validatePersonalSelection([edited]) }
+        let deleted = try repository.softDeleteQuote(id: edited.id)
+        try repository.eraseQuote(deleted)
+        #expect(throws: QuoteRepositoryError.quoteNotFound) { try service.validatePersonalSelection([edited]) }
+    }
+
+    @Test
     func firstWidgetAfterUpgradeClassifiesExistingCatalogEditsBeforeDisplay() async throws {
         let context = try TestSupport.makeModelContext()
         _ = try TestSupport.makeSeededRepository(in: context)

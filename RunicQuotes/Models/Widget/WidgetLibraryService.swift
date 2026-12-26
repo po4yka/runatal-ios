@@ -40,6 +40,7 @@ struct WidgetLibraryService: WidgetTimelineServicing {
             SwiftDataTranslationRepository(modelContext: $0, persistsRepairs: false)
         }
         let cache = try await translations.latestTranslations(for: Array(Set(quotes.map(\.id))), script: script)
+        try self.validatePersonalSelection(quotes)
         var resolved: [UUID: QuoteData] = [:]
         return quotes.map { quote in
             if let data = resolved[quote.id] { return data }
@@ -51,6 +52,16 @@ struct WidgetLibraryService: WidgetTimelineServicing {
             resolved[quote.id] = data
             return data
         }
+    }
+
+    /// The app can edit, hide or erase a passage while the widget resolves translations.
+    func validatePersonalSelection(_ quotes: [QuoteRecord]) throws {
+        let personal = quotes.filter(\.isPersonal)
+        guard !personal.isEmpty else { return }
+        let ids = personal.map(\.id)
+        let descriptor = FetchDescriptor<Quote>(predicate: #Predicate { ids.contains($0.id) && $0.catalogAlias == nil })
+        let current = try ModelContext(self.modelContainer).fetch(descriptor).map(QuoteRecord.init(from:))
+        guard personal.allSatisfy({ current.contains($0) }) else { throw QuoteRepositoryError.quoteNotFound }
     }
 }
 
