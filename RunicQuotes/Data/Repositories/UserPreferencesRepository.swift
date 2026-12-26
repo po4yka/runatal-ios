@@ -8,7 +8,7 @@
 import Foundation
 import SwiftData
 
-struct UserPreferencesSnapshot {
+struct UserPreferencesSnapshot: Equatable {
     var selectedScript: RunicScript = .elder
     var selectedFont: RunicFont = .noto
     var widgetMode: WidgetMode = .daily
@@ -90,55 +90,65 @@ final class SwiftDataUserPreferencesRepository: UserPreferencesRepository {
         let context = ModelContext(self.modelContainer)
         context.autosaveEnabled = false
         let preferences = try UserPreferences.getOrCreate(in: context)
-        var snapshot = UserPreferencesSnapshot(from: preferences)
+        let previous = UserPreferencesSnapshot(from: preferences)
+        var snapshot = previous
         for mutation in mutations {
             try mutation.apply(to: &snapshot)
         }
-        if preferences.selectedScript != snapshot.selectedScript {
+        guard previous != snapshot else {
+            if context.hasChanges { try context.save() }
+            return snapshot
+        }
+        self.update(preferences, from: previous, to: snapshot)
+        try context.save()
+        let affectsWidget = previous.selectedScript != snapshot.selectedScript || previous.selectedFont != snapshot.selectedFont
+            || previous.widgetMode != snapshot.widgetMode || previous.selectedCollection != snapshot.selectedCollection
+            || previous.widgetStyle != snapshot.widgetStyle || previous.widgetIncludesPersonal != snapshot.widgetIncludesPersonal
+            || previous.widgetDecorativeGlyphsEnabled != snapshot.widgetDecorativeGlyphsEnabled || previous.selectedTheme != snapshot.selectedTheme
+        NotificationCenter.default.post(name: .preferencesDidChange, object: nil, userInfo: ["affectsWidget": affectsWidget])
+        return snapshot
+    }
+
+    private func update(_ preferences: UserPreferences, from previous: UserPreferencesSnapshot, to snapshot: UserPreferencesSnapshot) {
+        if previous.selectedScript != snapshot.selectedScript {
             preferences.selectedScript = snapshot.selectedScript
         }
-        if preferences.selectedFont != snapshot.selectedFont {
+        if previous.selectedFont != snapshot.selectedFont {
             preferences.selectedFont = snapshot.selectedFont
         }
-        if (preferences.widgetIncludesPersonal == true) != snapshot.widgetIncludesPersonal {
+        if previous.widgetIncludesPersonal != snapshot.widgetIncludesPersonal {
             preferences.widgetIncludesPersonal = snapshot.widgetIncludesPersonal
+            preferences.lastUpdated = Date()
         }
-        if preferences.widgetMode != snapshot.widgetMode {
+        if previous.widgetMode != snapshot.widgetMode {
             preferences.widgetMode = snapshot.widgetMode
         }
-        if preferences.selectedCollection != snapshot.selectedCollection {
+        if previous.selectedCollection != snapshot.selectedCollection {
             preferences.selectedCollection = snapshot.selectedCollection
         }
-        if preferences.widgetStyle != snapshot.widgetStyle {
+        if previous.widgetStyle != snapshot.widgetStyle {
             preferences.widgetStyle = snapshot.widgetStyle
         }
-        if preferences.widgetDecorativeGlyphsEnabled != snapshot.widgetDecorativeGlyphsEnabled {
+        if previous.widgetDecorativeGlyphsEnabled != snapshot.widgetDecorativeGlyphsEnabled {
             preferences.widgetDecorativeGlyphsEnabled = snapshot.widgetDecorativeGlyphsEnabled
         }
-        if preferences.selectedTheme != snapshot.selectedTheme {
+        if previous.selectedTheme != snapshot.selectedTheme {
             preferences.selectedTheme = snapshot.selectedTheme
         }
-        if preferences.lastUsedPreset != snapshot.lastUsedPreset {
+        if previous.lastUsedPreset != snapshot.lastUsedPreset {
             preferences.lastUsedPreset = snapshot.lastUsedPreset
         }
-        if preferences.savedQuoteIDs != snapshot.savedQuoteIDs {
+        if previous.savedQuoteIDs != snapshot.savedQuoteIDs {
             preferences.savedQuoteIDs = snapshot.savedQuoteIDs
         }
-        if preferences.installedPackIDs != snapshot.installedPackIDs {
+        if previous.installedPackIDs != snapshot.installedPackIDs {
             preferences.installedPackIDs = snapshot.installedPackIDs
         }
-        preferences.dailyReminderEnabled = snapshot.dailyReminderEnabled
-        preferences.dailyReminderTime = snapshot.dailyReminderTime
-        try context.save()
-        if !mutations.isEmpty {
-            let affectsWidget = mutations.contains { mutation in
-                switch mutation {
-                case .toggleSavedQuote, .removeSavedQuote, .dailyReminder: false
-                default: true
-                }
-            }
-            NotificationCenter.default.post(name: .preferencesDidChange, object: nil, userInfo: ["affectsWidget": affectsWidget])
+        if previous.dailyReminderEnabled != snapshot.dailyReminderEnabled {
+            preferences.dailyReminderEnabled = snapshot.dailyReminderEnabled
         }
-        return snapshot
+        if previous.dailyReminderTime != snapshot.dailyReminderTime {
+            preferences.dailyReminderTime = snapshot.dailyReminderTime
+        }
     }
 }

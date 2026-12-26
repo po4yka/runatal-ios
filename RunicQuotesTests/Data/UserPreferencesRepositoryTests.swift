@@ -54,6 +54,24 @@ struct UserPreferencesRepositoryTests {
     }
 
     @Test
+    func redundantMutationsLeaveTheStoredTimestampAndReminderUntouched() throws {
+        let context = try TestSupport.makeModelContext()
+        let preferences = UserPreferences()
+        let date = Date(timeIntervalSince1970: 12)
+        preferences.lastUpdated = date
+        context.insert(preferences)
+        try context.save()
+        let repository = SwiftDataUserPreferencesRepository(modelContext: context)
+        let original = try repository.snapshot()
+        let id = UUID()
+        let result = try repository.apply([.toggleSavedQuote(id), .toggleSavedQuote(id), .theme(original.selectedTheme)])
+        #expect(original == result)
+        let stored = try #require(ModelContext(context.container).fetch(FetchDescriptor<UserPreferences>()).first)
+        #expect(stored.lastUpdated == date)
+        #expect(stored.dailyReminderEnabledRaw == preferences.dailyReminderEnabledRaw)
+    }
+
+    @Test
     func independentActionsPreserveBookmarksPacksAndOtherSettings() throws {
         let context = try TestSupport.makeModelContext()
         let repository = SwiftDataUserPreferencesRepository(modelContext: context)
