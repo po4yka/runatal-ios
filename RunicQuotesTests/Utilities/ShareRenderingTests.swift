@@ -118,6 +118,14 @@
             self.add(attachment)
         }
 
+        func testBackgroundPNGEncodingPreservesRenderedPixels() async throws {
+            let quote = try XCTUnwrap(QuoteSeedCatalog.load().first)
+            let image = try self.render(runic: "ᚠᚢ", quote: quote, script: .elder, style: .dark)
+            let data = try await PhotoLibraryImageSaver.encodePNG(image)
+            XCTAssertEqual(data, image.pngData())
+            XCTAssertEqual(UIImage(data: data)?.cgImage?.width, image.cgImage?.width)
+        }
+
         func testMaximumLengthQuoteStaysWithinTheExportBudgetAtTripleScale() throws {
             let text = String(repeating: "Sea ", count: AppConstants.maxQuoteLength / 4)
             let card = ShareCardContent(

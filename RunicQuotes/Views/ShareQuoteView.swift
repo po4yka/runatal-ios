@@ -331,16 +331,13 @@ struct ShareQuoteView: View {
     #if canImport(UIKit)
         private func saveImage(_ image: UIImage) {
             guard !self.isSavingImage else { return }
-            guard let imageData = image.pngData() else {
-                self.saveErrorMessage = PhotoLibraryImageSaveError.renderingFailed.localizedDescription
-                return
-            }
             let saved = self.card
             self.isSavingImage = true
             self.savedCard = nil
             Task {
                 defer { self.isSavingImage = false }
                 do {
+                    let imageData = try await PhotoLibraryImageSaver.encodePNG(image)
                     try await PhotoLibraryImageSaver().save(imageData)
                     Haptics.trigger(.saveOrShare)
                     self.savedCard = saved

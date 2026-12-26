@@ -7,6 +7,9 @@
 
 import Foundation
 import Photos
+#if canImport(UIKit)
+    import UIKit
+#endif
 
 /// Saves a rendered card with add-only access and waits for Photos to commit the asset.
 @MainActor
@@ -28,6 +31,14 @@ struct PhotoLibraryImageSaver {
         self.requestAuthorization = requestAuthorization
         self.writeImage = writeImage
     }
+
+    #if canImport(UIKit)
+        @concurrent
+        static func encodePNG(_ image: UIImage) async throws -> Data {
+            guard let data = image.pngData() else { throw PhotoLibraryImageSaveError.renderingFailed }
+            return data
+        }
+    #endif
 
     func save(_ imageData: Data) async throws {
         guard await self.requestAuthorization() == .authorized else {
