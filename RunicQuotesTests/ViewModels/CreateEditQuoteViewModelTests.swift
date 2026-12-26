@@ -5,6 +5,7 @@
 //  Created by Claude on 13.03.26.
 //
 
+import Combine
 import Foundation
 @testable import RunicQuotes
 import Testing
@@ -12,6 +13,19 @@ import Testing
 @MainActor
 @Suite(.serialized, .tags(.viewModel))
 struct CreateEditQuoteViewModelTests {
+    @Test
+    func editPublishesOneMatchingPreviewPerChangedText() {
+        let model = CreateEditQuoteViewModel(quoteRepository: TestQuoteRepository())
+        var updates: [CreateEditQuoteUiState] = []
+        let observer = model.$state.dropFirst().sink { updates.append($0) }
+        defer { observer.cancel() }
+        model.updateQuoteText("Wolf")
+        model.updateQuoteText("Wolf")
+        #expect(updates.count == 1)
+        #expect(updates.first?.quoteText == "Wolf")
+        #expect(updates.first?.runicPreview == RunicTransliterator.transliterate("Wolf", to: .elder).glyphOutput)
+    }
+
     @Test
     func createModeStartsEmpty() {
         let viewModel = CreateEditQuoteViewModel(quoteRepository: TestQuoteRepository())

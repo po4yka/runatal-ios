@@ -89,22 +89,30 @@ final class CreateEditQuoteViewModel: ObservableObject {
         self.mode = mode
 
         if case .edit(let record) = mode {
-            self.state.quoteText = record.textLatin
-            self.state.author = mode.isAdaptation ? "" : record.author
-            self.state.source = record.source ?? ""
-            self.state.collection = record.collection
-            self.updateRunicPreview()
+            var next = CreateEditQuoteUiState()
+            next.quoteText = record.textLatin
+            next.author = mode.isAdaptation ? "" : record.author
+            next.source = record.source ?? ""
+            next.collection = record.collection
+            next.previewScript = record.savedScript ?? record.storedTranslationMetadataData.flatMap {
+                try? JSONDecoder().decode([TranslationResult].self, from: $0).first?.script
+            } ?? .elder
+            self.updateRunicPreview(in: &next)
+            self.state = next
         }
     }
 
     // MARK: - Form Updates
 
     func updateQuoteText(_ text: String) {
-        self.state.quoteText = text
+        guard text != self.state.quoteText else { return }
+        var next = self.state
+        next.quoteText = text
+        self.updateRunicPreview(in: &next)
+        self.state = next
         if self.validation.quoteTextError != nil || text.count > AppConstants.maxQuoteLength {
             self.validation.quoteTextError = self.quoteTextError
         }
-        self.updateRunicPreview()
     }
 
     func updateAuthor(_ author: String) {
@@ -223,27 +231,23 @@ final class CreateEditQuoteViewModel: ObservableObject {
         return (credit, references.joined(separator: "\n"))
     }
 
-    private func updateRunicPreview() {
-        self.state.showsSavedReading = false
-        if case .edit(let quote) = self.mode {
-            let metadata = quote.storedTranslationMetadataData.flatMap { try? JSONDecoder().decode([TranslationResult].self, from: $0) }
-            self.state.previewScript = quote.savedScript ?? metadata?.first?.script ?? .elder
-        }
-        let text = self.state.quoteText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, self.state.quoteText.count <= AppConstants.maxQuoteLength else {
-            self.state.runicPreview = ""
-            self.state.transliterationWarnings = []
+    private func updateRunicPreview(in state: inout CreateEditQuoteUiState) {
+        state.showsSavedReading = false
+        let text = state.quoteText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, state.quoteText.count <= AppConstants.maxQuoteLength else {
+            state.runicPreview = ""
+            state.transliterationWarnings = []
             return
         }
-        if case .edit(let quote) = self.mode, text == quote.textLatin, let stored = quote.runicText(for: self.state.previewScript) {
-            self.state.runicPreview = stored
-            self.state.showsSavedReading = true
-            self.state.transliterationWarnings = []
+        if case .edit(let quote) = self.mode, text == quote.textLatin, let stored = quote.runicText(for: state.previewScript) {
+            state.runicPreview = stored
+            state.showsSavedReading = true
+            state.transliterationWarnings = []
             return
         }
-        let result = RunicTransliterator.transliterate(text, to: self.state.previewScript)
-        self.state.runicPreview = result.glyphOutput
-        self.state.transliterationWarnings = result.warnings
+        let result = RunicTransliterator.transliterate(text, to: state.previewScript)
+        state.runicPreview = result.glyphOutput
+        state.transliterationWarnings = result.warnings
     }
 
     private func makeStoredRunicBundle(for text: String) -> RunicTextBundle? {
