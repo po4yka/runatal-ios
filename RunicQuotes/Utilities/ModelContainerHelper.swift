@@ -39,11 +39,11 @@ enum ModelContainerHelper {
             // If it does, we have a critical schema configuration issue that must be fixed.
             // Since this is used for previews/tests, a fatalError is appropriate - there's
             // no point continuing if the basic data model is broken.
-            self.logger.critical("Failed to create placeholder container. This indicates a schema configuration error: \(error.localizedDescription, privacy: .public)")
+            self.logger.critical("Failed to create placeholder container. This indicates a schema configuration error: \(error.localizedDescription, privacy: .private)")
             fatalError(
                 """
                 Critical error: Unable to create in-memory ModelContainer.
-                Schema configuration is invalid. Error: \(error.localizedDescription)
+                Schema configuration is invalid.
                 This must be fixed before previews/tests can run.
                 """,
             )
@@ -77,7 +77,7 @@ enum ModelContainerHelper {
         do {
             return try ModelContainer(for: schema, configurations: [modelConfiguration])
         } catch {
-            self.logger.error("Failed to create container: \(error.localizedDescription)")
+            self.logger.error("Failed to create container: \(error.localizedDescription, privacy: .private)")
             throw ModelContainerError.failedToCreate(error)
         }
     }

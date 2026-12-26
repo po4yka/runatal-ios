@@ -67,7 +67,7 @@ struct QuoteTimelineProvider: AppIntentTimelineProvider {
                 policy: self.timelinePolicy(for: timelineData.reloadPolicy),
             )
         } catch {
-            Self.logger.error("Widget timeline error: \(error.localizedDescription)")
+            Self.logger.error("Widget timeline error: \(error.localizedDescription, privacy: .private)")
             let status: WidgetEntryStatus = if let quoteError = error as? QuoteRepositoryError, case .noQuotesAvailable = quoteError {
                 .emptyLibrary
             } else {
@@ -98,7 +98,7 @@ struct QuoteTimelineProvider: AppIntentTimelineProvider {
             let rootComponent = try WidgetRootComponent(modelContainer: ModelContainerHelper.createSharedContainer())
             return rootComponent.timelineService
         } catch {
-            self.logger.error("Failed to bootstrap widget root component: \(error.localizedDescription)")
+            self.logger.error("Failed to bootstrap widget root component: \(error.localizedDescription, privacy: .private)")
             throw WidgetError.containerNotFound
         }
     }

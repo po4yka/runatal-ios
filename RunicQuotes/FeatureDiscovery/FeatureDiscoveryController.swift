@@ -49,7 +49,7 @@ final class FeatureDiscoveryController: ObservableObject {
             do {
                 try Tips.resetDatastore()
             } catch {
-                Self.logger.error("Failed to reset TipKit datastore: \(error.localizedDescription)")
+                Self.logger.error("Failed to reset TipKit datastore: \(error.localizedDescription, privacy: .private)")
             }
         }
 
@@ -57,7 +57,7 @@ final class FeatureDiscoveryController: ObservableObject {
             try Self.configureTipsDatastore()
             self.applyTestingMode()
         } catch {
-            Self.logger.error("Failed to configure TipKit: \(error.localizedDescription)")
+            Self.logger.error("Failed to configure TipKit: \(error.localizedDescription, privacy: .private)")
         }
     }
 

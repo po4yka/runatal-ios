@@ -201,7 +201,7 @@ final class CreateEditQuoteViewModel: ObservableObject {
                 self.state.hasConflict = failure == .conflictingEdit || failure == .quoteNotFound
             }
             self.state.errorMessage = error.localizedDescription
-            self.logger.error("Save failed: \(error.localizedDescription)")
+            self.logger.error("Save failed: \(error.localizedDescription, privacy: .private)")
         }
     }
 

@@ -81,7 +81,7 @@ actor DatabaseCoordinator {
                 Self.logger.info("Database seeding completed successfully")
             } catch {
                 self.modelContext.rollback()
-                Self.logger.error("Database seeding failed: \(error.localizedDescription)")
+                Self.logger.error("Database seeding failed: \(error.localizedDescription, privacy: .private)")
                 throw error
             }
         }
@@ -101,11 +101,11 @@ actor DatabaseCoordinator {
             let purgedCount = try repository.purgeDeletedQuotes(before: cutoffDate)
 
             if purgedCount > 0 {
-                Self.logger.info("Purged \(purgedCount) expired quote(s)")
+                Self.logger.info("Purged \(purgedCount, privacy: .private) expired quote(s)")
             }
         } catch {
             self.modelContext.rollback()
-            Self.logger.error("Failed to purge expired quotes: \(error.localizedDescription)")
+            Self.logger.error("Failed to purge expired quotes: \(error.localizedDescription, privacy: .private)")
             throw error
         }
     }
@@ -116,7 +116,7 @@ actor DatabaseCoordinator {
             do {
                 try await existingTask.value
             } catch {
-                Self.logger.error("Translation backfill task failed while awaiting existing task: \(error.localizedDescription)")
+                Self.logger.error("Translation backfill task failed while awaiting existing task: \(error.localizedDescription, privacy: .private)")
             }
             return
         }
@@ -128,7 +128,7 @@ actor DatabaseCoordinator {
                 Self.logger.info("Translation backfill completed successfully")
             } catch {
                 self.modelContext.rollback()
-                Self.logger.error("Translation backfill failed: \(error.localizedDescription)")
+                Self.logger.error("Translation backfill failed: \(error.localizedDescription, privacy: .private)")
                 throw error
             }
         }
@@ -139,7 +139,7 @@ actor DatabaseCoordinator {
         do {
             try await task.value
         } catch {
-            Self.logger.error("Translation backfill did not complete: \(error.localizedDescription)")
+            Self.logger.error("Translation backfill did not complete: \(error.localizedDescription, privacy: .private)")
         }
     }
 }

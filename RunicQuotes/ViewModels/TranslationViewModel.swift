@@ -282,14 +282,13 @@ final class TranslationViewModel: ObservableObject {
                 )
             }
 
-            self.logger.info("Saved translation flow quote: \(savedQuote.id)")
             self.state.isSaving = false
             self.state.successMessage = saveMessage
             self.state.savedQuoteID = savedQuote.id
         } catch {
             self.state.isSaving = false
             self.state.errorMessage = error.localizedDescription
-            self.logger.error("Failed to save translation flow quote: \(error.localizedDescription)")
+            self.logger.error("Failed to save translation flow quote: \(error.localizedDescription, privacy: .private)")
         }
     }
 

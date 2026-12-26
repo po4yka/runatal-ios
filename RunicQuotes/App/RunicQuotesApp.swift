@@ -131,7 +131,7 @@ private final class AppLibrary: ObservableObject {
             self.pendingURLs.removeAll()
             self.root = root
         } catch {
-            Logger(subsystem: AppConstants.loggingSubsystem, category: "App").error("Failed to open the library: \(error.localizedDescription)")
+            Logger(subsystem: AppConstants.loggingSubsystem, category: "App").error("Failed to open the library: \(error.localizedDescription, privacy: .private)")
         }
     }
 
@@ -208,7 +208,7 @@ private struct LibraryView: View {
                 self.selectedThemeRaw = storedTheme
             }
         } catch {
-            Self.logger.error("Failed to sync selected theme: \(error.localizedDescription)")
+            Self.logger.error("Failed to sync selected theme: \(error.localizedDescription, privacy: .private)")
         }
     }
 

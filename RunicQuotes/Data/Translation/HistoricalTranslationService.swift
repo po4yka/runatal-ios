@@ -33,7 +33,7 @@ final class HistoricalTranslationService: Sendable {
         do {
             return try TranslationEngineFactory(provider: AssetTranslationDatasetProvider())
         } catch {
-            Logger(subsystem: AppConstants.loggingSubsystem, category: "TranslationDataset").error("Historical dataset unavailable: \(error.localizedDescription, privacy: .public)")
+            Logger(subsystem: AppConstants.loggingSubsystem, category: "TranslationDataset").error("Historical dataset unavailable: \(error.localizedDescription, privacy: .private)")
             return nil
         }
     }()
