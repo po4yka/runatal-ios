@@ -27,6 +27,7 @@ struct ReadingAppearanceControllerTests {
         try preferences.apply([.script(.younger)])
         let providers = try await TestSupport.prepareReadingProviders(in: context)
         let model = ReadingAppearanceController(repository: preferences, quotes: providers.quotes, translations: providers.translations)
+        model.showPreview(UUID())
         #expect(await TestSupport.eventually { model.script == .younger && model.presentation(for: quote).text == result.glyphOutput })
         #expect(model.font.isCompatible(with: .younger))
         let edited = try quotes.updateQuote(id: quote.id, textLatin: "An edited source passage", author: "Reader", source: nil, collection: .stoic, storedRunic: RunicTextBundle(elder: nil, younger: "EXACT SAVED OUTPUT", cirth: nil))
@@ -48,6 +49,7 @@ struct ReadingAppearanceControllerTests {
         try translations.cache(result: firstResult, for: first.id, sourceText: first.textLatin)
         let providers = try await TestSupport.prepareReadingProviders(in: context)
         let model = ReadingAppearanceController(repository: preferences, quotes: providers.quotes, translations: providers.translations)
+        model.showPreview(UUID())
         #expect(await TestSupport.eventually { model.presentation(for: first).source == .structuredTranslation })
 
         // Every event originates from a real successful detached repository mutation.
@@ -63,6 +65,30 @@ struct ReadingAppearanceControllerTests {
         #expect(await TestSupport.eventually { model.script == .younger && model.presentation(for: second).source == .structuredTranslation })
         #expect(model.presentation(for: second).text == "ᚢᛚᚠᚱ ᚢᛅᛁᚦᛁᚱ ᚢᛘ ᚾᚢᛏᛏ")
         #expect(model.font.isCompatible(with: .younger))
+    }
+
+    @Test
+    func lastPreviewReleasesTheExampleAndReopeningFetchesCurrentPreferences() async throws {
+        let context = try TestSupport.makeModelContext()
+        let preferences = SwiftDataUserPreferencesRepository(modelContext: context)
+        try preferences.apply([.widgetIncludesPersonal(true)])
+        let record = try SwiftDataQuoteRepository(modelContext: context).createQuote(textLatin: "Wolf", author: "Reader", source: nil, collection: .stoic)
+        let providers = try await TestSupport.prepareReadingProviders(in: context)
+        let model = ReadingAppearanceController(repository: preferences, quotes: providers.quotes, translations: providers.translations)
+        let first = UUID()
+        let second = UUID()
+        model.showPreview(first)
+        model.showPreview(second)
+        #expect(await TestSupport.eventually { model.example(in: .all, includesPersonal: true)?.id == record.id })
+        model.hidePreview(first)
+        #expect(model.example(in: .all, includesPersonal: true)?.id == record.id)
+        model.hidePreview(second)
+        #expect(model.example(in: .all, includesPersonal: true) == nil)
+        try preferences.apply([.widgetIncludesPersonal(false), .script(.younger)])
+        model.showPreview(first)
+        #expect(await TestSupport.eventually { model.script == .younger })
+        #expect(model.example(in: .all, includesPersonal: false) == nil)
+        model.hidePreview(first)
     }
 
     @Test

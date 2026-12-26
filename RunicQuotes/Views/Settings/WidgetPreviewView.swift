@@ -12,6 +12,7 @@
     /// Show the same SwiftUI content as the extension using one real passage for all sizes.
     struct WidgetPreviewView: View {
         @ObservedObject var viewModel: SettingsViewModel
+        @State private var previewID = UUID()
         @EnvironmentObject private var appearance: ReadingAppearanceController
         @Environment(\.colorScheme) private var scheme
         @Environment(\.runicTheme) private var theme
@@ -89,6 +90,8 @@
             }
             .background(self.palette.groupedBG.ignoresSafeArea())
             .navigationTitle("Widget preview")
+            .onAppear { self.appearance.showPreview(self.previewID) }
+            .onDisappear { self.appearance.hidePreview(self.previewID) }
             .navigationBarTitleDisplayMode(.inline)
         }
 

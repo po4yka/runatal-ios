@@ -23,6 +23,7 @@ struct ReadingAppearanceProgressTests {
         try SwiftDataTranslationRepository(modelContext: context).cache(result: result, for: quote.id, sourceText: quote.textLatin)
         let reader = SuspendedReadingLibrary(base: QuoteProvider(modelContainer: context.container))
         let model = ReadingAppearanceController(repository: preferences, quotes: reader, translations: TranslationProvider(modelContainer: context.container))
+        model.showPreview(UUID())
         #expect(await self.waitForSuspension(reader))
         // Bracket publication with real writes. A busy main actor can outlast a fixed burst.
         let progress = AppearanceWriteProgress()
@@ -59,6 +60,7 @@ struct ReadingAppearanceProgressTests {
         let quote = try quotes.createQuote(textLatin: "Harja", author: "Reader", source: nil, collection: .stoic)
         let reader = SuspendedReadingLibrary(base: QuoteProvider(modelContainer: context.container))
         let model = ReadingAppearanceController(repository: preferences, quotes: reader, translations: TranslationProvider(modelContainer: context.container))
+        model.showPreview(UUID())
         #expect(await self.waitForSuspension(reader))
         try preferences.apply([.script(.younger)])
         await reader.release()

@@ -40,11 +40,17 @@ final class ReadingAppearanceController: ObservableObject {
     private var observation: AnyCancellable?
     private var loadTask: Task<Void, Never>?
     private var needsRefresh = false
+    private var activePreviews = Set<UUID>()
 
     init(repository: any UserPreferencesRepository, quotes: any ReadingLibraryProviding, translations: any ReadingTranslationsProviding) {
         self.repository = repository
         self.quotes = quotes
         self.translations = translations
+    }
+
+    /// Settings can open in several windows. Only visible previews need database updates.
+    func showPreview(_ id: UUID) {
+        guard self.activePreviews.insert(id).inserted, self.activePreviews.count == 1 else { return }
         self.refresh()
         self.observation = NotificationCenter.default.publisher(for: .preferencesDidChange)
             .filter { @Sendable note in note.userInfo?["affectsWidget"] as? Bool != false }
@@ -53,6 +59,14 @@ final class ReadingAppearanceController: ObservableObject {
             .receive(on: RunLoop.main)
             .throttle(for: .milliseconds(150), scheduler: RunLoop.main, latest: true)
             .sink { [weak self] _ in Task { @MainActor in self?.refresh() } }
+    }
+
+    func hidePreview(_ id: UUID) {
+        guard self.activePreviews.remove(id) != nil, self.activePreviews.isEmpty else { return }
+        self.observation = nil
+        self.needsRefresh = false
+        self.loadTask?.cancel()
+        self.state = State()
     }
 
     func presentation(for quote: QuoteRecord) -> ResolvedRunicPresentation {
@@ -67,6 +81,7 @@ final class ReadingAppearanceController: ObservableObject {
     }
 
     private func refresh() {
+        guard !self.activePreviews.isEmpty else { return }
         guard self.loadTask == nil else { self.needsRefresh = true; return }
         self.loadTask = Task { [self] in
             defer {
@@ -77,8 +92,10 @@ final class ReadingAppearanceController: ObservableObject {
                 }
             }
             do {
+                try Task.checkCancellation()
                 let preferences = try self.repository.snapshot()
                 let example = try await self.quotes.previewQuote(in: preferences.selectedCollection, includesPersonal: preferences.widgetIncludesPersonal)
+                try Task.checkCancellation()
                 let cached = try await self.translations.latestTranslations(for: example.map { [$0.id] } ?? [], script: preferences.selectedScript)
                 try Task.checkCancellation()
                 let current = try self.repository.snapshot()
@@ -100,6 +117,7 @@ final class ReadingAppearanceController: ObservableObject {
                 self.state = next
             } catch is CancellationError {
             } catch {
+                guard !Task.isCancelled else { return }
                 self.state.example = nil
                 self.state.errorMessage = error.localizedDescription
             }
