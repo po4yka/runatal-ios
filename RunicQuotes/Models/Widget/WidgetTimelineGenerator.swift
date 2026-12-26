@@ -66,6 +66,10 @@ struct WidgetTimelineEntryData: Equatable {
     let widgetStyle: WidgetStyle
     let showsDecorativeGlyphs: Bool
 
+    func forDisplay(redactingPersonal: Bool) -> Self? {
+        redactingPersonal && self.quote?.isPersonal == true ? nil : self
+    }
+
     var destination: DeepLink {
         guard self.status == .quote, let quote = self.quote else { return .openApp }
         return .openQuote(id: quote.id, script: self.script, mode: self.widgetMode, collection: self.collection)

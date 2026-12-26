@@ -14,6 +14,24 @@ import Testing
 @Suite(.tags(.widget))
 struct QuoteTimelineProviderTests {
     @Test
+    func privacyRedactionRemovesThePassageAndItsLinkOnlyForPersonalEntries() {
+        let personal = Quote(textLatin: "My private text", author: "Reader", isUserGenerated: true)
+        for quote in [QuoteData(from: personal), QuoteData(from: QuoteRecord(from: personal)), .sample] {
+            let entry = WidgetTimelineEntryData(
+                date: .now, quote: quote, script: .elder, font: .noto, theme: .obsidian,
+                widgetMode: .daily, widgetStyle: .runeFirst, showsDecorativeGlyphs: true,
+            )
+            #expect(entry.forDisplay(redactingPersonal: false) == entry)
+            let redacted = entry.forDisplay(redactingPersonal: true)
+            if quote.id == personal.id {
+                #expect(redacted == nil)
+            } else {
+                #expect(redacted == entry)
+            }
+        }
+    }
+
+    @Test
     func unsupportedGlyphsKeepTheOriginalAndWarningAccessible() throws {
         let quote = QuoteData(
             id: UUID(),

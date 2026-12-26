@@ -58,7 +58,9 @@ Shared state includes:
 - user preferences such as script, font, and theme
 - widget mode and style preferences
 
-`QuoteTimelineProvider` uses `WidgetLibraryService` to read preferences and one snapshot of the selected collection per timeline. Both entries use the same snapshot and translation provider. If no import receipts exist, the widget can seed the initial catalog before the first app launch. The app manages later migrations.
+`QuoteTimelineProvider` uses `WidgetLibraryService` to read preferences and one snapshot of the selected collection per timeline. Both entries use the same snapshot and translation provider. If no import receipts exist, the widget can seed the initial catalog before the first app launch. Before selecting a passage, the first process to open an older library checks catalog entries for personal edits.
+
+Personal passages are off by default. A passage without a catalog ID or with personal edits needs explicit permission. The widget checks permission again after it reads translations. When iOS requests privacy redaction, the widget shows only Runatal for personal content. It omits the passage link and the VoiceOver text. WidgetKit controls when it replaces a snapshot that is already on screen.
 
 ## Configuration Surface
 

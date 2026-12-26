@@ -19,6 +19,7 @@ struct RunicQuoteWidget: Widget {
             provider: QuoteTimelineProvider(),
         ) { entry in
             RunicQuoteWidgetEntryView(entry: entry)
+                .privacySensitive(entry.snapshot.quote?.isPersonal == true)
                 .containerBackground(for: .widget) {
                     WidgetBackgroundView(entry: entry)
                 }
