@@ -34,6 +34,7 @@ struct QuoteCatalogUpgradeTests {
         let repository = SwiftDataQuoteRepository(modelContext: context)
         try repository.seedIfNeeded()
         let persisted = try #require(try repository.quote(id: quote.id))
+        #expect(!persisted.isPersonal)
         #expect(persisted.textLatin == replacement.textLatin)
         #expect(persisted.author == replacement.author)
         #expect(persisted.source == replacement.source)
@@ -70,6 +71,40 @@ struct QuoteCatalogUpgradeTests {
         #expect(try repository.quote(id: historical.id)?.textLatin == originals[2].textLatin)
         #expect(try repository.quote(id: historical.id)?.storedTranslationMetadataData == historical.storedTranslationMetadataData)
         #expect(try repository.quote(id: sourceEdited.id)?.source == "User’s own source")
+        for quote in [edited, custom, historical, sourceEdited] {
+            #expect(try repository.quote(id: quote.id)?.isPersonal == true)
+        }
+    }
+
+    @Test
+    func migrationClassifiesEditedPackContentAndPreservesOriginals() throws {
+        let context = try TestSupport.makeModelContext()
+        try QuotePackInstaller(modelContext: context).install(packID: "havamal")
+        let existing = try context.fetch(FetchDescriptor<Quote>())
+        let edited = try #require(existing.first)
+        let unchanged = try #require(existing.first { $0.id != edited.id })
+        edited.author = "Private attribution"
+        try context.save()
+        let repository = SwiftDataQuoteRepository(modelContext: context)
+        try repository.seedIfNeeded()
+        #expect(try repository.quote(id: edited.id)?.isPersonal == true)
+        #expect(try repository.quote(id: unchanged.id)?.isPersonal == false)
+        let preferences = try #require(ModelContext(context.container).fetch(FetchDescriptor<UserPreferences>()).first)
+        #expect(preferences.catalogIdentityVersion == QuoteCatalogUpgrade.identityVersion)
+    }
+
+    @Test
+    func movingAPassageKeepsItsProvenanceButEditingItsSourceMakesItPersonal() throws {
+        let context = try TestSupport.makeModelContext()
+        let repository = try TestSupport.makeSeededRepository(in: context)
+        let original = try #require(repository.allQuotes().first)
+        let moved = try repository.moveQuote(id: original.id, to: .stoic)
+        #expect(!moved.isPersonal)
+        let edited = try repository.updateQuote(
+            id: moved.id, textLatin: moved.textLatin, author: moved.author, source: "My private notebook", collection: moved.collection,
+        )
+        #expect(edited.isPersonal)
+        #expect(try repository.quote(id: moved.id)?.isPersonal == true)
     }
 
     @Test

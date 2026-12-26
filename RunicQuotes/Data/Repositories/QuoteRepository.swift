@@ -122,8 +122,9 @@ final class SwiftDataQuoteRepository: QuoteRepository {
         }
         try self.transaction { context in
             let receipts = try context.fetch(FetchDescriptor<QuoteSeedReceipt>())
-            let quotes = try context.fetch(QuoteCatalogUpgrade.candidates(includeUnidentified: receipts.isEmpty))
             let preferences = try context.fetch(FetchDescriptor<UserPreferences>())
+            let classifyCatalog = preferences.isEmpty || preferences.contains { $0.catalogIdentityVersion != QuoteCatalogUpgrade.identityVersion }
+            let quotes = try context.fetch(QuoteCatalogUpgrade.candidates(includeUnidentified: receipts.isEmpty, includeCatalog: classifyCatalog))
             let legacyLibrary = try receipts.isEmpty && (
                 quotes.contains { $0.builtInID == nil }
                     || preferences.contains { $0.catalogIdentityVersion == nil }
@@ -131,7 +132,7 @@ final class SwiftDataQuoteRepository: QuoteRepository {
             )
             var knownIDs = Set(receipts.map(\.seedID))
             if legacyLibrary {
-                try self.adoptLegacyLibrary(quotes: quotes, knownIDs: &knownIDs, in: context)
+                try QuoteCatalogUpgrade.adoptLegacyLibrary(quotes: quotes, knownIDs: &knownIDs, in: context)
             }
             for entry in catalog where !knownIDs.contains(entry.id) {
                 let quote = Quote(textLatin: entry.textLatin, author: entry.author, collection: entry.collection)
@@ -153,29 +154,9 @@ final class SwiftDataQuoteRepository: QuoteRepository {
             }
             try QuoteCatalogUpgrade.stage(entries: catalog, quotes: quotes, in: context)
             try QuotePackInstaller.stageLegacyInstalls(preferences: preferences, in: context)
-            for preference in preferences where preference.catalogIdentityVersion != "v1" {
-                preference.catalogIdentityVersion = "v1"
+            if classifyCatalog {
+                try QuoteCatalogUpgrade.classifyPersonalContent(in: quotes, entries: catalog, preferences: preferences, context: context)
             }
-        }
-    }
-
-    private func adoptLegacyLibrary(quotes: [Quote], knownIDs: inout Set<String>, in context: ModelContext) throws {
-        let legacy = try QuoteSeedCatalog.legacyIdentities()
-        var candidates = Dictionary(grouping: quotes.reversed().filter { !$0.isUserGenerated && $0.builtInID == nil }) {
-            QuoteSeedCatalog.identity(textLatin: $0.textLatin, author: $0.author)
-        }
-        // Unknown edited rows remain intact. Missing baseline IDs are recorded as erased rather than reimported.
-        for entry in legacy {
-            let key = QuoteSeedCatalog.identity(textLatin: entry.textLatin, author: entry.author)
-            knownIDs.insert(entry.id)
-            let match = candidates[key]?.popLast()
-            if let match {
-                match.builtInID = entry.id
-                if QuoteCollection(rawValue: match.collectionRaw ?? "") == nil {
-                    match.collection = entry.collection
-                }
-            }
-            context.insert(QuoteSeedReceipt(seedID: entry.id, quoteID: match?.id))
         }
     }
 
@@ -267,6 +248,9 @@ final class SwiftDataQuoteRepository: QuoteRepository {
             let draft = QuoteEdit(text: textLatin, author: author, source: source, collection: collection)
             let change = try draft.merging(original: original, current: quote)
             let textChanged = quote.textLatin != change.text
+            if textChanged || quote.author != change.author || quote.source != change.source {
+                quote.isUserGenerated = true
+            }
             if textChanged {
                 quote.translationBackfillSignature = nil
                 quote.translationBackfillSourceText = nil
