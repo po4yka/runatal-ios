@@ -124,6 +124,19 @@ struct SavedQuotesViewModelTests {
     }
 
     @Test
+    func copiedQuoteKeepsItsPrivacyClassificationInTheLibraryAndReader() {
+        let quote = Quote(textLatin: "A passage", author: "An author")
+        #expect(LibraryQuote(from: quote)?.isPersonal == true)
+        #expect(QuoteRecord(from: quote).isPersonal)
+        quote.builtInID = "builtin-0001"
+        #expect(LibraryQuote(from: quote)?.isPersonal == false)
+        #expect(!QuoteRecord(from: quote).isPersonal)
+        quote.isUserGenerated = true
+        #expect(LibraryQuote(from: quote)?.isPersonal == true)
+        #expect(QuoteRecord(from: quote).isPersonal)
+    }
+
+    @Test
     func copyQuoteTextFormatsForSharing() throws {
         let quote = TestSupport.makeQuoteRecord(text: "Fortune favors the bold", author: "Virgil")
         let row = try #require(LibraryQuote(from: quote))

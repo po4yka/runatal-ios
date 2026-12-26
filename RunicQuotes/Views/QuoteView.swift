@@ -259,6 +259,7 @@ struct QuoteView: View {
                 warnings: self.state.runicWarnings,
                 isRunicRenderingAvailable: self.state.isRunicRenderingAvailable,
                 passageSource: self.state.quoteSource,
+                isPersonal: self.viewModel.currentQuoteRecord()?.isPersonal ?? true,
             )
             Menu("Move to collection", systemImage: "folder") {
                 ForEach(QuoteCollection.allCases.filter { $0 != .all }) { collection in
@@ -290,6 +291,7 @@ struct QuoteView: View {
             warnings: self.state.runicWarnings,
             isRunicRenderingAvailable: self.state.isRunicRenderingAvailable,
             passageSource: self.state.quoteSource,
+            isPersonal: self.viewModel.currentQuoteRecord()?.isPersonal ?? true,
         )
     }
 

@@ -95,6 +95,7 @@ struct LibraryQuote: Identifiable, Equatable, Sendable {
     let textLatin: String
     let author: String
     let collection: QuoteCollection
+    let isPersonal: Bool
 }
 
 extension LibraryQuote {
@@ -104,5 +105,6 @@ extension LibraryQuote {
         self.textLatin = quote.textLatin
         self.author = quote.author
         self.collection = quote.collection
+        self.isPersonal = quote.isPersonal
     }
 }

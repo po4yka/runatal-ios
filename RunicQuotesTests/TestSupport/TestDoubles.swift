@@ -439,6 +439,6 @@ private extension NSLock {
 extension LibraryQuote {
     init?(from record: QuoteRecord) {
         guard !record.isHidden, !record.isDeleted else { return nil }
-        self.init(id: record.id, textLatin: record.textLatin, author: record.author, collection: record.collection)
+        self.init(id: record.id, textLatin: record.textLatin, author: record.author, collection: record.collection, isPersonal: record.isPersonal)
     }
 }

@@ -32,7 +32,7 @@ enum QuoteQueries {
 
     static func libraryDescriptor(in collection: QuoteCollection = .all) -> FetchDescriptor<Quote> {
         var descriptor = self.descriptor(in: collection, includesPersonal: true)
-        descriptor.propertiesToFetch = [\.id, \.textLatin, \.author, \.collectionRaw, \.isHidden, \.isSoftDeleted, \.catalogAlias, \.createdAt]
+        descriptor.propertiesToFetch = [\.id, \.textLatin, \.author, \.collectionRaw, \.isHidden, \.isSoftDeleted, \.catalogAlias, \.createdAt, \.isUserGenerated, \.builtInID]
         return descriptor
     }
 

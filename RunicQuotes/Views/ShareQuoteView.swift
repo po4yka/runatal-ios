@@ -8,8 +8,6 @@
 import SwiftUI
 #if canImport(UIKit)
     import UIKit
-#elseif canImport(AppKit)
-    import AppKit
 #endif
 
 // MARK: - Share Card Style
@@ -43,6 +41,7 @@ struct QuoteCopyMenu: View {
     let warnings: [String]
     let isRunicRenderingAvailable: Bool
     let passageSource: String?
+    var isPersonal = true
 
     private var canCopyRunes: Bool {
         self.isRunicRenderingAvailable && !self.runicText.isEmpty
@@ -94,13 +93,7 @@ struct QuoteCopyMenu: View {
     }
 
     private func copy(_ text: String) {
-        #if canImport(UIKit)
-            UIPasteboard.general.string = text
-            UIAccessibility.post(notification: .announcement, argument: "Copied")
-        #elseif canImport(AppKit)
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(text, forType: .string)
-        #endif
+        guard QuoteClipboard.copy(text, isPersonal: self.isPersonal) else { return }
         Haptics.trigger(.saveOrShare)
     }
 }
@@ -118,6 +111,7 @@ struct ShareQuoteView: View {
     let isRunicRenderingAvailable: Bool
 
     let passageSource: String?
+    let isPersonal: Bool
 
     @State private var chosenStyle: ShareCardStyle?
     @Environment(\.colorScheme) private var colorScheme
@@ -147,6 +141,7 @@ struct ShareQuoteView: View {
         warnings: [String] = [],
         isRunicRenderingAvailable: Bool = true,
         passageSource: String? = nil,
+        isPersonal: Bool = true,
     ) {
         self.runicText = runicText
         self.latinText = latinText
@@ -159,6 +154,7 @@ struct ShareQuoteView: View {
         self.warnings = warnings
         self.isRunicRenderingAvailable = isRunicRenderingAvailable
         self.passageSource = passageSource
+        self.isPersonal = isPersonal
     }
 
     private var palette: AppThemePalette {
@@ -244,6 +240,7 @@ struct ShareQuoteView: View {
             evidenceTier: self.evidenceTier, primarySourceLabel: self.primarySourceLabel,
             warnings: self.warnings, isRunicRenderingAvailable: self.isRunicRenderingAvailable,
             passageSource: self.passageSource,
+            isPersonal: self.isPersonal,
         )
     }
 

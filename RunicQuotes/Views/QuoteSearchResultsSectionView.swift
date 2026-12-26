@@ -5,13 +5,7 @@
 //  Created by Claude on 13.03.26.
 //
 
-import Accessibility
 import SwiftUI
-#if canImport(UIKit)
-    import UIKit
-#elseif canImport(AppKit)
-    import AppKit
-#endif
 
 /// Shared by search, collections and installed packs. A bookmark never opens the passage.
 struct QuoteSearchResultsSectionView: View {
@@ -59,16 +53,7 @@ struct QuoteSearchResultsSectionView: View {
     private func actions(for quote: LibraryQuote, saved: Bool) -> some View {
         Button("Copy", systemImage: "doc.on.doc") {
             let text = SavedQuotesViewModel.copyQuoteText(quote)
-            #if canImport(UIKit)
-                UIPasteboard.general.string = text
-            #elseif canImport(AppKit)
-                NSPasteboard.general.clearContents()
-                guard NSPasteboard.general.setString(text, forType: .string) else {
-                    AccessibilityNotification.Announcement("Couldn’t copy the quote").post()
-                    return
-                }
-            #endif
-            AccessibilityNotification.Announcement("Copied").post()
+            QuoteClipboard.copy(text, isPersonal: quote.isPersonal)
         }
         Button(saved ? "Remove from Saved" : "Save", systemImage: saved ? "bookmark.slash" : "bookmark") {
             self.toggleSaved(quote.id)

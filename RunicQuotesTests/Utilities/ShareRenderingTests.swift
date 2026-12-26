@@ -13,6 +13,15 @@
 
     @MainActor
     final class ShareRenderingTests: XCTestCase {
+        func testPersonalClipboardItemsStayLocalAndExpireAfterFiveMinutes() {
+            let date = Date(timeIntervalSince1970: 1_700_000_000)
+            let options = QuoteClipboard.options(isPersonal: true, now: date)
+            XCTAssertEqual(options[.localOnly] as? Bool, true)
+            XCTAssertEqual(options[.concealed] as? Bool, true)
+            XCTAssertEqual(options[.expirationDate] as? Date, date.addingTimeInterval(300))
+            XCTAssertTrue(QuoteClipboard.options(isPersonal: false, now: date).isEmpty)
+        }
+
         func testCopyWithSourcePreservesCirthScalarsAndThePassageAttribution() {
             let menu = QuoteCopyMenu(
                 runicText: "\u{E080}\u{E081}", latinText: "A short passage.", author: "An author",

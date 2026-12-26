@@ -7,11 +7,6 @@
 
 import Accessibility
 import SwiftUI
-#if canImport(UIKit)
-    import UIKit
-#elseif canImport(AppKit)
-    import AppKit
-#endif
 
 struct TranslationResultSectionView: View {
     let state: TranslationUiState
@@ -193,14 +188,8 @@ struct TranslationResultSectionView: View {
     }
 
     private func copyOutput() {
-        #if canImport(UIKit)
-            UIPasteboard.general.string = self.state.outputText
-        #elseif canImport(AppKit)
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(self.state.outputText, forType: .string)
-        #endif
+        guard QuoteClipboard.copy(self.state.outputText, isPersonal: true) else { return }
         Haptics.trigger(.saveOrShare)
         self.copyConfirmation = UUID()
-        AccessibilityNotification.Announcement("Copied").post()
     }
 }
