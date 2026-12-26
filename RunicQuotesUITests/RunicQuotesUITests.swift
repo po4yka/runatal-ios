@@ -26,6 +26,9 @@ final class RunicQuotesUITests: RunicQuotesUITestCase {
 
     func testTabBarExists() {
         let app = self.requireApp()
+        // The first frame can still be opening the store. Tabs mount with the ready library.
+        self.waitForQuoteCard(in: app)
+        self.assertNoFallbackBanner(in: app)
         let tabBar = app.tabBars.firstMatch
         XCTAssertTrue(tabBar.exists, "Tab bar should exist")
 
