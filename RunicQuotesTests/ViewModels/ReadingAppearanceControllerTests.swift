@@ -99,6 +99,10 @@ struct ReadingAppearanceControllerTests {
         #expect(QuoteSourceSheet.title(for: inscription) == "RuneS · DR 207")
         #expect(QuoteSourceSheet.webURL(in: "file:///private/example") == nil)
         #expect(QuoteSourceSheet.webURL(in: "javascript:alert(1)") == nil)
+        #expect(QuoteSourceSheet.webURL(in: "http://example.org/source") == nil)
+        #expect(QuoteSourceSheet.webURL(in: "https://example.org@other.example/source") == nil)
+        #expect(QuoteSourceSheet.webURL(in: "https:///source") == nil)
+        #expect(QuoteSourceSheet.webURL(in: "https://example.org/a path") == nil)
         #expect(QuoteSourceSheet.webURL(in: "Original work without a link") == nil)
     }
 }

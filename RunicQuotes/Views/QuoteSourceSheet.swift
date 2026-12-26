@@ -71,8 +71,7 @@ struct QuoteSourceSheet: View {
 
     static func webURL(in source: String) -> URL? {
         for line in source.components(separatedBy: CharacterSet.newlines.union(CharacterSet(charactersIn: ";"))).reversed() {
-            guard let url = URL(string: line.trimmingCharacters(in: .whitespacesAndNewlines)),
-                  ["http", "https"].contains(url.scheme?.lowercased() ?? ""), url.host != nil else { continue }
+            guard let url = SourceLink.url(line.trimmingCharacters(in: .whitespacesAndNewlines)) else { continue }
             return url
         }
         return nil

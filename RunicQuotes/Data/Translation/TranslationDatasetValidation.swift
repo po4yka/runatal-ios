@@ -225,7 +225,6 @@ extension AssetTranslationDatasetProvider {
     }
 
     private func validURL(_ raw: String) -> Bool {
-        guard let url = URL(string: raw) else { return false }
-        return url.scheme == "https" && url.host != nil
+        SourceLink.url(raw) != nil
     }
 }

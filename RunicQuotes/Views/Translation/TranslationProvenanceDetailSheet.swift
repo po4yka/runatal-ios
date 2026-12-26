@@ -74,7 +74,7 @@ struct TranslationProvenanceDetailSheet: View {
                     .font(.callout)
                     .foregroundStyle(self.palette.textSecondary)
             }
-            if let destination = self.sourceURL(for: entry) {
+            if let destination = entry.url.flatMap(SourceLink.url) {
                 Link(destination: destination) {
                     Label(entry.sourceID == "internal_heuristics" ? "About the project" : "Open source", systemImage: "arrow.up.right")
                         .foregroundStyle(self.palette.accent)
@@ -98,11 +98,6 @@ struct TranslationProvenanceDetailSheet: View {
                     .accessibilityLabel("Source details for \(entry.label)")
             }
         }
-    }
-
-    private func sourceURL(for entry: TranslationProvenanceEntry) -> URL? {
-        guard let url = entry.url, let destination = URL(string: url), let scheme = destination.scheme?.lowercased(), ["https", "http"].contains(scheme), destination.host != nil else { return nil }
-        return destination
     }
 
     private var palette: AppThemePalette {

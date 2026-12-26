@@ -160,7 +160,7 @@ struct RuneDetailView: View {
     private var sources: some View {
         DisclosureGroup {
             ForEach(self.rune.referenceSources) { source in
-                if let url = URL(string: source.url) {
+                if let url = SourceLink.url(source.url) {
                     Link(destination: url) {
                         Text(source.title)
                             .font(.callout)

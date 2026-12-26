@@ -23,6 +23,7 @@
 		0B76614961E8C2A68C51FC03 /* UserPreferencesRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84E13AAAD7A9D226EC598ED7 /* UserPreferencesRepository.swift */; };
 		0D8642CD4E7E9D7C4428C385 /* RuneEditorialContext.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1621F6DFB4C7A96D3F7B60A /* RuneEditorialContext.swift */; };
 		0DB07669BCCA55CFC4A971BB /* SettingsWidgetSectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7F1CD1D66B098CB8391721C /* SettingsWidgetSectionView.swift */; };
+		0DC1B49BC7E554073442F90C /* SourceLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA65E63542E21D1270DF1CB3 /* SourceLink.swift */; };
 		0DE6AE8E7C8537F7F26494A8 /* runic_corpus_refs.json in Resources */ = {isa = PBXBuildFile; fileRef = B6CBFE370E4B6FB5AAAA5DF7 /* runic_corpus_refs.json */; };
 		0E868910D3C100DDE1236072 /* TranslationRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = C376223F7739359825DF2503 /* TranslationRecord.swift */; };
 		0F5CCBE215D625F56CE5FF4C /* RunicTransliterationResult.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38980B4EAD1BBDBBCB4701A0 /* RunicTransliterationResult.swift */; };
@@ -194,6 +195,7 @@
 		85190616AB849734A5D1AB40 /* SavedQuotesViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6ED7FE45AAA9DE2FFD47BFB1 /* SavedQuotesViewModel.swift */; };
 		8846150BF69A5308DFB23E17 /* RunicPhraseTemplateResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81E796256FB6DDB838D78E25 /* RunicPhraseTemplateResolver.swift */; };
 		884BBCB6FAB4CA94523E3222 /* QuoteTimelineProviderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEBD19C931369BD601AE645E /* QuoteTimelineProviderTests.swift */; };
+		89D93EE2DFB364BA16D131D7 /* SourceLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA65E63542E21D1270DF1CB3 /* SourceLink.swift */; };
 		8CFC8C5E1929A8A2F656D12F /* RunicQuotesUISmokeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1025E6D342DEC7D474C2C61 /* RunicQuotesUISmokeTests.swift */; };
 		8D80C2B3919482D906777FBE /* paradigm_tables.json in Resources */ = {isa = PBXBuildFile; fileRef = B61E21E7B9A4101FEDBCED99 /* paradigm_tables.json */; };
 		8DDFB669ECC97B870DEB8F84 /* WidgetAccessoryViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83B6E2981E9C96A734A5B390 /* WidgetAccessoryViews.swift */; };
@@ -620,6 +622,7 @@
 		B61E21E7B9A4101FEDBCED99 /* paradigm_tables.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = paradigm_tables.json; sourceTree = "<group>"; };
 		B6CBFE370E4B6FB5AAAA5DF7 /* runic_corpus_refs.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = runic_corpus_refs.json; sourceTree = "<group>"; };
 		B7F1CD1D66B098CB8391721C /* SettingsWidgetSectionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsWidgetSectionView.swift; sourceTree = "<group>"; };
+		BA65E63542E21D1270DF1CB3 /* SourceLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SourceLink.swift; sourceTree = "<group>"; };
 		BBD34CB30795DE91E7E227AF /* TranslationQualityRegressionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranslationQualityRegressionTests.swift; sourceTree = "<group>"; };
 		BCCD7477D6F601FB79E68BBF /* CoreModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreModelTests.swift; sourceTree = "<group>"; };
 		BEBD19C931369BD601AE645E /* QuoteTimelineProviderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuoteTimelineProviderTests.swift; sourceTree = "<group>"; };
@@ -1051,6 +1054,7 @@
 				53F4347211000A72D3156A03 /* PhotoLibraryImageSaver.swift */,
 				84E5680C9E1529A0B6D900E4 /* RunicFontConfiguration.swift */,
 				0D65B56077DA6F8023641044 /* RunicThemeEnvironment.swift */,
+				BA65E63542E21D1270DF1CB3 /* SourceLink.swift */,
 				DD5F0EEAF0B1A2B31C1EDDFD /* UITestPersistentStoreConfigurator.swift */,
 				1B70F09476EA32CA35454C18 /* UserFacingError.swift */,
 				4E6EF56A088A486CFE43D21E /* WidgetRefreshCoordinator.swift */,
@@ -1752,6 +1756,7 @@
 				0DB07669BCCA55CFC4A971BB /* SettingsWidgetSectionView.swift in Sources */,
 				EA70C108944C8C37F6604B26 /* ShareCardContent.swift in Sources */,
 				FCD41C785F8F54B0DA3D5DD6 /* ShareQuoteView.swift in Sources */,
+				0DC1B49BC7E554073442F90C /* SourceLink.swift in Sources */,
 				ACC14BED6B5ADA9957EDC4C3 /* String+Search.swift in Sources */,
 				436D05A7A94E076E3D9FE27D /* TranslationAccuracyContextView.swift in Sources */,
 				CA633824CF7132B6B3C33287 /* TranslationAssetMetadata.swift in Sources */,
@@ -1853,6 +1858,7 @@
 				B0C65774673955234A23554F /* RunicThemeEnvironment.swift in Sources */,
 				38D69BBFBCC2E7945E0BC684 /* RunicTransliterationResult.swift in Sources */,
 				220364F3938657F8DEC8194F /* RunicTransliterator.swift in Sources */,
+				89D93EE2DFB364BA16D131D7 /* SourceLink.swift in Sources */,
 				E36845E7256D890C42CF182A /* String+Search.swift in Sources */,
 				B88170D75C198FD82715F519 /* TranslationAssetMetadata.swift in Sources */,
 				1117559BAE98E36E98248942 /* TranslationBackfillState.swift in Sources */,
