@@ -23,7 +23,7 @@ struct TranslationSupplementarySectionsView: View {
                 }
                 .accessibilityIdentifier("translation_reading_details")
             }
-            if !self.state.tokenBreakdown.isEmpty {
+            if self.state.hasWordBreakdown {
                 Divider()
                 DisclosureGroup(isExpanded: self.wordByWordBinding) {
                     self.breakdown

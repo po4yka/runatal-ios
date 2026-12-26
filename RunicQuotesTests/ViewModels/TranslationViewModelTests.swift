@@ -144,6 +144,25 @@ struct TranslationViewModelTests {
     }
 
     @Test
+    func transliterationBuildsWordDetailsOnlyWhileExpanded() throws {
+        let (model, _) = try self.makeViewModel()
+        model.selectMode(.transliterate)
+        model.updateInputText("  Wolf  hunts ")
+        #expect(model.state.hasWordBreakdown)
+        #expect(model.state.tokenBreakdown.isEmpty)
+        model.setWordByWordEnabled(true)
+        #expect(model.state.tokenBreakdown.map(\.sourceToken) == ["Wolf", "hunts"])
+        model.updateInputText("Night")
+        #expect(model.state.tokenBreakdown.map(\.glyphToken) == [model.state.outputText])
+        model.setWordByWordEnabled(false)
+        #expect(model.state.tokenBreakdown.isEmpty)
+        model.clearInput()
+        #expect(!model.state.hasWordBreakdown)
+        model.setWordByWordEnabled(true)
+        #expect(model.state.tokenBreakdown.isEmpty)
+    }
+
+    @Test
     func setWordByWordEnabledUpdatesState() throws {
         let (viewModel, _) = try makeViewModel()
 

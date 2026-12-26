@@ -26,8 +26,8 @@ struct TranslationView: View {
         let entries: [TranslationProvenanceEntry]
     }
 
-    init(viewModel: TranslationViewModel) {
-        _viewModel = StateObject(wrappedValue: viewModel)
+    init(viewModel: @autoclosure @escaping () -> TranslationViewModel) {
+        _viewModel = StateObject(wrappedValue: viewModel())
     }
 
     var body: some View {

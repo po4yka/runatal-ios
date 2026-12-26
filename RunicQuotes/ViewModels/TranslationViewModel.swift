@@ -45,6 +45,10 @@ struct TranslationUiState {
     var author = ""
     var collection: QuoteCollection = .motivation
 
+    var hasWordBreakdown: Bool {
+        self.translationMode == .transliterate ? !self.outputText.isEmpty : !self.tokenBreakdown.isEmpty
+    }
+
     var hasUnverifiedGrammar: Bool {
         self.selectedFidelity == .strict && self.derivationKind == .tokenComposed &&
             self.resolutionStatus == .approximated && self.selectedScript == .younger
@@ -230,11 +234,19 @@ final class TranslationViewModel: ObservableObject {
     }
 
     func toggleWordByWordMode() {
-        self.state.isWordByWordEnabled.toggle()
+        self.setWordByWordEnabled(!self.state.isWordByWordEnabled)
     }
 
     func setWordByWordEnabled(_ enabled: Bool) {
-        self.state.isWordByWordEnabled = enabled
+        guard enabled != self.state.isWordByWordEnabled else { return }
+        var next = self.state
+        next.isWordByWordEnabled = enabled
+        if next.translationMode == .transliterate {
+            next.tokenBreakdown = enabled && next.hasWordBreakdown
+                ? self.buildTransliterationBreakdown(for: next.inputText, script: next.selectedScript)
+                : []
+        }
+        self.state = next
     }
 
     func saveToLibrary() {
@@ -312,7 +324,9 @@ final class TranslationViewModel: ObservableObject {
             let result = RunicTransliterator.transliterate(input, to: next.selectedScript)
             next.outputText = result.glyphOutput
             next.userFacingWarnings = result.warnings
-            next.tokenBreakdown = self.buildTransliterationBreakdown(for: input, script: next.selectedScript)
+            if next.isWordByWordEnabled {
+                next.tokenBreakdown = self.buildTransliterationBreakdown(for: input, script: next.selectedScript)
+            }
 
         case .translate:
             let result = self.translationService.translate(
@@ -346,12 +360,13 @@ final class TranslationViewModel: ObservableObject {
     ) -> [TranslationTokenBreakdown] {
         text
             .split(whereSeparator: \.isWhitespace)
-            .map(String.init)
-            .map { token in
-                TranslationTokenBreakdown(
+            .map { word in
+                let token = String(word)
+                let normalized = token.lowercased()
+                return TranslationTokenBreakdown(
                     sourceToken: token,
-                    normalizedToken: token.lowercased(),
-                    diplomaticToken: token.lowercased(),
+                    normalizedToken: normalized,
+                    diplomaticToken: normalized,
                     glyphToken: RunicTransliterator.transliterate(token, to: script).glyphOutput,
                     resolutionStatus: .reconstructed,
                     provenance: [],
