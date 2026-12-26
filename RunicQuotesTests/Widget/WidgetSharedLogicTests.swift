@@ -108,8 +108,8 @@ struct WidgetTimelineGeneratorTests {
         service.preferences.selectedFont = .babelstone
         service.preferences.selectedTheme = .nordicDawn
         service.dailyQuotes = [
-            QuoteData(id: UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 11)), textLatin: "Today", author: "Runatal", runicElder: "ᛏ", runicYounger: nil, runicCirth: nil),
-            QuoteData(id: UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 12)), textLatin: "Tomorrow", author: "Runatal", runicElder: "ᛞ", runicYounger: nil, runicCirth: nil),
+            QuoteData(id: UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 11)), textLatin: "Today", author: "Runatal", runicElder: "ᛏ", runicYounger: nil, runicCirth: nil, isPersonal: false),
+            QuoteData(id: UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 12)), textLatin: "Tomorrow", author: "Runatal", runicElder: "ᛞ", runicYounger: nil, runicCirth: nil, isPersonal: false),
         ]
 
         let generator = WidgetTimelineGenerator(calendar: calendar, now: { now })
@@ -141,8 +141,8 @@ struct WidgetTimelineGeneratorTests {
         let now = Date(timeIntervalSince1970: 1_700_000_000)
         let service = TestWidgetTimelineService()
         service.randomQuotes = [
-            QuoteData(id: UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 13)), textLatin: "First", author: "Runatal", runicElder: nil, runicYounger: "ᚠ", runicCirth: nil),
-            QuoteData(id: UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 14)), textLatin: "Second", author: "Runatal", runicElder: nil, runicYounger: "ᛋ", runicCirth: nil),
+            QuoteData(id: UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 13)), textLatin: "First", author: "Runatal", runicElder: nil, runicYounger: "ᚠ", runicCirth: nil, isPersonal: false),
+            QuoteData(id: UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 14)), textLatin: "Second", author: "Runatal", runicElder: nil, runicYounger: "ᛋ", runicCirth: nil, isPersonal: false),
         ]
 
         let generator = WidgetTimelineGenerator(now: { now })
@@ -180,6 +180,23 @@ struct WidgetTimelineGeneratorTests {
             #expect(service.personalSelections.last == includesPersonal)
         }
         #expect(service.preferenceReads == 2)
+    }
+
+    @Test
+    func personalEntriesRequireConsentBeforeAndAfterTheSnapshot() async {
+        let configuration = WidgetDisplayConfiguration(script: nil, widgetMode: nil, widgetStyle: nil, showsDecorativeGlyphs: nil)
+        let privateQuote = QuoteData(id: UUID(), textLatin: "My passage", author: "Reader", runicElder: nil, runicYounger: nil, runicCirth: nil)
+        for includesPersonal in [false, true] {
+            for includeNextEntry in [false, true] {
+                let service = TestWidgetTimelineService()
+                service.preferences.widgetIncludesPersonal = includesPersonal
+                service.revokeOnSnapshot = includesPersonal
+                service.dailyQuotes = includeNextEntry ? [.sample, privateQuote] : [privateQuote]
+                await #expect(throws: QuoteRepositoryError.noQuotesAvailable) {
+                    try await WidgetTimelineGenerator().generateTimeline(for: configuration, service: service, includeNextEntry: includeNextEntry)
+                }
+            }
+        }
     }
 
     @Test
@@ -240,6 +257,7 @@ private final class TestWidgetTimelineService: WidgetTimelineServicing, @uncheck
     var preferences = UserPreferencesSnapshot()
     var dailyQuotes: [QuoteData] = [.sample, .sample]
     var randomQuotes: [QuoteData] = [.sample, .sample]
+    var revokeOnSnapshot = false
 
     private(set) var snapshotRequests: [QuoteCollection] = []
     private(set) var requestedDates: [[Date]] = []
@@ -260,6 +278,7 @@ private final class TestWidgetTimelineService: WidgetTimelineServicing, @uncheck
     }
 
     func snapshot(for configuration: EffectiveWidgetConfiguration, dates: [Date]) async throws -> [QuoteData] {
+        if self.revokeOnSnapshot { self.preferences.widgetIncludesPersonal = false }
         self.snapshotRequests.append(configuration.collection)
         self.requestedDates.append(dates)
         self.requestedModes.append(configuration.widgetMode)

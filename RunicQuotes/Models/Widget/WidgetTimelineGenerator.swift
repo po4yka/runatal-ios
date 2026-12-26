@@ -113,6 +113,12 @@ struct WidgetTimelineGenerator {
         }
         let quotes = try await service.snapshot(for: configuration, dates: dates)
         guard quotes.count == dates.count else { throw QuoteRepositoryError.quoteNotFound }
+        // Consent can change while the provider reads the library and translations.
+        if quotes.contains(where: \.isPersonal) {
+            guard configuration.includesPersonal, try service.loadPreferences().widgetIncludesPersonal else {
+                throw QuoteRepositoryError.noQuotesAvailable
+            }
+        }
         let entries = zip(dates, quotes).map { date, quote in
             self.makeEntry(date: date, quote: quote, preferences: preferences, configuration: configuration)
         }
