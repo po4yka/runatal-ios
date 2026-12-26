@@ -17,18 +17,16 @@ struct EreborCirthTranslationEngine: TranslationEngine {
     private let evidenceSynthesizer: TranslationEvidenceSynthesizer
     let datasetVersion: String
 
-    init(runicCorpusStore: RunicCorpusStore, ereborStore: EreborOrthographyStore) {
+    init(runicCorpusStore: RunicCorpusStore, ereborStore: EreborOrthographyStore, renderer: CirthFontRenderer, examples: TranslationGoldExampleResolver) {
         let sourceCatalog = HistoricalSourceCatalog(
             sourceManifest: ereborStore.sourceManifest(),
             corpusReferences: runicCorpusStore.runicCorpusReferences(),
         )
-        self.goldExampleResolver = TranslationGoldExampleResolver(
-            runicCorpusStore: runicCorpusStore,
-            cirthRenderer: CirthFontRenderer(tables: ereborStore.ereborTables()),
-        )
+        self.goldExampleResolver = examples
         self.tokenizer = CirthOrthographyStage(
             ereborStore: ereborStore,
             sourceCatalog: sourceCatalog,
+            renderer: renderer,
         )
         self.evidenceSynthesizer = TranslationEvidenceSynthesizer(datasetVersion: ereborStore.datasetManifest().version)
         self.datasetVersion = ereborStore.datasetManifest().version
@@ -106,20 +104,30 @@ private struct CirthOrthographyOutput {
 }
 
 private struct CirthOrthographyStage {
-    let ereborStore: EreborOrthographyStore
     let sourceCatalog: HistoricalSourceCatalog
     let renderer: CirthFontRenderer
+    private let datasetVersion: String
+    private let phrases: [String: EreborPhraseMappingEntry]
+    private let sequences: [Character: [String]]
 
-    init(ereborStore: EreborOrthographyStore, sourceCatalog: HistoricalSourceCatalog) {
-        self.ereborStore = ereborStore
+    init(ereborStore: EreborOrthographyStore, sourceCatalog: HistoricalSourceCatalog, renderer: CirthFontRenderer) {
         self.sourceCatalog = sourceCatalog
-        self.renderer = CirthFontRenderer(tables: ereborStore.ereborTables())
+        self.renderer = renderer
+        self.datasetVersion = ereborStore.datasetManifest().version
+        let tables = renderer.tables
+        self.phrases = Dictionary(tables.phraseMappings.map { (PhraseMatchInput($0.sourceText).key, $0) }, uniquingKeysWith: { first, _ in first })
+        let keys = Set(tables.longConsonants.keys).union(tables.longVowels.keys).union(tables.sequences.keys)
+        var sequences: [Character: [String]] = [:]
+        for sequence in keys.sorted(by: { $0.count > $1.count }) {
+            if let initial = sequence.first {
+                sequences[initial, default: []].append(sequence)
+            }
+        }
+        self.sequences = sequences
     }
 
     func resolvePhrase(request: TranslationRequest) -> TranslationResult? {
-        guard let mapping = ereborStore.ereborTables().phraseMappings.first(where: {
-            PhraseMatchInput($0.sourceText).key == PhraseMatchInput(request.sourceText).key
-        }) else {
+        guard let mapping = self.phrases[PhraseMatchInput(request.sourceText).key] else {
             return nil
         }
 
@@ -153,34 +161,26 @@ private struct CirthOrthographyStage {
             attestationRefs: mapping.referenceIDs,
             inputLanguage: request.sourceLanguage,
             engineVersion: "cirth-phrase-v4",
-            datasetVersion: self.ereborStore.datasetManifest().version,
+            datasetVersion: self.datasetVersion,
         ).preservingTerminalPunctuation(from: request.sourceText)
     }
 
     func renderToken(token: String, fidelity: TranslationFidelity) -> CirthOrthographyOutput {
-        let tables = self.ereborStore.ereborTables()
-        let sequenceMappings = tables.longConsonants.merging(tables.longVowels) { current, _ in current }
-            .merging(tables.sequences) { current, _ in current }
-        let allSequences = sequenceMappings.keys.sorted { $0.count > $1.count }
+        let tables = self.renderer.tables
         var diplomaticTokens: [String] = []
-        var remaining = token.lowercased()
+        var remaining = token.lowercased()[...]
         var appliedCanonicalRule = false
         var approximated = false
 
-        while !remaining.isEmpty {
-            let sequence = allSequences.first { remaining.hasPrefix($0) }
-            guard let firstCharacter = remaining.first else {
-                break
-            }
-            let singleCharacter = String(firstCharacter)
-
-            if let sequence {
+        while let firstCharacter = remaining.first {
+            if let sequence = self.sequences[firstCharacter]?.first(where: { remaining.hasPrefix($0) }) {
                 appliedCanonicalRule = true
                 diplomaticTokens.append(sequence)
                 remaining.removeFirst(sequence.count)
                 continue
             }
 
+            let singleCharacter = String(firstCharacter)
             if tables.singleCharacters[singleCharacter] != nil {
                 diplomaticTokens.append(singleCharacter)
                 remaining.removeFirst()
@@ -226,13 +226,19 @@ private struct CirthOrthographyStage {
 struct CirthFontRenderer {
     let tables: EreborTablesData
 
+    private let mappings: [String: String]
+
+    init(tables: EreborTablesData) {
+        self.tables = tables
+        self.mappings = tables.singleCharacters
+            .merging(tables.sequences) { _, sequence in sequence }
+            .merging(tables.longVowels) { _, vowel in vowel }
+            .merging(tables.longConsonants) { _, consonant in consonant }
+    }
+
     func render(diplomatic: String) -> String {
-        let mappings = self.tables.singleCharacters
-            .merging(self.tables.sequences) { _, sequence in sequence }
-            .merging(self.tables.longVowels) { _, vowel in vowel }
-            .merging(self.tables.longConsonants) { _, consonant in consonant }
-        return diplomatic.components(separatedBy: " ").map { word in
-            word.components(separatedBy: self.tables.wordSeparator).map { mappings[$0] ?? $0 }.joined()
+        diplomatic.components(separatedBy: " ").map { word in
+            word.components(separatedBy: self.tables.wordSeparator).map { self.mappings[$0] ?? $0 }.joined()
         }.joined(separator: " ")
     }
 }

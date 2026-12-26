@@ -12,7 +12,6 @@ struct YoungerFutharkTranslationEngine: TranslationEngine {
     let engineVersion = "yf-translation-v19"
 
     private let parser = EnglishSyntaxParser()
-    private let sourceCatalog: HistoricalSourceCatalog
     private let goldExampleResolver: TranslationGoldExampleResolver
     private let phraseTemplateResolver: RunicPhraseTemplateResolver
     private let lexiconLookup: HistoricalLexiconLookup
@@ -21,18 +20,9 @@ struct YoungerFutharkTranslationEngine: TranslationEngine {
     private let evidenceSynthesizer: TranslationEvidenceSynthesizer
     let datasetVersion: String
 
-    init(lexiconStore: HistoricalLexiconStore, runicCorpusStore: RunicCorpusStore) {
-        let catalog = HistoricalSourceCatalog(
-            sourceManifest: lexiconStore.sourceManifest(),
-            corpusReferences: runicCorpusStore.runicCorpusReferences(),
-        )
-        let lookup = HistoricalLexiconLookup(lexiconStore: lexiconStore, sourceCatalog: catalog)
-        self.sourceCatalog = catalog
-        self.goldExampleResolver = TranslationGoldExampleResolver(runicCorpusStore: runicCorpusStore)
-        self.phraseTemplateResolver = RunicPhraseTemplateResolver(
-            runicCorpusStore: runicCorpusStore,
-            sourceCatalog: catalog,
-        )
+    init(lookup: HistoricalLexiconLookup, templates: RunicPhraseTemplateResolver, examples: TranslationGoldExampleResolver) {
+        self.goldExampleResolver = examples
+        self.phraseTemplateResolver = templates
         self.lexiconLookup = lookup
         self.evidenceSynthesizer = TranslationEvidenceSynthesizer(datasetVersion: lookup.datasetVersion())
         self.datasetVersion = lookup.datasetVersion()
@@ -53,13 +43,7 @@ struct YoungerFutharkTranslationEngine: TranslationEngine {
         }
 
         let grammarRules = self.lexiconLookup.grammarRules()
-        let parsed = self.parser.parse(
-            request.sourceText,
-            grammarRules: grammarRules,
-            recognizedTerms: self.lexiconLookup.recognizedEnglishTerms(),
-            multiwordExpressions: self.lexiconLookup.multiwordExpressions(),
-            recognizedVerbs: self.lexiconLookup.recognizedEnglishVerbs(),
-        )
+        let parsed = self.parser.parse(request.sourceText, lexiconLookup: self.lexiconLookup)
         let grammar = OldNorseSentenceGrammar(rules: grammarRules).analyze(parsed.tokens.map { token in
             OldNorseGrammarToken(
                 raw: token.raw, normalized: token.normalized,

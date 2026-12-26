@@ -19,86 +19,57 @@ private enum TranslationSourceLanguageDetector {
     static func detect(text: String, requested: TranslationSourceLanguage) -> TranslationSourceLanguage {
         guard requested == .english else { return requested }
 
-        let letterScalars = text.precomposedStringWithCanonicalMapping.unicodeScalars.filter { $0.properties.isAlphabetic && $0 != "ʼ" }
-        guard !letterScalars.isEmpty else { return .english }
-
-        let isPlainLatin = letterScalars.allSatisfy { $0.isASCII && CharacterSet.letters.contains($0) }
-        return isPlainLatin ? .english : .unsupported
+        let unsupported = text.precomposedStringWithCanonicalMapping.unicodeScalars.contains {
+            !$0.isASCII && $0 != "ʼ" && $0.properties.isAlphabetic
+        }
+        return unsupported ? .unsupported : .english
     }
 }
 
 /// Structured offline historical translation and Erebor transcription service.
 final class HistoricalTranslationService: Sendable {
-    private let assetProvider: AssetTranslationDatasetProvider?
-    private let engineFactory: TranslationEngineFactory?
+    /// Swift initializes this snapshot once, on the first lookup. Creating a service does no I/O.
+    private static let bundledFactory: TranslationEngineFactory? = {
+        do {
+            return try TranslationEngineFactory(provider: AssetTranslationDatasetProvider())
+        } catch {
+            Logger(subsystem: AppConstants.loggingSubsystem, category: "TranslationDataset").error("Historical dataset unavailable: \(error.localizedDescription, privacy: .public)")
+            return nil
+        }
+    }()
+
+    private enum Source: Sendable {
+        case bundled
+        case custom(TranslationEngineFactory?)
+    }
+
+    private let source: Source
+
+    private var engineFactory: TranslationEngineFactory? {
+        switch self.source {
+        case .bundled: Self.bundledFactory
+        case .custom(let factory): factory
+        }
+    }
+
+    init() {
+        self.source = .bundled
+    }
 
     init(
         lexiconStore: HistoricalLexiconStore,
         runicCorpusStore: RunicCorpusStore,
         ereborStore: EreborOrthographyStore,
     ) {
-        self.assetProvider = nil
-        self.engineFactory = TranslationEngineFactory(
-            elderEngine: ElderFutharkTranslationEngine(
-                lexiconStore: lexiconStore,
-                runicCorpusStore: runicCorpusStore,
-            ),
-            youngerEngine: YoungerFutharkTranslationEngine(
-                lexiconStore: lexiconStore,
-                runicCorpusStore: runicCorpusStore,
-            ),
-            cirthEngine: EreborCirthTranslationEngine(
-                runicCorpusStore: runicCorpusStore,
-                ereborStore: ereborStore,
-            ),
-        )
-    }
-
-    private init(datasetProvider: AssetTranslationDatasetProvider) {
-        self.assetProvider = datasetProvider
-        self.engineFactory = TranslationEngineFactory(
-            elderEngine: ElderFutharkTranslationEngine(
-                lexiconStore: datasetProvider,
-                runicCorpusStore: datasetProvider,
-            ),
-            youngerEngine: YoungerFutharkTranslationEngine(
-                lexiconStore: datasetProvider,
-                runicCorpusStore: datasetProvider,
-            ),
-            cirthEngine: EreborCirthTranslationEngine(
-                runicCorpusStore: datasetProvider,
-                ereborStore: datasetProvider,
-            ),
-        )
-    }
-
-    convenience init() {
-        do {
-            try self.init(datasetProvider: AssetTranslationDatasetProvider())
-        } catch {
-            self.init(datasetError: error.localizedDescription)
-        }
+        self.source = .custom(TranslationEngineFactory(
+            lexiconStore: lexiconStore,
+            runicCorpusStore: runicCorpusStore,
+            ereborStore: ereborStore,
+        ))
     }
 
     init(resourceDirectory: URL) {
-        do {
-            let provider = try AssetTranslationDatasetProvider(resourceDirectory: resourceDirectory)
-            self.assetProvider = provider
-            self.engineFactory = TranslationEngineFactory(
-                elderEngine: ElderFutharkTranslationEngine(lexiconStore: provider, runicCorpusStore: provider),
-                youngerEngine: YoungerFutharkTranslationEngine(lexiconStore: provider, runicCorpusStore: provider),
-                cirthEngine: EreborCirthTranslationEngine(runicCorpusStore: provider, ereborStore: provider),
-            )
-        } catch {
-            self.assetProvider = nil
-            self.engineFactory = nil
-        }
-    }
-
-    private init(datasetError: String) {
-        self.assetProvider = nil
-        self.engineFactory = nil
-        Logger(subsystem: AppConstants.loggingSubsystem, category: "TranslationDataset").error("Historical dataset unavailable: \(datasetError, privacy: .public)")
+        self.source = .custom(try? TranslationEngineFactory(provider: AssetTranslationDatasetProvider(resourceDirectory: resourceDirectory)))
     }
 
     var versionSignature: String {
@@ -275,10 +246,30 @@ final class HistoricalTranslationService: Sendable {
     }
 }
 
-private struct TranslationEngineFactory: Sendable {
-    let elderEngine: ElderFutharkTranslationEngine
-    let youngerEngine: YoungerFutharkTranslationEngine
-    let cirthEngine: EreborCirthTranslationEngine
+private final class TranslationEngineFactory: Sendable {
+    let elderEngine: any TranslationEngine
+    let youngerEngine: any TranslationEngine
+    let cirthEngine: any TranslationEngine
+
+    convenience init(provider: AssetTranslationDatasetProvider) {
+        self.init(lexiconStore: provider, runicCorpusStore: provider, ereborStore: provider)
+    }
+
+    init(lexiconStore: HistoricalLexiconStore, runicCorpusStore: RunicCorpusStore, ereborStore: EreborOrthographyStore) {
+        let catalog = HistoricalSourceCatalog(
+            sourceManifest: lexiconStore.sourceManifest(),
+            corpusReferences: runicCorpusStore.runicCorpusReferences(),
+        )
+        let lookup = HistoricalLexiconLookup(lexiconStore: lexiconStore, sourceCatalog: catalog)
+        let templates = RunicPhraseTemplateResolver(runicCorpusStore: runicCorpusStore, sourceCatalog: catalog)
+        let renderer = CirthFontRenderer(tables: ereborStore.ereborTables())
+        let examples = TranslationGoldExampleResolver(runicCorpusStore: runicCorpusStore, cirthRenderer: renderer)
+        self.elderEngine = ElderFutharkTranslationEngine(lookup: lookup, templates: templates, examples: examples)
+        self.youngerEngine = YoungerFutharkTranslationEngine(lookup: lookup, templates: templates, examples: examples)
+        self.cirthEngine = EreborCirthTranslationEngine(
+            runicCorpusStore: runicCorpusStore, ereborStore: ereborStore, renderer: renderer, examples: examples,
+        )
+    }
 
     func create(_ script: RunicScript) -> any TranslationEngine {
         switch script {

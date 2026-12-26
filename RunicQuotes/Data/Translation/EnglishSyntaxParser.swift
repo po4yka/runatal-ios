@@ -21,9 +21,9 @@ struct EnglishSyntaxParser {
         self.parse(
             text,
             grammarRules: lexiconLookup.grammarRules(),
-            recognizedTerms: lexiconLookup.recognizedEnglishTerms(),
-            multiwordExpressions: lexiconLookup.multiwordExpressions(),
-            recognizedVerbs: lexiconLookup.recognizedEnglishVerbs(),
+            recognizedTerms: lexiconLookup.recognizedEnglishTerms,
+            multiwordExpressions: lexiconLookup.multiwordExpressions,
+            recognizedVerbs: lexiconLookup.recognizedEnglishVerbs,
         )
     }
 
@@ -31,7 +31,7 @@ struct EnglishSyntaxParser {
         _ text: String,
         grammarRules: GrammarRulesData,
         recognizedTerms: Set<String>,
-        multiwordExpressions: [String],
+        multiwordExpressions: [[String]],
         recognizedVerbs: Set<String> = [],
     ) -> ParsedEnglishText {
         let normalizedText = text
@@ -41,8 +41,9 @@ struct EnglishSyntaxParser {
 
         var warnings = [String]()
 
+        let pronouns = Set(grammarRules.pronounMap.keys)
         let rawTokens = self.tokenize(normalizedText)
-            .flatMap { self.expandContractions(in: $0, warnings: &warnings, pronouns: Set(grammarRules.pronounMap.keys)) }
+            .flatMap { self.expandContractions(in: $0, warnings: &warnings, pronouns: pronouns) }
             .map { value in
                 ParsedEnglishToken(
                     raw: value,
@@ -205,9 +206,9 @@ struct EnglishSyntaxParser {
 
     private func mergeMultiwordExpressions(
         in tokens: [ParsedEnglishToken],
-        phrases: [String],
+        phrases: [[String]],
     ) -> [ParsedEnglishToken] {
-        let phraseParts = phrases.map { $0.split(separator: " ").map(String.init) }
+        guard !phrases.isEmpty else { return tokens }
         var merged = [ParsedEnglishToken]()
         var index = 0
 
@@ -220,10 +221,9 @@ struct EnglishSyntaxParser {
             }
 
             var matchedPhrase: [String]?
-            for parts in phraseParts where index + parts.count <= tokens.count {
-                let slice = Array(tokens[index ..< (index + parts.count)])
-                guard slice.allSatisfy({ $0.type == .word }) else { continue }
-                if zip(slice.map(\.normalized), parts).allSatisfy(==) {
+            for parts in phrases where parts.first == token.normalized && index + parts.count <= tokens.count {
+                let slice = tokens[index ..< (index + parts.count)]
+                if zip(slice, parts).allSatisfy({ $0.type == .word && $0.normalized == $1 }) {
                     matchedPhrase = parts
                     break
                 }

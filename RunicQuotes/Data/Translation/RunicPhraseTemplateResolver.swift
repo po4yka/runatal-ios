@@ -8,18 +8,21 @@
 import Foundation
 
 struct TranslationGoldExampleResolver {
-    let runicCorpusStore: RunicCorpusStore
-    let cirthRenderer: CirthFontRenderer?
+    private let examples: [String: TranslationGoldExampleEntry]
+    private let datasetVersion: String
+    private let cirthRenderer: CirthFontRenderer
 
-    init(runicCorpusStore: RunicCorpusStore, cirthRenderer: CirthFontRenderer? = nil) {
-        self.runicCorpusStore = runicCorpusStore
+    init(runicCorpusStore: RunicCorpusStore, cirthRenderer: CirthFontRenderer) {
+        self.examples = Dictionary(
+            runicCorpusStore.goldExamples().map { (PhraseMatchInput($0.sourceText).key, $0) },
+            uniquingKeysWith: { first, _ in first },
+        )
+        self.datasetVersion = runicCorpusStore.datasetManifest().version
         self.cirthRenderer = cirthRenderer
     }
 
     func resolve(request: TranslationRequest, engineVersion: String) -> TranslationResult? {
-        guard let example = runicCorpusStore.goldExamples().first(where: {
-            PhraseMatchInput($0.sourceText).key == PhraseMatchInput(request.sourceText).key
-        }), let result = example.results.first(where: {
+        guard let example = examples[PhraseMatchInput(request.sourceText).key], let result = example.results.first(where: {
             $0.script == request.script.translationScriptName &&
                 $0.fidelity == request.fidelity.rawValue &&
                 (request.script != .younger || $0.requestedVariant == nil || $0.requestedVariant == request.youngerVariant.rawValue)
@@ -38,8 +41,8 @@ struct TranslationGoldExampleResolver {
             return nil
         }
 
-        let glyphOutput: String = if request.script == .cirth, let cirthRenderer {
-            cirthRenderer.render(diplomatic: result.diplomaticForm)
+        let glyphOutput: String = if request.script == .cirth {
+            self.cirthRenderer.render(diplomatic: result.diplomaticForm)
         } else if request.script == .younger, request.youngerVariant == .shortTwig {
             YoungerFutharkRenderer().render(result.diplomaticForm, variant: .shortTwig)
         } else {
@@ -73,14 +76,14 @@ struct TranslationGoldExampleResolver {
             inputLanguage: TranslationSourceLanguage(rawValue: result.inputLanguageRaw ?? "") ?? request.sourceLanguage,
             userFacingWarnings: result.userFacingWarnings,
             engineVersion: engineVersion,
-            datasetVersion: self.runicCorpusStore.datasetManifest().version,
+            datasetVersion: self.datasetVersion,
         ).preservingTerminalPunctuation(from: request.sourceText)
     }
 
     private func tokenBreakdown(for result: TranslationGoldExampleResult, request: TranslationRequest) -> [TranslationTokenBreakdown] {
         result.tokenBreakdown.map { token in
-            let glyphToken: String = if request.script == .cirth, let cirthRenderer {
-                cirthRenderer.render(diplomatic: token.diplomaticToken)
+            let glyphToken: String = if request.script == .cirth {
+                self.cirthRenderer.render(diplomatic: token.diplomaticToken)
             } else if request.script == .younger, request.youngerVariant == .shortTwig {
                 YoungerFutharkRenderer().render(token.diplomaticToken, variant: .shortTwig)
             } else {
@@ -100,20 +103,29 @@ struct TranslationGoldExampleResolver {
 }
 
 struct RunicPhraseTemplateResolver {
-    let runicCorpusStore: RunicCorpusStore
-    let sourceCatalog: HistoricalSourceCatalog
+    private let younger: [String: [HistoricalPhraseTemplateEntry]]
+    private let elder: [String: [HistoricalPhraseTemplateEntry]]
+    private let sourceCatalog: HistoricalSourceCatalog
+    private let datasetVersion: String
+
+    init(runicCorpusStore: RunicCorpusStore, sourceCatalog: HistoricalSourceCatalog) {
+        self.younger = Dictionary(grouping: runicCorpusStore.youngerPhraseTemplates()) { PhraseMatchInput($0.sourceText).key }
+        self.elder = Dictionary(grouping: runicCorpusStore.elderAttestedForms()) { PhraseMatchInput($0.sourceText).key }
+        self.sourceCatalog = sourceCatalog
+        self.datasetVersion = runicCorpusStore.datasetManifest().version
+    }
 
     func resolveYounger(
         request: TranslationRequest,
         renderer: YoungerFutharkRenderer,
     ) -> TranslationResult? {
-        guard let template = findTemplate(request: request, templates: runicCorpusStore.youngerPhraseTemplates()) else {
+        guard let template = findTemplate(request: request, templates: self.younger) else {
             return nil
         }
         return self.toTranslationResult(
             template: template,
             request: request,
-            datasetVersion: self.runicCorpusStore.datasetManifest().version,
+            datasetVersion: self.datasetVersion,
             engineVersion: "yf-template-v4",
         ) { renderer.render($0, variant: request.youngerVariant) }
     }
@@ -122,27 +134,25 @@ struct RunicPhraseTemplateResolver {
         request: TranslationRequest,
         renderer: ElderRuneRenderer,
     ) -> TranslationResult? {
-        guard let template = findTemplate(request: request, templates: runicCorpusStore.elderAttestedForms()) else {
+        guard let template = findTemplate(request: request, templates: self.elder) else {
             return nil
         }
         return self.toTranslationResult(
             template: template,
             request: request,
-            datasetVersion: self.runicCorpusStore.datasetManifest().version,
+            datasetVersion: self.datasetVersion,
             engineVersion: "ef-template-v4",
         ) { renderer.render($0) }
     }
 
     private func findTemplate(
         request: TranslationRequest,
-        templates: [HistoricalPhraseTemplateEntry],
+        templates: [String: [HistoricalPhraseTemplateEntry]],
     ) -> HistoricalPhraseTemplateEntry? {
-        let candidates = templates.filter {
-            $0.script == request.script.translationScriptName &&
-                PhraseMatchInput($0.sourceText).key == PhraseMatchInput(request.sourceText).key
-        }
+        guard let candidates = templates[PhraseMatchInput(request.sourceText).key] else { return nil }
         let eligibleCandidates = candidates.filter {
-            (request.fidelity != .strict && request.evidenceCap != .attestedOnly || $0.inventory.isStrictEligible)
+            $0.script == request.script.translationScriptName &&
+                (request.fidelity != .strict && request.evidenceCap != .attestedOnly || $0.inventory.isStrictEligible)
                 && (request.evidenceCap != .attestedOnly || $0.attestationStatus == .attested)
         }
         return eligibleCandidates.first(where: { $0.fidelity == request.fidelity.rawValue }) ??
@@ -156,13 +166,9 @@ struct RunicPhraseTemplateResolver {
         engineVersion: String,
         glyphRenderer: (String) -> String,
     ) -> TranslationResult {
-        let referencesByID = Dictionary(
-            uniqueKeysWithValues: runicCorpusStore.runicCorpusReferences().map { ($0.id, $0) },
-        )
         let provenance = template.referenceIDs.map { referenceID in
-            let sourceID = referencesByID[referenceID]?.sourceID ?? "internal_heuristics"
-            return self.sourceCatalog.provenanceFor(
-                sourceID: sourceID,
+            self.sourceCatalog.provenanceFor(
+                sourceID: "internal_heuristics",
                 referenceID: referenceID,
                 sourceWork: template.sourceWork,
                 attestationStatus: template.attestationStatus,
@@ -173,8 +179,7 @@ struct RunicPhraseTemplateResolver {
         }
         let breakdown = template.tokenBreakdown.map { token in
             let tokenProvenance = token.referenceIDs.map { referenceID in
-                let sourceID = referencesByID[referenceID]?.sourceID ?? "internal_heuristics"
-                return self.sourceCatalog.provenanceFor(sourceID: sourceID, referenceID: referenceID)
+                self.sourceCatalog.provenanceFor(sourceID: "internal_heuristics", referenceID: referenceID)
             }
             return TranslationTokenBreakdown(
                 sourceToken: token.sourceToken,
@@ -185,7 +190,6 @@ struct RunicPhraseTemplateResolver {
                 provenance: tokenProvenance,
             )
         }
-        let diplomaticTokens = breakdown.map(\.diplomaticToken)
         return TranslationResult(
             sourceText: request.sourceText,
             script: request.script,
@@ -194,7 +198,7 @@ struct RunicPhraseTemplateResolver {
             historicalStage: HistoricalStage(rawValue: template.historicalStage) ?? .modernEnglish,
             normalizedForm: template.normalizedForm,
             diplomaticForm: template.diplomaticForm,
-            glyphOutput: stitchTokens(diplomaticTokens.map(glyphRenderer)),
+            glyphOutput: stitchTokens(breakdown.map(\.glyphToken)),
             requestedVariant: request.script == .younger ? request.youngerVariant.rawValue : nil,
             resolutionStatus: TranslationResolutionStatus(rawValue: template.resolutionStatus) ?? .unavailable,
             supportLevel: (TranslationResolutionStatus(rawValue: template.resolutionStatus) ?? .unavailable) == .approximated

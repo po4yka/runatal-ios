@@ -20,17 +20,9 @@ struct ElderFutharkTranslationEngine: TranslationEngine {
     private let evidenceSynthesizer: TranslationEvidenceSynthesizer
     let datasetVersion: String
 
-    init(lexiconStore: HistoricalLexiconStore, runicCorpusStore: RunicCorpusStore) {
-        let sourceCatalog = HistoricalSourceCatalog(
-            sourceManifest: lexiconStore.sourceManifest(),
-            corpusReferences: runicCorpusStore.runicCorpusReferences(),
-        )
-        let lookup = HistoricalLexiconLookup(lexiconStore: lexiconStore, sourceCatalog: sourceCatalog)
-        self.goldExampleResolver = TranslationGoldExampleResolver(runicCorpusStore: runicCorpusStore)
-        self.phraseTemplateResolver = RunicPhraseTemplateResolver(
-            runicCorpusStore: runicCorpusStore,
-            sourceCatalog: sourceCatalog,
-        )
+    init(lookup: HistoricalLexiconLookup, templates: RunicPhraseTemplateResolver, examples: TranslationGoldExampleResolver) {
+        self.goldExampleResolver = examples
+        self.phraseTemplateResolver = templates
         self.lexiconLookup = lookup
         self.lexicalStage = ProtoNorseLexicalStage(lexiconLookup: lookup)
         self.evidenceSynthesizer = TranslationEvidenceSynthesizer(datasetVersion: lookup.datasetVersion())

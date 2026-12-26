@@ -64,6 +64,9 @@ struct HistoricalLexiconLookup {
     private let sourceCatalog: HistoricalSourceCatalog
     private let oldNorseEntries: [String: OldNorseLexiconEntry]
     private let protoNorseEntries: [String: ProtoNorseLexiconEntry]
+    let multiwordExpressions: [[String]]
+    let recognizedEnglishVerbs: Set<String>
+    let recognizedEnglishTerms: Set<String>
 
     init(lexiconStore: HistoricalLexiconStore, sourceCatalog: HistoricalSourceCatalog) {
         self.lexiconStore = lexiconStore
@@ -74,6 +77,29 @@ struct HistoricalLexiconLookup {
         self.protoNorseEntries = Dictionary(
             uniqueKeysWithValues: lexiconStore.protoNorseLexicon().map { ($0.english.lowercased(), $0) },
         )
+        let grammar = lexiconStore.grammarRules()
+        let fallback = lexiconStore.fallbackTemplates()
+        let headwords = Set(self.oldNorseEntries.keys).union(self.protoNorseEntries.keys)
+        self.multiwordExpressions = headwords.filter { $0.contains(" ") }.union(grammar.multiwordExpressions)
+            .map { $0.split(separator: " ").map(String.init) }
+            .filter { !$0.isEmpty }
+            .sorted { $0.count > $1.count }
+        let verbs = Set(self.oldNorseEntries.values.filter { $0.partOfSpeech == "verb" }.map(\.english))
+        let aliases = fallback.synonyms.filter { verbs.contains($0.value) }.keys
+        self.recognizedEnglishVerbs = verbs.union(aliases).union(grammar.auxiliaryMap.keys)
+        var terms = headwords
+        terms.formUnion(fallback.synonyms.keys)
+        terms.formUnion(fallback.paraphrasesByStage.values.flatMap(\.keys))
+        terms.formUnion(lexiconStore.nameAdaptations().names.keys)
+        terms.formUnion(grammar.pronounMap.keys)
+        terms.formUnion(grammar.prepositionMap.keys)
+        terms.formUnion(grammar.negationMap.keys)
+        terms.formUnion(grammar.auxiliaryMap.keys)
+        terms.formUnion(grammar.removableWords)
+        terms.formUnion(grammar.interrogatives)
+        terms.formUnion(grammar.multiwordExpressions)
+        terms.formUnion(grammar.englishFunctionWords)
+        self.recognizedEnglishTerms = terms
     }
 
     func datasetVersion() -> String {
@@ -164,38 +190,6 @@ struct HistoricalLexiconLookup {
 
     func provenanceFor(sourceID: String, referenceID: String? = nil, detail: String? = nil) -> TranslationProvenanceEntry {
         self.sourceCatalog.provenanceFor(sourceID: sourceID, referenceID: referenceID, detail: detail)
-    }
-
-    func multiwordExpressions() -> [String] {
-        let derived = self.oldNorseEntries.keys.filter { $0.contains(" ") } + self.protoNorseEntries.keys.filter { $0.contains(" ") }
-        let configured = self.lexiconStore.grammarRules().multiwordExpressions
-        return Array(Set(derived + configured)).sorted {
-            $0.split(separator: " ").count > $1.split(separator: " ").count
-        }
-    }
-
-    func recognizedEnglishVerbs() -> Set<String> {
-        let verbs = Set(self.oldNorseEntries.values.filter { $0.partOfSpeech == "verb" }.map(\.english))
-        let aliases = self.lexiconStore.fallbackTemplates().synonyms.filter { verbs.contains($0.value) }.keys
-        return verbs.union(aliases).union(self.lexiconStore.grammarRules().auxiliaryMap.keys)
-    }
-
-    func recognizedEnglishTerms() -> Set<String> {
-        let grammarRules = self.lexiconStore.grammarRules()
-        var terms = Array(oldNorseEntries.keys)
-        terms.append(contentsOf: self.protoNorseEntries.keys)
-        terms.append(contentsOf: self.lexiconStore.fallbackTemplates().synonyms.keys)
-        terms.append(contentsOf: self.lexiconStore.fallbackTemplates().paraphrasesByStage.values.flatMap(\.keys))
-        terms.append(contentsOf: self.lexiconStore.nameAdaptations().names.keys)
-        terms.append(contentsOf: grammarRules.pronounMap.keys)
-        terms.append(contentsOf: grammarRules.prepositionMap.keys)
-        terms.append(contentsOf: grammarRules.negationMap.keys)
-        terms.append(contentsOf: grammarRules.auxiliaryMap.keys)
-        terms.append(contentsOf: grammarRules.removableWords)
-        terms.append(contentsOf: grammarRules.interrogatives)
-        terms.append(contentsOf: grammarRules.multiwordExpressions)
-        terms.append(contentsOf: grammarRules.englishFunctionWords)
-        return Set(terms)
     }
 
     private func resolveSynonym(_ token: String) -> String {

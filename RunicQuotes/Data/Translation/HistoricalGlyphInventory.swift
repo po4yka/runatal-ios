@@ -10,6 +10,11 @@ import Foundation
 /// Validates generated historical glyphs against the actual supported script.
 /// Literal source numbers/symbols may survive, but letters cannot masquerade as runes.
 enum HistoricalGlyphInventory {
+    private static let elder = Set("ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ")
+    private static let shortTwig = Set("ᚠᚢᚦᚭᚱᚴᚽᚿᛁᛆᛌᛐᛓᛙᛚᛧ")
+    private static let longBranch = Set("ᚠᚢᚦᚬᚱᚴᚼᚾᛁᛅᛋᛏᛒᛘᛚᛦ")
+    private static let cirth = Set((UInt32(0xE080) ... UInt32(0xE0C1)).compactMap { UnicodeScalar($0) }.map { Character(String($0)) })
+
     static func unsupportedGlyphs(in result: TranslationResult, request: TranslationRequest) -> [String] {
         self.unsupportedGlyphs(in: [result.glyphOutput] + result.tokenBreakdown.map(\.glyphToken), sourceText: request.sourceText, script: request.script, variant: request.youngerVariant)
     }
@@ -20,27 +25,25 @@ enum HistoricalGlyphInventory {
 
     private static func unsupportedGlyphs(in outputs: [String], sourceText: String, script: RunicScript, variant: YoungerFutharkVariant) -> [String] {
         let inventory = self.characters(for: script, variant: variant)
-        var literals = Set(sourceText.filter { !$0.isLetter && !$0.isWhitespace && !self.isPrivateUse($0) })
+        var literals = Set(sourceText.lazy.filter { !$0.isLetter && !$0.isWhitespace && !self.isPrivateUse($0) })
         if sourceText.contains(where: { ["’", "‘", "ʼ"].contains($0) }) {
             literals.insert("'")
         }
         var seen = Set<Character>()
-        return outputs.flatMap { Array($0) }.filter { character in
-            !inventory.contains(character) && !character.isWhitespace && !literals.contains(character) && seen.insert(character).inserted
-        }.map(String.init)
+        var unsupported: [String] = []
+        for character in outputs.lazy.flatMap({ $0 }) where !inventory.contains(character) && !character.isWhitespace && !literals.contains(character) {
+            if seen.insert(character).inserted {
+                unsupported.append(String(character))
+            }
+        }
+        return unsupported
     }
 
     private static func characters(for script: RunicScript, variant: YoungerFutharkVariant) -> Set<Character> {
         switch script {
-        case .elder:
-            return Set("ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ")
-        case .younger:
-            if variant == .shortTwig {
-                return Set("ᚠᚢᚦᚭᚱᚴᚽᚿᛁᛆᛌᛐᛓᛙᛚᛧ")
-            }
-            return Set("ᚠᚢᚦᚬᚱᚴᚼᚾᛁᛅᛋᛏᛒᛘᛚᛦ")
-        case .cirth:
-            return Set((UInt32(0xE080) ... UInt32(0xE0C1)).compactMap { UnicodeScalar($0) }.map { Character(String($0)) })
+        case .elder: self.elder
+        case .younger: variant == .shortTwig ? self.shortTwig : self.longBranch
+        case .cirth: self.cirth
         }
     }
 

@@ -73,6 +73,28 @@ struct HistoricalTranslationServiceTests {
     }
 
     @Test
+    func reusingPhraseIndexesPreservesRequestTextAndPunctuation() {
+        for (text, script) in [("The wolf hunts at night", RunicScript.younger), ("Under the mountain", .cirth)] {
+            let baseline = self.service.translate(text: text, script: script, fidelity: .strict)
+            let input = text.uppercased().replacingOccurrences(of: " ", with: "  ") + "!?"
+            let repeated = HistoricalTranslationService().translate(text: input, script: script, fidelity: .strict)
+            #expect(repeated.isAvailable)
+            #expect(repeated.sourceText == input)
+            #expect(repeated.glyphOutput == baseline.glyphOutput + "!?")
+            #expect(repeated.derivationKind == baseline.derivationKind)
+            #expect(repeated.provenance == baseline.provenance)
+        }
+    }
+
+    @Test
+    func cirthUsesLongestSequencesThroughoutLongTokens() {
+        let token = String(repeating: "NGWghwKHW", count: 100)
+        let result = self.service.translate(text: token, script: .cirth, fidelity: .readable)
+        #expect(result.glyphOutput == String(repeating: "\u{E09A}\u{E099}\u{E098}", count: 100))
+        #expect(result.tokenBreakdown.first?.glyphToken == result.glyphOutput)
+    }
+
+    @Test
     func youngerVariantChangesGlyphsOnly() {
         let longBranch = self.service.translate(
             text: "king night",
