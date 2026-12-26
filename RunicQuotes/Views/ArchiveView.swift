@@ -78,7 +78,8 @@ struct ArchiveView: View {
     }
 
     private var archiveList: some View {
-        List {
+        let rows = self.viewModel.filteredQuotes
+        return List {
             self.header
                 .id("archiveHeader")
                 .listRowSeparator(.hidden)
@@ -87,12 +88,12 @@ struct ArchiveView: View {
             if self.viewModel.state.isLoading, !self.viewModel.hasArchivedQuotes {
                 ProgressView("Loading archive")
                     .listRowBackground(Color.clear)
-            } else if self.viewModel.filteredQuotes.isEmpty, self.viewModel.state.errorMessage == nil {
+            } else if rows.isEmpty, self.viewModel.state.errorMessage == nil {
                 self.emptyState
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
             } else {
-                ForEach(self.viewModel.filteredQuotes) { quote in
+                ForEach(rows) { quote in
                     self.row(quote)
                 }
                 .listRowBackground(Color.clear)
