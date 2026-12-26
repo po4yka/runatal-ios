@@ -72,6 +72,7 @@ enum ModelContainerHelper {
             schema: schema,
             isStoredInMemoryOnly: false,
             groupContainer: .identifier(AppConstants.appGroupIdentifier),
+            cloudKitDatabase: .none,
         )
 
         do {
