@@ -9,46 +9,69 @@ import Foundation
 
 /// Converts modern Latin spelling to runes and reports characters outside the supported spelling inventory.
 enum RunicTransliterator {
-    static func transliterate(_ text: String, to script: RunicScript) -> RunicTransliterationResult {
-        let map: [Character: String]
-        let digraphs: [String: String]
-        switch script {
-        case .elder:
-            map = elderFutharkMap
-            digraphs = elderFutharkDigraphs
-        case .younger:
-            map = youngerFutharkMap
-            digraphs = youngerFutharkDigraphs
-        case .cirth:
-            map = cirthMap
-            digraphs = cirthDigraphs
+    private struct Alphabet {
+        let letters: [Character: String]
+        let sequences: [Character: [(spelling: String, glyph: String)]]
+        let outputGraphs: Set<Character>
+
+        init(_ letters: [Character: String], _ digraphs: [String: String]) {
+            self.letters = letters
+            var sequences: [Character: [(spelling: String, glyph: String)]] = [:]
+            for (spelling, glyph) in digraphs.sorted(by: { $0.key.count > $1.key.count }) {
+                if let initial = spelling.first {
+                    sequences[initial, default: []].append((spelling, glyph))
+                }
+            }
+            self.sequences = sequences
+            self.outputGraphs = Set(letters.values.joined()).union(digraphs.values.joined())
         }
-        let sequenceLengths = Set(digraphs.keys.map(\.count)).sorted(by: >)
-        let input = Array(text.map { self.normalizeLatin($0, script: script) }.joined())
-        let outputGraphs = Set((Array(map.values) + Array(digraphs.values)).flatMap { Array($0) })
+    }
+
+    private static let elder = Alphabet(elderFutharkMap, elderFutharkDigraphs)
+    private static let younger = Alphabet(youngerFutharkMap, youngerFutharkDigraphs)
+    private static let cirth = Alphabet(cirthMap, cirthDigraphs)
+    private static let foldingLocale = Locale(identifier: "en_US_POSIX")
+
+    static func transliterate(_ text: String, to script: RunicScript) -> RunicTransliterationResult {
+        let alphabet: Alphabet = switch script {
+        case .elder: self.elder
+        case .younger: self.younger
+        case .cirth: self.cirth
+        }
+        var normalized = ""
+        normalized.reserveCapacity(text.utf8.count)
+        for character in text {
+            if let ascii = character.asciiValue {
+                if (65 ... 90).contains(ascii) {
+                    normalized.unicodeScalars.append(UnicodeScalar(ascii + 32))
+                } else {
+                    normalized.append(character)
+                }
+            } else {
+                normalized.append(self.normalizeLatin(character, script: script))
+            }
+        }
+        var remaining = normalized[...]
         var output = ""
+        output.reserveCapacity(normalized.utf8.count)
         var unresolved: [String] = []
         var seen = Set<Character>()
-        var index = 0
-        while index < input.count {
-            if let length = sequenceLengths.first(where: { length in
-                index + length <= input.count && digraphs[String(input[index ..< index + length])] != nil
-            }), let glyphs = digraphs[String(input[index ..< index + length])] {
-                output.append(glyphs)
-                index += length
+        while let character = remaining.first {
+            if let sequence = alphabet.sequences[character]?.first(where: { remaining.hasPrefix($0.spelling) }) {
+                output.append(sequence.glyph)
+                remaining.removeFirst(sequence.spelling.count)
                 continue
             }
-            let character = input[index]
-            if let glyphs = map[character] {
+            if let glyphs = alphabet.letters[character] {
                 output.append(glyphs)
             } else {
                 output.append(character)
-                let literal = character.isWhitespace || character.isPunctuation || character.isNumber || outputGraphs.contains(character)
+                let literal = character.isWhitespace || character.isPunctuation || character.isNumber || alphabet.outputGraphs.contains(character)
                 if !literal, seen.insert(character).inserted {
                     unresolved.append(String(character))
                 }
             }
-            index += 1
+            remaining.removeFirst()
         }
         return RunicTransliterationResult(glyphOutput: output, unresolvedCharacters: unresolved)
     }
@@ -70,7 +93,7 @@ enum RunicTransliterator {
         case "đ": return "d"
         case "ı": return "i"
         default:
-            return lower.folding(options: [.diacriticInsensitive, .widthInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+            return lower.folding(options: [.diacriticInsensitive, .widthInsensitive], locale: self.foldingLocale)
         }
     }
 }

@@ -110,6 +110,17 @@ struct RunicTransliteratorTests {
     }
 
     @Test
+    func longestSpellingWinsAcrossMixedCaseAndUnicode() {
+        let input = "NGWGHWKHw\r\nÐ🙂Þn🙂"
+        let result = RunicTransliterator.transliterate(input, to: .cirth)
+        #expect(result.glyphOutput == "\u{E09A}\u{E099}\u{E098}\r\n\u{E08A}🙂\u{E089}\u{E095}🙂")
+        #expect(result.unresolvedCharacters == ["🙂"])
+        let elder = RunicTransliterator.transliterate("nG e\u{0301}I Th Æ", to: .elder)
+        #expect(elder.glyphOutput == "ᛜ ᛇ ᚦ ᚨᛖ")
+        #expect(elder.unresolvedCharacters.isEmpty)
+    }
+
+    @Test
     func cirthFullPhrase() {
         let result = RunicTransliterator.transliterate("not all those who wander", to: .cirth).glyphOutput
         #expect(result.contains(" "))
