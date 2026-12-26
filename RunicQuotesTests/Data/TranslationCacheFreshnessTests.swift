@@ -61,6 +61,25 @@ struct TranslationCacheFreshnessTests {
     }
 
     @Test
+    func migrationRemovesOrphanedAndReplacedSourcesButKeepsCurrentResults() throws {
+        let context = try TestSupport.makeModelContext()
+        let quote = Quote(textLatin: "Current text", author: "Reader", isUserGenerated: true)
+        context.insert(quote)
+        let valid = TestSupport.makeTranslationResult(sourceText: quote.textLatin)
+        let stale = TestSupport.makeTranslationResult(sourceText: "Old private text", script: .elder)
+        try context.insert(TranslationRecord(result: valid, quoteID: quote.id))
+        try context.insert(TranslationRecord(result: stale, quoteID: quote.id))
+        for _ in 0 ..< 129 {
+            try context.insert(TranslationRecord(result: stale, quoteID: UUID()))
+        }
+        try context.save()
+        try SwiftDataQuoteRepository(modelContext: context).seedIfNeeded()
+        let records = try ModelContext(context.container).fetch(FetchDescriptor<TranslationRecord>())
+        #expect(records.map(\.quoteID) == [quote.id])
+        #expect(records.first?.sourceText == quote.textLatin)
+    }
+
+    @Test
     func currentUnavailableResultSupersedesObsoleteSupportWithoutOverwritingSavedArtifact() async throws {
         let context = try TestSupport.makeModelContext()
         let quotes = SwiftDataQuoteRepository(modelContext: context)

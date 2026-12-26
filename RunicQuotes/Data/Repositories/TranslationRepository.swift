@@ -206,6 +206,26 @@ final class SwiftDataTranslationRepository: TranslationRepository {
         NotificationCenter.default.post(name: .translationCacheUpdated, object: nil, userInfo: ["quoteID": quoteID])
     }
 
+    /// Remove cache entries left by older builds after an edit or permanent erase.
+    /// Read only the source fields in bounded batches, before the catalog migration starts.
+    static func removeObsoleteSources(in context: ModelContext) throws {
+        let size = 128
+        var descriptor = FetchDescriptor<TranslationRecord>()
+        descriptor.propertiesToFetch = [\.quoteID, \.sourceText]
+        descriptor.includePendingChanges = false
+        let records = try context.fetch(descriptor, batchSize: size)
+        for start in stride(from: records.startIndex, to: records.endIndex, by: size) {
+            let batch = records[start ..< min(start + size, records.endIndex)]
+            let ids = batch.map(\.quoteID)
+            var quotes = FetchDescriptor<Quote>(predicate: #Predicate { ids.contains($0.id) })
+            quotes.propertiesToFetch = [\.id, \.textLatin]
+            let sources = try Dictionary(uniqueKeysWithValues: context.fetch(quotes).map { ($0.id, $0.textLatin) })
+            for record in batch where sources[record.quoteID] != record.sourceText {
+                context.delete(record)
+            }
+        }
+    }
+
     static func stageDeletion(for quoteID: UUID, in context: ModelContext) throws {
         let descriptor = FetchDescriptor<TranslationRecord>(predicate: #Predicate { $0.quoteID == quoteID })
         for record in try context.fetch(descriptor) {

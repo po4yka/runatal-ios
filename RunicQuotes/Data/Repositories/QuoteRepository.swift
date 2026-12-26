@@ -124,6 +124,7 @@ final class SwiftDataQuoteRepository: QuoteRepository {
             let receipts = try context.fetch(FetchDescriptor<QuoteSeedReceipt>())
             let preferences = try context.fetch(FetchDescriptor<UserPreferences>())
             let classifyCatalog = preferences.isEmpty || preferences.contains { $0.catalogIdentityVersion != QuoteCatalogUpgrade.identityVersion }
+            if classifyCatalog { try SwiftDataTranslationRepository.removeObsoleteSources(in: context) }
             let quotes = try context.fetch(QuoteCatalogUpgrade.candidates(includeUnidentified: receipts.isEmpty, includeCatalog: classifyCatalog))
             let legacyLibrary = try receipts.isEmpty && (
                 quotes.contains { $0.builtInID == nil }
