@@ -93,7 +93,7 @@ struct TranslationUiState {
     }
 
     var canSave: Bool {
-        guard !self.isInputEmpty, self.inputText.count <= translationMaxInputLength, !self.outputText.isEmpty, !self.isSaving else { return false }
+        guard TranslationInputError.sizeError(self.inputText) == nil, !self.isInputEmpty, !self.outputText.isEmpty, !self.isSaving else { return false }
         return self.translationMode == .transliterate || (self.resolutionStatus != nil && self.resolutionStatus != .unavailable)
     }
 
@@ -251,11 +251,15 @@ final class TranslationViewModel: ObservableObject {
 
     func saveToLibrary() {
         guard !self.state.didSave else { return }
-        let input = self.state.inputText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard self.state.inputText.count <= translationMaxInputLength else {
-            self.state.errorMessage = TranslationInputError.textTooLong.localizedDescription
+        if let message = TranslationInputError.sizeError(self.state.inputText) {
+            self.state.errorMessage = message
             return
         }
+        if QuoteInputValidation.sizeError(self.state.author) != nil {
+            self.state.errorMessage = QuoteInputError.authorTooLong.userMessage
+            return
+        }
+        let input = self.state.inputText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !input.isEmpty else {
             self.state.errorMessage = "Enter a phrase to save."
             return
@@ -311,8 +315,8 @@ final class TranslationViewModel: ObservableObject {
         next.clearReading()
         next.errorMessage = nil
         defer { self.state = next }
-        guard next.inputText.count <= translationMaxInputLength else {
-            next.errorMessage = TranslationInputError.textTooLong.localizedDescription
+        if let message = TranslationInputError.sizeError(next.inputText) {
+            next.errorMessage = message
             return
         }
         let input = next.inputText.trimmingCharacters(in: .whitespacesAndNewlines)

@@ -229,7 +229,7 @@ final class SwiftDataQuoteRepository: QuoteRepository {
         storedRunic: RunicTextBundle? = nil,
         translations: [TranslationResult] = [],
     ) throws -> QuoteRecord {
-        try QuoteInputValidation.validate(text: textLatin, author: author, collection: collection)
+        try QuoteInputValidation.validate(text: textLatin, author: author, source: source, collection: collection)
         let record = try self.transaction { context in
             let quote = Quote(textLatin: textLatin, author: author, collection: collection, isUserGenerated: true)
             quote.source = source
@@ -260,7 +260,7 @@ final class SwiftDataQuoteRepository: QuoteRepository {
         collection: QuoteCollection,
         storedRunic: RunicTextBundle? = nil,
     ) throws -> QuoteRecord {
-        try QuoteInputValidation.validate(text: textLatin, author: author, collection: collection)
+        try QuoteInputValidation.validate(text: textLatin, author: author, source: source, collection: collection)
         let record = try self.transaction { context in
             let quote = try self.requireQuote(id: id, in: context)
             guard !quote.isHidden, !quote.isSoftDeleted else { throw QuoteRepositoryError.conflictingEdit }

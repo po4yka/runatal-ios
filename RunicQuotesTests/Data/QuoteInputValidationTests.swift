@@ -31,6 +31,19 @@ struct QuoteInputValidationTests {
     }
 
     @Test
+    func oversizedAttributionCannotEnterTheLibrary() throws {
+        let repository = try SwiftDataQuoteRepository(modelContext: TestSupport.makeModelContext())
+        let large = String(repeating: "a", count: AppConstants.maxQuoteLength + 1)
+        #expect(throws: QuoteInputError.authorTooLong) {
+            try repository.createQuote(textLatin: "Text", author: large, source: nil, collection: .stoic)
+        }
+        #expect(throws: QuoteInputError.sourceTooLong) {
+            try repository.createQuote(textLatin: "Text", author: "Reader", source: large, collection: .stoic)
+        }
+        #expect(try repository.allQuotes().isEmpty)
+    }
+
+    @Test
     func invalidUpdatePreservesExistingQuoteAndExactRunicOutput() throws {
         let context = try TestSupport.makeModelContext()
         let repository = SwiftDataQuoteRepository(modelContext: context)

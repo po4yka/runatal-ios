@@ -50,4 +50,26 @@ struct InputLengthBoundaryTests {
         #expect(!model.state.showSuccess)
         #expect(try quotes.allQuotes().isEmpty)
     }
+
+    @Test
+    func aSingleOversizedGraphemeCannotReachRenderingOrStorage() throws {
+        let text = "a" + String(repeating: "\u{0301}", count: 170_000)
+        #expect(text.count == 1)
+        let context = try TestSupport.makeModelContext()
+        let quotes = SwiftDataQuoteRepository(modelContext: context)
+        let model = TranslationViewModel(quoteRepository: quotes, preferencesRepository: SwiftDataUserPreferencesRepository(modelContext: context))
+        model.updateInputText(text)
+        model.saveToLibrary()
+        #expect(model.state.outputText.isEmpty)
+        #expect(model.state.errorMessage == QuoteInputError.inputTooLarge.userMessage)
+        #expect(!model.state.canSave)
+        let editor = CreateEditQuoteViewModel(quoteRepository: quotes)
+        editor.updateQuoteText(text)
+        editor.updateAuthor("Reader")
+        editor.save()
+        #expect(editor.state.runicPreview.isEmpty)
+        #expect(editor.validation.quoteTextError == QuoteInputError.inputTooLarge.userMessage)
+        #expect(try quotes.allQuotes().isEmpty)
+        #expect(QuoteInputValidation.sizeError(String(repeating: "👨‍👩‍👧‍👦", count: AppConstants.maxQuoteLength)) == nil)
+    }
 }

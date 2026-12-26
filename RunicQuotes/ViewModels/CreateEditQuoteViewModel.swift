@@ -110,7 +110,7 @@ final class CreateEditQuoteViewModel: ObservableObject {
         next.quoteText = text
         self.updateRunicPreview(in: &next)
         self.state = next
-        if self.validation.quoteTextError != nil || text.count > AppConstants.maxQuoteLength {
+        if self.validation.quoteTextError != nil || QuoteInputValidation.sizeError(text) != nil {
             self.validation.quoteTextError = self.quoteTextError
         }
     }
@@ -134,9 +134,7 @@ final class CreateEditQuoteViewModel: ObservableObject {
     // MARK: - Validation
 
     private var quoteTextError: String? {
-        if self.state.quoteText.count > AppConstants.maxQuoteLength {
-            return QuoteInputError.textTooLong.localizedDescription
-        }
+        if let error = QuoteInputValidation.sizeError(self.state.quoteText) { return error.userMessage }
         return self.state.quoteText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Quote text is required" : nil
     }
 
@@ -165,6 +163,14 @@ final class CreateEditQuoteViewModel: ObservableObject {
     func save(asCopy: Bool = false) {
         self.state.errorMessage = nil
         guard self.validate() else { return }
+        if QuoteInputValidation.sizeError(self.state.author) != nil {
+            self.validation.authorError = QuoteInputError.authorTooLong.userMessage
+            return
+        }
+        if QuoteInputValidation.sizeError(self.state.source) != nil {
+            self.state.errorMessage = QuoteInputError.sourceTooLong.userMessage
+            return
+        }
 
         self.state.isSaving = true
 
@@ -234,7 +240,7 @@ final class CreateEditQuoteViewModel: ObservableObject {
     private func updateRunicPreview(in state: inout CreateEditQuoteUiState) {
         state.showsSavedReading = false
         let text = state.quoteText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, state.quoteText.count <= AppConstants.maxQuoteLength else {
+        guard !text.isEmpty, QuoteInputValidation.sizeError(state.quoteText) == nil else {
             state.runicPreview = ""
             state.transliterationWarnings = []
             return
