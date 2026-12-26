@@ -29,13 +29,16 @@ final class WidgetRefreshCoordinator {
 
     init(reloader: any WidgetReloading, notifications: NotificationCenter = .default) {
         self.reloader = reloader
-        // A background rebuild commits many batches. Wait for its last cache update
-        // without delaying direct library and preference changes.
+        // A library commit also covers any preceding translation changes. Only
+        // schedule a delayed reload if a cache update is still the latest event.
+        let libraryChanges = notifications.publisher(for: .libraryDidChange)
         let cacheUpdates = notifications.publisher(for: .translationCacheUpdated)
+            .merge(with: libraryChanges)
             .debounce(for: .milliseconds(500), scheduler: RunLoop.main)
+            .filter { @Sendable note in note.name == .translationCacheUpdated }
         notifications.publisher(for: .preferencesDidChange)
             .filter { @Sendable note in note.userInfo?["affectsWidget"] as? Bool != false }
-            .merge(with: notifications.publisher(for: .libraryDidChange))
+            .merge(with: libraryChanges)
             .merge(with: cacheUpdates)
             .throttle(for: .milliseconds(150), scheduler: RunLoop.main, latest: true)
             .sink { [weak self] _ in

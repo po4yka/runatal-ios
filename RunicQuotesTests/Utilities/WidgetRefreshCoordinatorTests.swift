@@ -27,6 +27,21 @@ struct WidgetRefreshCoordinatorTests {
     }
 
     @Test
+    func libraryChangeCoversItsCacheUpdateButNotSubsequentBackfill() async throws {
+        let notifications = NotificationCenter()
+        let reloader = WidgetReloaderSpy()
+        let coordinator = WidgetRefreshCoordinator(reloader: reloader, notifications: notifications)
+        notifications.post(name: .translationCacheUpdated, object: nil, userInfo: ["quoteID": UUID()])
+        notifications.post(name: .libraryDidChange, object: nil)
+        #expect(await TestSupport.eventually { reloader.count == 1 })
+        try await Task.sleep(for: .milliseconds(750))
+        #expect(reloader.count == 1)
+        notifications.post(name: .translationCacheUpdated, object: nil)
+        #expect(await TestSupport.eventually { reloader.count == 2 })
+        withExtendedLifetime(coordinator) {}
+    }
+
+    @Test
     func continuousSuccessfulStoreWritesCannotStarveTimelineInvalidation() async throws {
         let context = try TestSupport.makeModelContext()
         let repository = SwiftDataUserPreferencesRepository(modelContext: context)
