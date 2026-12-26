@@ -128,7 +128,8 @@ final class ArchiveViewModel: ObservableObject {
             if let erasing {
                 try await self.quoteProvider.eraseQuote(erasing)
             } else {
-                _ = try await self.quoteProvider.restoreQuote(id: id)
+                guard let original = self.state.archivedQuotes.first(where: { $0.id == id }) else { return false }
+                _ = try await self.quoteProvider.restoreQuote(id: id, original: original)
             }
             self.loadGeneration += 1
             self.state.archivedQuotes.removeAll { $0.id == id }

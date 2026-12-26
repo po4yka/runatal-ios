@@ -62,7 +62,7 @@ protocol QuoteRepository: Sendable {
     func softDeleteQuote(id: UUID, deletedAt: Date) throws -> QuoteRecord
 
     /// Restore a hidden or soft-deleted quote.
-    func restoreQuote(id: UUID) throws -> QuoteRecord
+    func restoreQuote(id: UUID, original: QuoteRecord?) throws -> QuoteRecord
 
     /// Permanently erase a quote and any cached translations.
     func eraseQuote(_ confirmed: QuoteRecord) throws
@@ -327,11 +327,7 @@ final class SwiftDataQuoteRepository: QuoteRepository {
         return record
     }
 
-    func restoreQuote(id: UUID) throws -> QuoteRecord {
-        try self.restoreQuote(id: id, original: nil)
-    }
-
-    func restoreQuote(id: UUID, original: QuoteRecord?) throws -> QuoteRecord {
+    func restoreQuote(id: UUID, original: QuoteRecord? = nil) throws -> QuoteRecord {
         let record = try self.transaction { context in
             let quote = try self.requireQuote(id: id, in: context)
             if let original, QuoteRecord(from: quote) != original { throw QuoteRepositoryError.conflictingEdit }

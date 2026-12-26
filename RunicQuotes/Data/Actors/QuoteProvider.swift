@@ -135,8 +135,8 @@ actor QuoteProvider {
     }
 
     /// Restore an archived quote.
-    func restoreQuote(id: UUID) async throws -> QuoteRecord {
-        try self.repository.restoreQuote(id: id)
+    func restoreQuote(id: UUID, original: QuoteRecord? = nil) async throws -> QuoteRecord {
+        try self.repository.restoreQuote(id: id, original: original)
     }
 
     /// Erase a quote permanently.

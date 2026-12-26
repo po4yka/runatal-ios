@@ -121,6 +121,7 @@ extension ArchiveViewModelTests {
         #expect(await !archive.eraseQuote(deleted))
         let latest = try repository.softDeleteQuote(id: quote.id, deletedAt: date)
         #expect(await !archive.eraseQuote(deleted))
+        #expect(await !archive.restoreQuote(quote.id))
         #expect(throws: QuoteRepositoryError.self) { try repository.restoreQuote(id: quote.id, original: deleted) }
         #expect(try repository.quote(id: quote.id) == latest)
         #expect(try preferences.snapshot().isQuoteSaved(quote.id))

@@ -375,14 +375,15 @@ final class TestQuoteRepository: QuoteRepository, @unchecked Sendable {
         }
     }
 
-    func restoreQuote(id: UUID) throws -> QuoteRecord {
+    func restoreQuote(id: UUID, original: QuoteRecord? = nil) throws -> QuoteRecord {
         if let restoreError {
             throw restoreError
         }
 
-        return self.lock.withLock {
+        return try self.lock.withLock {
             self.restoredQuoteIDs.append(id)
             let existing = self.quoteByID[id] ?? TestSupport.makeQuoteRecord(id: id)
+            if let original, original != existing { throw QuoteRepositoryError.conflictingEdit }
             let record = TestSupport.makeQuoteRecord(
                 id: existing.id,
                 text: existing.textLatin,
