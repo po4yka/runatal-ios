@@ -91,15 +91,15 @@ struct MainTabView: View {
             self.features.reader.view()
         case .search:
             self.features.search.view(
-                createEditQuoteViewBuilder: self.root.createEditQuoteViewBuilder,
-                archiveViewBuilder: self.root.archiveViewBuilder,
+                createEditQuoteViewBuilder: self.features.createEditQuoteViewBuilder,
+                archiveViewBuilder: self.features.archiveViewBuilder,
             )
             .environmentObject(self.features.searchCoordinator)
             .navigationDestination(for: LibraryPassage.self) { passage in
                 self.features.reader.view(passageID: passage.id)
             }
         case .studio:
-            self.root.translationViewBuilder.makeView()
+            self.features.translationViewBuilder.makeView()
         case .runes:
             RuneReferenceView()
         }
@@ -114,6 +114,9 @@ private final class WindowFeatures: ObservableObject, ReaderActions {
     let reader: QuoteFeatureComponent
     let search: SearchFeatureComponent
     let settings: SettingsFeatureComponent
+    let createEditQuoteViewBuilder: CreateEditQuoteViewBuilder
+    let translationViewBuilder: TranslationViewBuilder
+    let archiveViewBuilder: ArchiveViewBuilder
     let searchCoordinator: AppSearchCoordinator
 
     init(root: AppRootComponent, navigation: QuoteNavigationCoordinator) {
@@ -121,6 +124,9 @@ private final class WindowFeatures: ObservableObject, ReaderActions {
         self.reader = root.quoteFeatureComponent
         self.search = root.searchFeatureComponent
         self.settings = root.settingsFeatureComponent
+        self.createEditQuoteViewBuilder = root.createEditQuoteViewBuilder
+        self.translationViewBuilder = root.translationViewBuilder
+        self.archiveViewBuilder = root.archiveViewBuilder
         self.searchCoordinator = AppSearchCoordinator(query: Self.initialQuery)
     }
 

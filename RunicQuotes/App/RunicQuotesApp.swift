@@ -54,6 +54,8 @@ private struct LibraryWindow: View {
                     featureDiscoveryController: self.featureDiscoveryController,
                     bootstrapViewModel: root.bootstrapViewModel,
                 )
+            } else if self.library.isOpening {
+                ProgressView("Preparing your library").accessibilityIdentifier("library_bootstrap_loading")
             } else {
                 LibraryOpenErrorView(retry: self.library.open)
             }
@@ -91,6 +93,7 @@ private struct LibraryOpenErrorView: View {
 @MainActor
 private final class AppLibrary: ObservableObject {
     @Published private(set) var root: AppRootComponent?
+    @Published private(set) var isOpening = false
     private var pendingURLs: [URL] = []
     private lazy var notificationDelegate = DailyReminderNotificationDelegate { [weak self] in
         self?.enqueue(DeepLink.openDailyQuote(script: nil).url)
@@ -107,7 +110,13 @@ private final class AppLibrary: ObservableObject {
     }
 
     func open() {
-        guard self.root == nil else { return }
+        guard self.root == nil, !self.isOpening else { return }
+        self.isOpening = true
+        Task { await self.openStore() }
+    }
+
+    private func openStore() async {
+        defer { self.isOpening = false }
         do {
             #if DEBUG
                 if self.failFirstOpen {
@@ -115,7 +124,8 @@ private final class AppLibrary: ObservableObject {
                     throw ModelContainerError.containerNotAvailable
                 }
             #endif
-            let root = try AppRootComponent(modelContainer: ModelContainerHelper.createMainContainer())
+            let store = try await LibraryStore.open()
+            let root = AppRootComponent(store: store)
             _ = root.widgetRefreshCoordinator
             for url in self.pendingURLs { root.bootstrapViewModel.enqueue(url) }
             self.pendingURLs.removeAll()
@@ -182,7 +192,7 @@ private struct LibraryView: View {
         guard !self.didFinishBootstrapPresentation else { return }
         self.didFinishBootstrapPresentation = true
         // First launch now starts in Read. A UI test must not mark a later launch as returning.
-        if ProcessInfo.processInfo.environment["UI_TESTING"] != "1" {
+        if !self.hasCompletedOnboarding, ProcessInfo.processInfo.environment["UI_TESTING"] != "1" {
             self.hasCompletedOnboarding = true
         }
         self.featureDiscoveryController.updateOnboardingCompleted(true)

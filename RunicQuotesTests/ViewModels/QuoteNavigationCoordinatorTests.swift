@@ -18,7 +18,7 @@ struct QuoteNavigationCoordinatorTests {
         #if SWIFT_PACKAGE
             registerProviderFactories()
         #endif
-        let root = try AppRootComponent(modelContainer: TestSupport.makeModelContainer())
+        let root = try AppRootComponent(store: LibraryStore(modelContainer: TestSupport.makeModelContainer()))
         let firstReader = root.quoteFeatureComponent
         let secondReader = root.quoteFeatureComponent
         #expect(firstReader.viewModel === firstReader.viewModel)
@@ -27,6 +27,19 @@ struct QuoteNavigationCoordinatorTests {
         #expect(root.settingsFeatureComponent.viewModel !== root.settingsFeatureComponent.viewModel)
         #expect(root.quoteProvider === root.quoteProvider)
         #expect(root.bootstrapViewModel === root.bootstrapViewModel)
+    }
+
+    @Test
+    func releasingWindowBuildersReleasesTheStoreOwner() throws {
+        weak var owner: AppRootComponent?
+        do {
+            let root = try AppRootComponent(store: LibraryStore(modelContainer: TestSupport.makeModelContainer()))
+            owner = root
+            _ = root.createEditQuoteViewBuilder
+            _ = root.translationViewBuilder
+            _ = root.archiveViewBuilder
+        }
+        #expect(owner == nil)
     }
 
     @Test

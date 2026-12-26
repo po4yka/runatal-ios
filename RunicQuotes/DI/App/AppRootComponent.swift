@@ -9,17 +9,42 @@ import Foundation
 import NeedleFoundation
 import SwiftData
 
-@MainActor
-final class AppRootComponent: BootstrapComponent {
+/// Construct the container and actor-owned contexts together off the UI executor.
+/// Only the container and the actors cross back to the window.
+struct LibraryStore: Sendable {
     let modelContainer: ModelContainer
+    let quoteProvider: QuoteProvider
+    let translationProvider: TranslationProvider
+    let databaseCoordinator: DatabaseCoordinator
+    let translationService = HistoricalTranslationService()
+
+    @concurrent
+    static func open() async throws -> Self {
+        try Self(modelContainer: ModelContainerHelper.createMainContainer())
+    }
 
     init(modelContainer: ModelContainer) {
         self.modelContainer = modelContainer
+        self.quoteProvider = QuoteProvider(modelContainer: modelContainer)
+        self.translationProvider = TranslationProvider(modelContainer: modelContainer)
+        self.databaseCoordinator = DatabaseCoordinator(modelContainer: modelContainer, translationService: self.translationService)
+    }
+}
+
+@MainActor
+final class AppRootComponent: BootstrapComponent {
+    private let store: LibraryStore
+    var modelContainer: ModelContainer { self.store.modelContainer }
+    var quoteProvider: QuoteProvider { self.store.quoteProvider }
+    var translationProvider: TranslationProvider { self.store.translationProvider }
+
+    init(store: LibraryStore) {
+        self.store = store
         super.init()
     }
 
     var bootstrapViewModel: AppBootstrapViewModel {
-        shared { AppBootstrapViewModel(database: self.databaseCoordinator) }
+        shared { AppBootstrapViewModel(database: self.store.databaseCoordinator) }
     }
 
     var readingAppearanceController: ReadingAppearanceController {
@@ -47,12 +72,6 @@ final class AppRootComponent: BootstrapComponent {
         }
     }
 
-    var translationService: HistoricalTranslationService {
-        shared {
-            HistoricalTranslationService()
-        }
-    }
-
     var quoteRepository: SwiftDataQuoteRepository {
         let modelContext = self.modelContainer.mainContext
         return shared {
@@ -62,58 +81,32 @@ final class AppRootComponent: BootstrapComponent {
         }
     }
 
-    var quoteProvider: QuoteProvider {
-        shared {
-            QuoteProvider(modelContainer: self.modelContainer)
-        }
-    }
-
-    var translationProvider: TranslationProvider {
-        shared {
-            TranslationProvider(modelContainer: self.modelContainer)
-        }
-    }
-
-    var databaseCoordinator: DatabaseCoordinator {
-        shared {
-            DatabaseCoordinator(
-                modelContainer: self.modelContainer,
-                translationService: self.translationService,
-            )
-        }
-    }
-
+    /// Each window owns its builders. Caching these closures here would retain the root.
     var createEditQuoteViewBuilder: CreateEditQuoteViewBuilder {
-        shared {
-            CreateEditQuoteViewBuilder { mode, onSaved in
-                CreateEditQuoteFeatureComponent(
-                    parent: self,
-                    quoteRepository: self.quoteRepository,
-                    mode: mode,
-                    onSaved: onSaved,
-                ).view()
-            }
+        CreateEditQuoteViewBuilder { mode, onSaved in
+            CreateEditQuoteFeatureComponent(
+                parent: self,
+                quoteRepository: self.quoteRepository,
+                mode: mode,
+                onSaved: onSaved,
+            ).view()
         }
     }
 
     var translationViewBuilder: TranslationViewBuilder {
-        shared {
-            TranslationViewBuilder {
-                TranslationFeatureComponent(
-                    parent: self,
-                    quoteRepository: self.quoteRepository,
-                    preferencesRepository: self.preferencesRepository,
-                    translationService: self.translationService,
-                ).view()
-            }
+        TranslationViewBuilder {
+            TranslationFeatureComponent(
+                parent: self,
+                quoteRepository: self.quoteRepository,
+                preferencesRepository: self.preferencesRepository,
+                translationService: self.store.translationService,
+            ).view()
         }
     }
 
     var archiveViewBuilder: ArchiveViewBuilder {
-        shared {
-            ArchiveViewBuilder {
-                ArchiveFeatureComponent(parent: self, quoteProvider: self.quoteProvider).view()
-            }
+        ArchiveViewBuilder {
+            ArchiveFeatureComponent(parent: self, quoteProvider: self.quoteProvider).view()
         }
     }
 
