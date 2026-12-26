@@ -162,7 +162,7 @@ struct SearchView: View {
         case .packs:
             QuotePacksView()
         case .pack(let pack):
-            QuotePackDetailView(pack: pack)
+            QuotePackDetailView(pack: pack, installPack: self.viewModel.installPack)
         case .installedPack(let pack):
             LibraryShelfView(shelf: .pack(pack))
         }

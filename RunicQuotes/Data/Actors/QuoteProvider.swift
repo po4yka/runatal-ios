@@ -41,6 +41,11 @@ actor QuoteProvider {
         try self.repository.seedIfNeeded()
     }
 
+    /// One provider serializes imports from all windows with other library edits.
+    func installPack(_ id: String) throws -> Int {
+        try QuotePackInstaller(modelContext: self.modelContext).install(packID: id)
+    }
+
     /// Get all quotes
     func allQuotes() async throws -> [QuoteRecord] {
         try self.repository.allQuotes()

@@ -89,6 +89,19 @@ struct QuotePackInstallerTests {
     }
 
     @Test
+    func twoWindowsImportThroughOneProviderWithoutLosingEitherPack() async throws {
+        let context = try TestSupport.makeModelContext()
+        let provider = QuoteProvider(modelContainer: context.container)
+        async let first = provider.installPack("havamal")
+        async let second = provider.installPack("meditations")
+        let counts = try await [first, second]
+        #expect(counts == [32, 48])
+        let preferences = try SwiftDataUserPreferencesRepository(modelContext: context).snapshot()
+        #expect(preferences.installedPackIDs == ["havamal", "meditations"])
+        #expect(try await provider.allQuotes().count == 80)
+    }
+
+    @Test
     func unknownPackFailsWithoutPersistingAnything() throws {
         let context = try TestSupport.makeModelContext()
         #expect(throws: QuoteRepositoryError.self) { try QuotePackInstaller(modelContext: context).install(packID: "unknown") }

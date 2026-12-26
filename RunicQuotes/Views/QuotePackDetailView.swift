@@ -6,7 +6,6 @@
 //
 
 import Accessibility
-import SwiftData
 import SwiftUI
 
 struct QuotePackDetailView: View {
@@ -14,7 +13,8 @@ struct QuotePackDetailView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.runicTheme) private var runicTheme
     @Environment(\.userPreferencesRepository) private var preferences
-    @Environment(\.modelContext) private var modelContext
+    let installPack: (String) async throws -> Int
+    @State private var isInstalling = false
     @State private var installed: Bool?
     @State private var addedCount: Int?
     @State private var errorMessage: String?
@@ -80,6 +80,10 @@ struct QuotePackDetailView: View {
             .foregroundStyle(self.palette.background)
             .tint(self.palette.accent)
             .controlSize(.large)
+            .disabled(self.isInstalling)
+            .overlay(alignment: .trailing) {
+                if self.isInstalling { ProgressView().padding(.trailing, DesignTokens.Spacing.sm) }
+            }
             .accessibilityIdentifier("install_pack_\(self.pack.id)")
 
             Text("Preview")
@@ -130,21 +134,25 @@ struct QuotePackDetailView: View {
     }
 
     private func install() {
-        do {
-            self.addedCount = try QuotePackInstaller(modelContext: self.modelContext).install(packID: self.pack.id)
-            self.installed = true
-            self.errorMessage = nil
-            AccessibilityNotification.Announcement("\(self.pack.title) installed").post()
-        } catch {
-            self.errorMessage = "Couldn’t install the pack. \(error.localizedDescription)"
+        guard !self.isInstalling else { return }
+        self.isInstalling = true
+        Task {
+            defer { self.isInstalling = false }
+            do {
+                self.addedCount = try await self.installPack(self.pack.id)
+                self.installed = true
+                self.errorMessage = nil
+                AccessibilityNotification.Announcement("\(self.pack.title) installed").post()
+            } catch {
+                self.errorMessage = "Couldn’t install the pack. \(error.localizedDescription)"
+            }
         }
     }
 }
 
 #Preview {
     NavigationStack {
-        QuotePackDetailView(pack: .sample)
-            .modelContainer(ModelContainerHelper.createPlaceholderContainer())
+        QuotePackDetailView(pack: .sample, installPack: SearchViewModel.preview().installPack)
             .environment(\.userPreferencesRepository, PreviewUserPreferencesRepository.shared)
     }
 }

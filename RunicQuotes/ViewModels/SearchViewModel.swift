@@ -82,6 +82,10 @@ final class SearchViewModel: ObservableObject {
         self.publishResults()
     }
 
+    func installPack(_ id: String) async throws -> Int {
+        try await self.quoteProvider.installPack(id)
+    }
+
     func clearSearch() {
         self.updateSearchText("")
     }
