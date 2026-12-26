@@ -57,9 +57,26 @@ actor QuoteProvider {
         return try context.fetch(descriptor).first.map(QuoteRecord.init(from:))
     }
 
-    func widgetQuotes(in collection: QuoteCollection, includesPersonal: Bool) throws -> [QuoteRecord] {
+    /// Read only the rows needed for this snapshot or timeline, including their saved metadata.
+    func widgetQuotes(in collection: QuoteCollection, includesPersonal: Bool, mode: WidgetMode, dates: [Date]) throws -> [QuoteRecord] {
         let context = ModelContext(self.modelContainer)
-        return try context.fetch(QuoteQueries.descriptor(in: collection, includesPersonal: includesPersonal)).map(QuoteRecord.init(from:))
+        var descriptor = QuoteQueries.descriptor(in: collection, includesPersonal: includesPersonal)
+        let count = try context.fetchCount(descriptor)
+        guard count > 0 else { throw QuoteRepositoryError.noQuotesAvailable }
+        descriptor.fetchLimit = 1
+        var selected: [Int: QuoteRecord] = [:]
+        return try dates.map { date in
+            let index = switch mode {
+            case .daily: AppConstants.dailyQuoteIndex(for: date, totalQuotes: count)
+            case .random: Int.random(in: 0 ..< count)
+            }
+            if let quote = selected[index] { return quote }
+            descriptor.fetchOffset = index
+            guard let quote = try context.fetch(descriptor).first else { throw QuoteRepositoryError.quoteNotFound }
+            let record = QuoteRecord(from: quote)
+            selected[index] = record
+            return record
+        }
     }
 
     /// Fetch one passage, keeping daily order consistent with the library.

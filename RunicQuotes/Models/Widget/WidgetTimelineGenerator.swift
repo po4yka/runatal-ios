@@ -17,6 +17,7 @@ struct WidgetDisplayConfiguration: Equatable {
     func resolved(using preferences: UserPreferencesSnapshot) -> EffectiveWidgetConfiguration {
         EffectiveWidgetConfiguration(
             collection: self.collection ?? preferences.selectedCollection,
+            includesPersonal: preferences.widgetIncludesPersonal,
             script: self.script ?? preferences.selectedScript,
             widgetMode: self.widgetMode ?? preferences.widgetMode,
             widgetStyle: self.widgetStyle ?? preferences.widgetStyle,
@@ -27,6 +28,7 @@ struct WidgetDisplayConfiguration: Equatable {
 
 struct EffectiveWidgetConfiguration: Equatable {
     let collection: QuoteCollection
+    let includesPersonal: Bool
     let script: RunicScript
     let widgetMode: WidgetMode
     let widgetStyle: WidgetStyle
@@ -82,12 +84,7 @@ struct WidgetTimelineData: Equatable {
 
 protocol WidgetTimelineServicing: Sendable {
     func loadPreferences() throws -> UserPreferencesSnapshot
-    func snapshot(for collection: QuoteCollection) async throws -> any WidgetQuoteSelecting
-}
-
-protocol WidgetQuoteSelecting: Sendable {
-    func quoteOfTheDay(for script: RunicScript, date: Date) async throws -> QuoteData
-    func randomQuote(for script: RunicScript) async throws -> QuoteData
+    func snapshot(for configuration: EffectiveWidgetConfiguration, dates: [Date]) async throws -> [QuoteData]
 }
 
 struct WidgetTimelineGenerator {
@@ -105,43 +102,21 @@ struct WidgetTimelineGenerator {
     func generateTimeline(
         for configuration: WidgetDisplayConfiguration,
         service: any WidgetTimelineServicing,
+        includeNextEntry: Bool = true,
     ) async throws -> WidgetTimelineData {
         let currentDate = self.now()
         let preferences = try service.loadPreferences()
         let configuration = configuration.resolved(using: preferences)
-        let snapshot = try await service.snapshot(for: configuration.collection)
-        let currentQuote = try await resolveQuote(
-            snapshot: snapshot,
-            mode: configuration.widgetMode,
-            script: configuration.script,
-            date: currentDate,
-        )
-
-        let nextUpdate = self.nextUpdateDate(after: currentDate, mode: configuration.widgetMode)
-        let nextQuote = try await resolveQuote(
-            snapshot: snapshot,
-            mode: configuration.widgetMode,
-            script: configuration.script,
-            date: nextUpdate,
-        )
-
-        return WidgetTimelineData(
-            entries: [
-                self.makeEntry(
-                    date: currentDate,
-                    quote: currentQuote,
-                    preferences: preferences,
-                    configuration: configuration,
-                ),
-                self.makeEntry(
-                    date: nextUpdate,
-                    quote: nextQuote,
-                    preferences: preferences,
-                    configuration: configuration,
-                ),
-            ],
-            reloadPolicy: .atEnd,
-        )
+        var dates = [currentDate]
+        if includeNextEntry {
+            dates.append(self.nextUpdateDate(after: currentDate, mode: configuration.widgetMode))
+        }
+        let quotes = try await service.snapshot(for: configuration, dates: dates)
+        guard quotes.count == dates.count else { throw QuoteRepositoryError.quoteNotFound }
+        let entries = zip(dates, quotes).map { date, quote in
+            self.makeEntry(date: date, quote: quote, preferences: preferences, configuration: configuration)
+        }
+        return WidgetTimelineData(entries: entries, reloadPolicy: .atEnd)
     }
 
     func fallbackTimeline(at date: Date? = nil, status: WidgetEntryStatus = .unavailable) -> WidgetTimelineData {
@@ -171,20 +146,6 @@ struct WidgetTimelineGenerator {
                 ?? date.addingTimeInterval(AppConstants.secondsPerDay)
         case .random:
             date.addingTimeInterval(AppConstants.secondsPerHour)
-        }
-    }
-
-    private func resolveQuote(
-        snapshot: any WidgetQuoteSelecting,
-        mode: WidgetMode,
-        script: RunicScript,
-        date: Date,
-    ) async throws -> QuoteData {
-        switch mode {
-        case .daily:
-            try await snapshot.quoteOfTheDay(for: script, date: date)
-        case .random:
-            try await snapshot.randomQuote(for: script)
         }
     }
 

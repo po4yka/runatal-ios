@@ -19,40 +19,49 @@ struct WidgetLibraryService: WidgetTimelineServicing {
         try SwiftDataUserPreferencesRepository(modelContext: ModelContext(self.modelContainer)).snapshot()
     }
 
-    func snapshot(for collection: QuoteCollection) async throws -> any WidgetQuoteSelecting {
+    func snapshot(for configuration: EffectiveWidgetConfiguration, dates: [Date]) async throws -> [QuoteData] {
         let provider = QuoteProvider(modelContainer: self.modelContainer)
         // The widget can run before the first app launch. After import, the app
         // owns catalog upgrades and migrations, including erased catalog rows.
         if try ModelContext(self.modelContainer).fetchCount(FetchDescriptor<QuoteSeedReceipt>()) == 0 {
             try await provider.seedIfNeeded()
         }
-        let personal = try self.loadPreferences().widgetIncludesPersonal
-        let quotes = try await provider.widgetQuotes(in: collection, includesPersonal: personal)
-        guard !quotes.isEmpty else { throw QuoteRepositoryError.noQuotesAvailable }
-        return WidgetLibrarySnapshot(quotes: quotes, translations: TranslationProvider(modelContainer: self.modelContainer))
+        let quotes = try await provider.widgetQuotes(
+            in: configuration.collection,
+            includesPersonal: configuration.includesPersonal,
+            mode: configuration.widgetMode,
+            dates: dates,
+        )
+        let script = configuration.script
+        let translations = TranslationProvider(modelContainer: self.modelContainer)
+        let cache = try await translations.latestTranslations(for: Array(Set(quotes.map(\.id))), script: script)
+        var resolved: [UUID: QuoteData] = [:]
+        return quotes.map { quote in
+            if let data = resolved[quote.id] { return data }
+            var presentation = RunicPresentationResolver.resolve(RunicPresentationInput(quote: quote, script: script), currentCache: cache[quote.id])
+            // The entry needs the visible result and disclosure, but no token or provenance payloads.
+            presentation.savedArtifact = nil
+            presentation.currentTranslation = nil
+            let data = QuoteData(from: quote, presentation: presentation, script: script)
+            resolved[quote.id] = data
+            return data
+        }
     }
 }
 
-/// One immutable selection pool for both entries. Each new timeline reads a fresh pool.
-private struct WidgetLibrarySnapshot: WidgetQuoteSelecting {
-    let quotes: [QuoteRecord]
-    let translations: TranslationProvider
+/// Share a successful container bootstrap across widget instances. Each request still reads fresh data.
+actor WidgetTimelineServiceStore<Service: WidgetTimelineServicing> {
+    private let makeService: @Sendable () throws -> Service
+    private var cachedService: Service?
 
-    func quoteOfTheDay(for script: RunicScript, date: Date) async throws -> QuoteData {
-        let index = AppConstants.dailyQuoteIndex(for: date, totalQuotes: self.quotes.count)
-        return try await self.presentationData(for: self.quotes[index], script: script)
+    init(makeService: @escaping @Sendable () throws -> Service) {
+        self.makeService = makeService
     }
 
-    func randomQuote(for script: RunicScript) async throws -> QuoteData {
-        guard let quote = self.quotes.randomElement() else { throw QuoteRepositoryError.noQuotesAvailable }
-        return try await self.presentationData(for: quote, script: script)
-    }
-
-    private func presentationData(for quote: QuoteRecord, script: RunicScript) async throws -> QuoteData {
-        let cache = try await self.translations.latestTranslation(for: quote.id, script: script)
-        var presentation = RunicPresentationResolver.resolve(RunicPresentationInput(quote: quote, script: script), currentCache: cache)
-        // The widget needs the result/disclosure rather than the full token/provenance artifact payload.
-        presentation.savedArtifact = nil
-        return QuoteData(from: quote, presentation: presentation, script: script)
+    func service() throws -> Service {
+        if let cachedService { return cachedService }
+        let service = try self.makeService()
+        self.cachedService = service
+        return service
     }
 }

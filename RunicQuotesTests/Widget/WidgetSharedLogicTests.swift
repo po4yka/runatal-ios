@@ -104,8 +104,9 @@ struct WidgetTimelineGeneratorTests {
         #expect(timeline.entries[1].date == calendar.startOfDay(for: now.addingTimeInterval(AppConstants.secondsPerDay)))
         #expect(timeline.reloadPolicy == .atEnd)
         #expect(service.snapshotRequests == [.stoic])
-        #expect(service.dailyQuoteRequests == timeline.entries.map(\.date))
-        #expect(service.randomQuoteCallCount == 0)
+        #expect(service.requestedDates == [timeline.entries.map(\.date)])
+        #expect(service.requestedModes == [.daily])
+        #expect(service.preferenceReads == 1)
     }
 
     @Test
@@ -133,8 +134,35 @@ struct WidgetTimelineGeneratorTests {
         #expect(timeline.entries[1].date == now.addingTimeInterval(AppConstants.secondsPerHour))
         #expect(timeline.entries[0].showsDecorativeGlyphs == false)
         #expect(service.snapshotRequests == [.all])
-        #expect(service.randomQuoteCallCount == 2)
-        #expect(service.dailyQuoteRequests.isEmpty)
+        #expect(service.requestedDates == [timeline.entries.map(\.date)])
+        #expect(service.requestedModes == [.random])
+        #expect(service.preferenceReads == 1)
+    }
+
+    @Test
+    func snapshotOnlyRequestsTheCurrentPassageAndUsesTheSamePrivacySetting() async throws {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let service = TestWidgetTimelineService()
+        let generator = WidgetTimelineGenerator(now: { now })
+        let configuration = WidgetDisplayConfiguration(script: nil, widgetMode: nil, widgetStyle: nil, showsDecorativeGlyphs: nil)
+        for includesPersonal in [false, true] {
+            service.preferences.widgetIncludesPersonal = includesPersonal
+            let result = try await generator.generateTimeline(for: configuration, service: service, includeNextEntry: false)
+            #expect(result.entries.map(\.date) == [now])
+            #expect(service.requestedDates.last == [now])
+            #expect(service.personalSelections.last == includesPersonal)
+        }
+        #expect(service.preferenceReads == 2)
+    }
+
+    @Test
+    func serviceStoreRetriesAfterFailureThenSharesOneSuccessfulBootstrap() async throws {
+        let service = TestWidgetTimelineService()
+        let store = WidgetTimelineServiceStore { try service.bootstrapAfterFirstFailure() }
+        await #expect(throws: QuoteRepositoryError.self) { try await store.service() }
+        _ = try await store.service()
+        _ = try await store.service()
+        #expect(service.bootstrapAttempts == 2)
     }
 
     @Test
@@ -181,31 +209,39 @@ struct WidgetTimelineGeneratorTests {
     }
 }
 
-private final class TestWidgetTimelineService: WidgetTimelineServicing, WidgetQuoteSelecting, @unchecked Sendable {
+private final class TestWidgetTimelineService: WidgetTimelineServicing, @unchecked Sendable {
     var preferences = UserPreferencesSnapshot()
     var dailyQuotes: [QuoteData] = [.sample, .sample]
     var randomQuotes: [QuoteData] = [.sample, .sample]
 
     private(set) var snapshotRequests: [QuoteCollection] = []
-    private(set) var dailyQuoteRequests: [Date] = []
-    private(set) var randomQuoteCallCount = 0
+    private(set) var requestedDates: [[Date]] = []
+    private(set) var requestedModes: [WidgetMode] = []
+    private(set) var personalSelections: [Bool] = []
+    private(set) var preferenceReads = 0
+    private(set) var bootstrapAttempts = 0
 
-    func loadPreferences() throws -> UserPreferencesSnapshot {
-        self.preferences
-    }
-
-    func snapshot(for collection: QuoteCollection) async throws -> any WidgetQuoteSelecting {
-        self.snapshotRequests.append(collection)
+    func bootstrapAfterFirstFailure() throws -> TestWidgetTimelineService {
+        self.bootstrapAttempts += 1
+        guard self.bootstrapAttempts > 1 else { throw QuoteRepositoryError.quoteNotFound }
         return self
     }
 
-    func quoteOfTheDay(for script: RunicScript, date: Date) async throws -> QuoteData {
-        self.dailyQuoteRequests.append(date)
-        return self.dailyQuotes.removeFirst()
+    func loadPreferences() throws -> UserPreferencesSnapshot {
+        self.preferenceReads += 1
+        return self.preferences
     }
 
-    func randomQuote(for script: RunicScript) async throws -> QuoteData {
-        self.randomQuoteCallCount += 1
-        return self.randomQuotes.removeFirst()
+    func snapshot(for configuration: EffectiveWidgetConfiguration, dates: [Date]) async throws -> [QuoteData] {
+        self.snapshotRequests.append(configuration.collection)
+        self.requestedDates.append(dates)
+        self.requestedModes.append(configuration.widgetMode)
+        self.personalSelections.append(configuration.includesPersonal)
+        return dates.map { _ in
+            switch configuration.widgetMode {
+            case .daily: self.dailyQuotes.removeFirst()
+            case .random: self.randomQuotes.removeFirst()
+            }
+        }
     }
 }

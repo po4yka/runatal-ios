@@ -13,14 +13,15 @@ import WidgetKit
 struct QuoteTimelineProvider: AppIntentTimelineProvider {
     private static let registeredFactories: Void = registerProviderFactories()
     private static let logger = Logger(subsystem: AppConstants.loggingSubsystem, category: "Widget")
-    private let makeTimelineService: @Sendable () throws -> any WidgetTimelineServicing
+    private static let sharedService = WidgetTimelineServiceStore(makeService: Self.bootstrapTimelineService)
+    private let serviceStore: WidgetTimelineServiceStore<WidgetLibraryService>
     private let generator: WidgetTimelineGenerator
 
     init(
-        makeTimelineService: @escaping @Sendable () throws -> any WidgetTimelineServicing = Self.bootstrapTimelineService,
+        serviceStore: WidgetTimelineServiceStore<WidgetLibraryService> = Self.sharedService,
         generator: WidgetTimelineGenerator = WidgetTimelineGenerator(),
     ) {
-        self.makeTimelineService = makeTimelineService
+        self.serviceStore = serviceStore
         self.generator = generator
     }
 
@@ -36,12 +37,16 @@ struct QuoteTimelineProvider: AppIntentTimelineProvider {
         if context.isPreview {
             return RunicQuoteEntry.placeholder()
         }
-        return await self.timeline(for: configuration, in: context).entries.first
+        return await self.loadTimeline(for: configuration, includeNextEntry: false).entries.first
             ?? RunicQuoteEntry(snapshot: self.generator.fallbackTimeline().entries[0])
     }
 
     /// Provide timeline entries for the widget
     func timeline(for configuration: RunicQuoteConfigurationIntent, in context: Context) async -> Timeline<RunicQuoteEntry> {
+        await self.loadTimeline(for: configuration, includeNextEntry: true)
+    }
+
+    private func loadTimeline(for configuration: RunicQuoteConfigurationIntent, includeNextEntry: Bool) async -> Timeline<RunicQuoteEntry> {
         let displayConfiguration = WidgetDisplayConfiguration(
             collection: configuration.collection.value,
             script: configuration.script.toRunicScript,
@@ -51,10 +56,11 @@ struct QuoteTimelineProvider: AppIntentTimelineProvider {
         )
 
         do {
-            let service = try makeTimelineService()
+            let service = try await self.serviceStore.service()
             let timelineData = try await generator.generateTimeline(
                 for: displayConfiguration,
                 service: service,
+                includeNextEntry: includeNextEntry,
             )
             return Timeline(
                 entries: timelineData.entries.map(RunicQuoteEntry.init(snapshot:)),
@@ -86,7 +92,7 @@ struct QuoteTimelineProvider: AppIntentTimelineProvider {
         }
     }
 
-    private static func bootstrapTimelineService() throws -> any WidgetTimelineServicing {
+    private static func bootstrapTimelineService() throws -> WidgetLibraryService {
         do {
             _ = self.registeredFactories
             let rootComponent = try WidgetRootComponent(modelContainer: ModelContainerHelper.createSharedContainer())

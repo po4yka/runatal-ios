@@ -24,7 +24,15 @@ struct WidgetLibraryServiceTests {
         for other in try repository.allQuotes() where other.id != quote.id {
             _ = try repository.hideQuote(id: other.id)
         }
-        let widget = try await WidgetLibraryService(modelContainer: context.container).snapshot(for: .all).quoteOfTheDay(for: .elder, date: Date())
+        let service = WidgetLibraryService(modelContainer: context.container)
+        let timeline = try await self.timeline(using: service, collection: .all)
+        let widget = try #require(timeline.entries.first?.quote)
+        #expect(timeline.entries.count == 2)
+        #expect(timeline.entries.last?.quote == widget)
+        #expect(widget.presentation?.currentTranslation == nil)
+        #expect(widget.presentation?.savedArtifact == nil)
+        #expect(widget.savedMetadata == nil)
+        #expect(widget.presentation?.primarySourceLabel == cached.primaryEvidenceLabel)
         #expect(widget.runicRendering(for: .elder).text == "ᚺᚨᚱᛃᚨ")
         #expect(widget.runicRendering(for: .elder).source == .structuredTranslation)
         #expect(widget.runicRendering(for: .elder).evidenceTier == .attested)
@@ -38,12 +46,18 @@ struct WidgetLibraryServiceTests {
         let date = Date(timeIntervalSince1970: 1_700_000_000)
         let quotes = try repository.allQuotes().filter(QuoteCollection.stoic.contains)
         let ids = Set(quotes.map(\.id))
-        let snapshot = try await service.snapshot(for: .stoic)
-        let daily = try await snapshot.quoteOfTheDay(for: .elder, date: date)
-        #expect(daily.id == quotes[AppConstants.dailyQuoteIndex(for: date, totalQuotes: quotes.count)].id)
+        let daily = try await self.timeline(using: service, collection: .stoic, date: date)
+        #expect(daily.entries.count == 2)
+        for entry in daily.entries {
+            #expect(entry.quote?.id == quotes[AppConstants.dailyQuoteIndex(for: entry.date, totalQuotes: quotes.count)].id)
+        }
         for _ in 0 ..< 8 {
-            let random = try await snapshot.randomQuote(for: .elder)
-            #expect(ids.contains(random.id))
+            let random = try await self.timeline(using: service, collection: .stoic, mode: .random)
+            #expect(random.entries.count == 2)
+            for entry in random.entries {
+                let quote = try #require(entry.quote)
+                #expect(ids.contains(quote.id))
+            }
         }
     }
 
@@ -68,16 +82,25 @@ struct WidgetLibraryServiceTests {
     func firstTimelineSeedsOnceAndNextTimelineSeesLibraryChanges() async throws {
         let context = try TestSupport.makeModelContext()
         let service = WidgetLibraryService(modelContainer: context.container)
-        let first = try await service.snapshot(for: .all)
         let date = Date(timeIntervalSince1970: 1_700_000_000)
-        let quote = try await first.quoteOfTheDay(for: .elder, date: date)
+        let first = try await self.timeline(using: service, collection: .all, date: date)
+        let quote = try #require(first.entries.first?.quote)
         let repository = SwiftDataQuoteRepository(modelContext: context)
         _ = try repository.hideQuote(id: quote.id)
-        let sameSnapshot = try await first.quoteOfTheDay(for: .elder, date: date)
-        #expect(sameSnapshot.id == quote.id)
-        let next = try await service.snapshot(for: .all)
-        let refreshed = try await next.quoteOfTheDay(for: .elder, date: date)
+        #expect(first.entries.first?.quote == quote)
+        let next = try await self.timeline(using: service, collection: .all, date: date)
+        let refreshed = try #require(next.entries.first?.quote)
         #expect(refreshed.id != quote.id)
+    }
+
+    private func timeline(
+        using service: WidgetLibraryService,
+        collection: QuoteCollection,
+        mode: WidgetMode = .daily,
+        date: Date = .now,
+    ) async throws -> WidgetTimelineData {
+        let configuration = WidgetDisplayConfiguration(collection: collection, script: .elder, widgetMode: mode, widgetStyle: nil, showsDecorativeGlyphs: nil)
+        return try await WidgetTimelineGenerator(now: { date }).generateTimeline(for: configuration, service: service)
     }
 }
 
@@ -94,7 +117,7 @@ extension WidgetLibraryServiceTests {
             _ = try repository.hideQuote(id: quote.id)
         }
         #expect(try await provider.previewQuote(in: .tolkien, includesPersonal: false) == nil)
-        await #expect(throws: QuoteRepositoryError.self) { try await service.snapshot(for: .tolkien) }
+        await #expect(throws: QuoteRepositoryError.self) { try await self.timeline(using: service, collection: .tolkien) }
         try settings.apply([.widgetIncludesPersonal(true)])
         for mode in [WidgetMode.daily, .random] {
             let configuration = WidgetDisplayConfiguration(collection: .tolkien, script: .elder, widgetMode: mode, widgetStyle: nil, showsDecorativeGlyphs: nil)
@@ -103,6 +126,6 @@ extension WidgetLibraryServiceTests {
         }
         #expect(try await provider.previewQuote(in: .tolkien, includesPersonal: true)?.id == personal.id)
         try settings.apply([.resetReadingSettings])
-        await #expect(throws: QuoteRepositoryError.self) { try await service.snapshot(for: .tolkien) }
+        await #expect(throws: QuoteRepositoryError.self) { try await self.timeline(using: service, collection: .tolkien) }
     }
 }
