@@ -192,7 +192,7 @@ private struct LibraryView: View {
         guard !self.didFinishBootstrapPresentation else { return }
         self.didFinishBootstrapPresentation = true
         // First launch now starts in Read. A UI test must not mark a later launch as returning.
-        if !self.hasCompletedOnboarding, ProcessInfo.processInfo.environment["UI_TESTING"] != "1" {
+        if !self.hasCompletedOnboarding, !self.featureDiscoveryController.isUITesting {
             self.hasCompletedOnboarding = true
         }
         self.featureDiscoveryController.updateOnboardingCompleted(true)

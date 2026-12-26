@@ -29,6 +29,7 @@ final class FeatureDiscoveryController: ObservableObject {
 
     private static let logger = Logger(subsystem: AppConstants.loggingSubsystem, category: "FeatureDiscovery")
 
+    private(set) var isUITesting = false
     private(set) var testingMode: TestingMode = .live
     private var hasCompletedOnboarding = false
     private var isHomeQuoteReady = false
@@ -36,16 +37,22 @@ final class FeatureDiscoveryController: ObservableObject {
     private var hasSavedHomeQuote = false
 
     func configureForLaunch(processInfo: ProcessInfo = .processInfo) {
-        self.testingMode = Self.testingMode(for: processInfo.environment)
+        #if DEBUG
+            let environment = processInfo.environment
+        #else
+            let environment: [String: String] = [:]
+        #endif
+        self.isUITesting = environment["UI_TESTING"] == "1"
+        self.testingMode = Self.testingMode(for: environment)
         self.hasCompletedOnboarding = Self.hasCompletedOnboarding(
-            for: processInfo.environment,
+            for: environment,
             stored: UserDefaults.standard.bool(forKey: AppConstants.onboardingCompletedKey),
         )
         FeatureDiscoveryState.hasCompletedOnboarding = self.hasCompletedOnboarding
         FeatureDiscoveryState.homeQuoteReady = self.isHomeQuoteReady
         self.refreshHomeTestingSequence()
 
-        if processInfo.environment["TIPKIT_RESET"] == "1" {
+        if environment["TIPKIT_RESET"] == "1" {
             do {
                 try Tips.resetDatastore()
             } catch {
