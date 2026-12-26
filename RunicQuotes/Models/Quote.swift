@@ -50,6 +50,13 @@ final class Quote {
 
     /// Original user-saved translation artifact metadata, retained independently from replaceable runtime cache.
     var storedTranslationMetadataData: Data?
+    /// The Studio script and method the reader explicitly saved.
+    var savedScriptRaw: String?
+    var savedAsTransliteration: Bool?
+    /// Identifies one trip to the archive, even if two deletions have the same timestamp.
+    var deletionID: UUID?
+    /// Retain the original IDs of overlapping pack imports without listing the passage twice.
+    var catalogAlias: UUID?
 
     /// Timestamp when the quote was created
     var createdAt: Date

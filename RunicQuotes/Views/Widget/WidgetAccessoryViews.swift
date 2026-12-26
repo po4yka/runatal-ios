@@ -25,6 +25,10 @@
             self.entry.widgetStyle == .runeFirst && self.rendering.isRenderable
         }
 
+        var needsWarning: Bool {
+            !self.rendering.warnings.isEmpty || !self.rendering.isRenderable
+        }
+
         var fontName: String {
             RunicFontConfiguration.fontName(for: self.entry.script, font: self.entry.font)
         }
@@ -56,12 +60,13 @@
         let passage: WidgetPassage
 
         var body: some View {
-            if !self.passage.rendering.warnings.isEmpty || !self.passage.rendering.isRenderable {
+            if self.passage.needsWarning {
                 Image(systemName: "exclamationmark.triangle")
             } else if let rune = self.passage.firstRune {
                 Text(rune)
-                    .font(.custom(self.passage.fontName, size: 34))
+                    .font(.custom(self.passage.fontName, fixedSize: 34))
                     .lineLimit(1)
+                    .minimumScaleFactor(0.65)
             } else {
                 Image(systemName: "book")
             }
@@ -72,24 +77,47 @@
         let passage: WidgetPassage
 
         var body: some View {
-            VStack(alignment: .leading, spacing: 0) {
-                if self.passage.runesFirst {
-                    Text(self.passage.rendering.text)
-                        .font(.custom(self.passage.fontName, size: 16, relativeTo: .caption))
-                        .lineLimit(1)
-                }
-                Text(self.passage.quote.textLatin)
-                    .font(.system(.caption, design: .serif))
-                    .lineLimit(self.passage.runesFirst ? 1 : 2)
-                HStack(spacing: DesignTokens.Spacing.xxs) {
-                    if !self.passage.rendering.warnings.isEmpty {
-                        Image(systemName: "exclamationmark.triangle")
+            ViewThatFits(in: .vertical) {
+                VStack(alignment: .leading, spacing: 0) {
+                    self.excerpt
+                    if self.passage.runesFirst {
+                        self.original.lineLimit(1)
                     }
-                    Text(self.passage.disclosure).lineLimit(1)
+                    HStack(spacing: DesignTokens.Spacing.xxs) {
+                        self.warning
+                        Text(self.passage.disclosure).lineLimit(1)
+                    }
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
                 }
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-                .layoutPriority(1)
+                .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: DesignTokens.Spacing.xxs) {
+                    self.warning
+                    self.excerpt
+                }
+            }
+        }
+
+        @ViewBuilder
+        private var excerpt: some View {
+            if self.passage.runesFirst {
+                Text(self.passage.rendering.text)
+                    .font(.custom(self.passage.fontName, size: 16, relativeTo: .caption))
+                    .lineLimit(1)
+            } else {
+                self.original.lineLimit(2)
+            }
+        }
+
+        private var original: some View {
+            Text(self.passage.quote.textLatin)
+                .font(.system(.caption, design: .serif))
+        }
+
+        @ViewBuilder
+        private var warning: some View {
+            if self.passage.needsWarning {
+                Image(systemName: "exclamationmark.triangle")
             }
         }
     }
@@ -98,7 +126,7 @@
         let passage: WidgetPassage
 
         var body: some View {
-            if !self.passage.rendering.warnings.isEmpty || !self.passage.rendering.isRenderable {
+            if self.passage.needsWarning {
                 Text("\(Image(systemName: "exclamationmark.triangle")) \(self.passage.disclosure)")
             } else if self.passage.runesFirst {
                 Text(self.passage.rendering.text)

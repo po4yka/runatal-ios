@@ -49,7 +49,7 @@ struct QuoteCopyMenu: View {
     }
 
     var body: some View {
-        Menu("Copy", systemImage: "doc.on.doc") {
+        Menu {
             Button("Copy original") { self.copy(self.latinText) }
             if self.canCopyRunes {
                 Button(self.script == .cirth ? "Copy runes (requires a Cirth font)" : "Copy runes") {
@@ -59,17 +59,29 @@ struct QuoteCopyMenu: View {
             Button(self.canCopyRunes && self.script == .cirth ? "Copy with source (requires a Cirth font)" : "Copy with source") {
                 self.copy(self.textSharePayload)
             }
+        } label: {
+            Label("Copy", systemImage: "doc.on.doc")
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
         }
         .accessibilityIdentifier("share_copy")
     }
 
     var textSharePayload: String {
+        self.payload(runes: self.runicText)
+    }
+
+    var spokenPayload: String {
+        self.payload(runes: RuneInfo.spokenReading(self.runicText, script: self.script))
+    }
+
+    private func payload(runes: String) -> String {
         var lines = [self.latinText, "— \(self.author)"]
         if let passageSource, !passageSource.isEmpty, passageSource != self.author {
             lines.append(passageSource)
         }
         lines.append(self.script.displayName)
-        lines.append(self.canCopyRunes ? self.runicText : "Runic rendering unavailable")
+        lines.append(self.canCopyRunes ? runes : "Runic rendering unavailable")
         lines.append(self.presentationSource.shareDisclosureTitle)
         if let evidenceTier {
             lines.append(self.presentationSource.evidenceLabel(evidenceTier))
@@ -160,13 +172,11 @@ struct ShareQuoteView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
-                Picker("Card style", selection: Binding(get: { self.cardStyle }, set: { self.chosenStyle = $0 })) {
-                    ForEach(ShareCardStyle.allCases) { style in
-                        Text(style.displayName).tag(style)
-                    }
+                if self.dynamicTypeSize.isAccessibilitySize {
+                    self.stylePicker.pickerStyle(.menu)
+                } else {
+                    self.stylePicker.pickerStyle(.segmented)
                 }
-                .pickerStyle(.segmented)
-                .accessibilityIdentifier("share_style")
                 if self.script == .cirth, self.isRunicRenderingAvailable {
                     Text("Copied text needs a compatible font for Cirth. Share the image to preserve the runes.")
                         .font(.footnote)
@@ -207,6 +217,15 @@ struct ShareQuoteView: View {
         #endif
     }
 
+    private var stylePicker: some View {
+        Picker("Card style", selection: Binding(get: { self.cardStyle }, set: { self.chosenStyle = $0 })) {
+            ForEach(ShareCardStyle.allCases) { style in
+                Text(style.displayName).tag(style)
+            }
+        }
+        .accessibilityIdentifier("share_style")
+    }
+
     private var card: ShareCardContent {
         ShareCardContent(
             runicText: self.runicText, latinText: self.latinText, author: self.author,
@@ -238,7 +257,7 @@ struct ShareQuoteView: View {
                     .resizable()
                     .scaledToFit()
                     .overlay(Rectangle().strokeBorder(self.palette.separator, lineWidth: 1))
-                    .accessibilityLabel(self.copyMenu.textSharePayload)
+                    .accessibilityLabel(self.copyMenu.spokenPayload)
                     .accessibilityIdentifier("share_preview")
                 if self.dynamicTypeSize.isAccessibilitySize {
                     DisclosureGroup("Read at text size") { self.card }
@@ -277,24 +296,30 @@ struct ShareQuoteView: View {
 
     private var buttons: some View {
         HStack(spacing: DesignTokens.Spacing.xl) {
-            self.copyMenu.frame(minWidth: 44, minHeight: 44)
+            self.copyMenu
             #if canImport(UIKit)
                 if let exportImage {
-                    Button("Save", systemImage: "square.and.arrow.down") { self.saveImage(exportImage) }
-                        .frame(minWidth: 44, minHeight: 44)
-                        .accessibilityLabel("Save to Photos")
-                        .accessibilityIdentifier("share_save")
-                        .disabled(self.isSavingImage || self.renderedCard != self.card)
+                    Button { self.saveImage(exportImage) } label: {
+                        Label("Save", systemImage: "square.and.arrow.down")
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel("Save to Photos")
+                    .accessibilityIdentifier("share_save")
+                    .disabled(self.isSavingImage || self.renderedCard != self.card)
                 }
-                Button(self.exportImage == nil ? "Share text" : "Share", systemImage: "square.and.arrow.up") {
+                Button {
                     if let exportImage {
                         self.shareSheet = ShareSheet(items: [exportImage])
                     } else {
                         self.shareSheet = ShareSheet(items: [self.copyMenu.textSharePayload])
                     }
+                } label: {
+                    Label(self.exportImage == nil ? "Share text" : "Share", systemImage: "square.and.arrow.up")
+                        .fontWeight(.semibold)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
                 }
-                .fontWeight(.semibold)
-                .frame(minWidth: 44, minHeight: 44)
                 .disabled(self.renderedCard != self.card)
                 .accessibilityIdentifier("share_action")
             #else

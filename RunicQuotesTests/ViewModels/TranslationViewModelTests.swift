@@ -19,9 +19,10 @@ struct TranslationViewModelTests {
         let model = TranslationViewModel(quoteRepository: TestQuoteRepository(), preferencesRepository: preferences)
         model.onAppear()
         model.updateInputText("Wolf")
+        model.selectScript(.cirth)
         let before = model.state
         preferences.saveResult = .failure(TestError(message: "Write failed"))
-        model.selectScript(.cirth)
+        model.makeDefault()
         #expect(model.state.selectedScript == before.selectedScript)
         #expect(model.state.selectedFont == before.selectedFont)
         #expect(model.state.outputText == before.outputText)
@@ -109,7 +110,7 @@ struct TranslationViewModelTests {
         let quote = try #require(quotes.first)
         let translationRepository = SwiftDataTranslationRepository(modelContext: context)
 
-        #expect(quote.author == "Runatal")
+        #expect(quote.author == "Anonymous")
         #expect(viewModel.state.didSave)
         #expect(try translationRepository.latestTranslation(for: quote.id, script: .younger) != nil)
     }
@@ -170,5 +171,60 @@ struct TranslationViewModelTests {
     private func makeViewModel() throws -> (TranslationViewModel, ModelContext) {
         let context = try TestSupport.makeModelContext()
         return (TranslationViewModel(modelContext: context), context)
+    }
+}
+
+extension TranslationViewModelTests {
+    @Test
+    func explicitTransliterationSurvivesBackfillAndStudioTracksLibraryMembership() async throws {
+        let (studio, context) = try self.makeViewModel()
+        let repository = SwiftDataQuoteRepository(modelContext: context)
+        studio.onAppear()
+        studio.selectMode(.transliterate)
+        studio.updateInputText("Wolf")
+        studio.updateAuthor("Ada")
+        studio.updateCollection(.stoic)
+        studio.saveToLibrary()
+        let id = try #require(studio.state.savedQuoteID)
+        let cache = SwiftDataTranslationRepository(modelContext: context)
+        try await cache.backfillAllQuotes()
+        let record = try #require(try repository.quote(id: id))
+        let reconstruction = try #require(try cache.latestTranslation(for: id, script: .elder))
+        let resolved = RunicPresentationResolver.resolve(RunicPresentationInput(quote: record, script: .elder), currentCache: reconstruction)
+        #expect(resolved.text == studio.state.outputText)
+        #expect(resolved.text != reconstruction.glyphOutput)
+        #expect(resolved.source == .storedTransliteration)
+        #expect(record.author == "Ada" && record.collection == .stoic)
+        _ = try repository.softDeleteQuote(id: id)
+        studio.refreshSavedQuote()
+        #expect(!studio.state.didSave)
+    }
+
+    @Test
+    func scriptStaysLocalAndEditorShowsShortTwigUntilTextChanges() throws {
+        let (model, context) = try self.makeViewModel()
+        let preferences = SwiftDataUserPreferencesRepository(modelContext: context)
+        model.onAppear()
+        model.selectScript(.younger)
+        model.selectMode(.translate)
+        model.selectYoungerVariant(.shortTwig)
+        model.updateInputText("king night")
+        model.onAppear()
+        #expect(model.state.hasUnverifiedGrammar)
+        #expect(try preferences.snapshot().selectedScript == .elder)
+        model.makeDefault()
+        #expect(try preferences.snapshot().selectedScript == .younger)
+        model.saveToLibrary()
+        let repository = SwiftDataQuoteRepository(modelContext: context)
+        let record = try #require(try repository.allQuotes().first)
+        let editor = CreateEditQuoteViewModel(quoteRepository: repository, mode: .edit(record))
+        editor.updateAuthor("Editor")
+        #expect(!editor.replacesReading)
+        #expect(editor.state.runicPreview == model.state.outputText)
+        #expect(editor.state.previewScript == .younger)
+        editor.updateQuoteText("Wolf")
+        #expect(editor.replacesReading)
+        editor.save(asCopy: true)
+        #expect(try repository.quote(id: record.id) == record)
     }
 }

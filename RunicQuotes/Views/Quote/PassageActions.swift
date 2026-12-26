@@ -25,14 +25,15 @@ struct PassageActions: View {
             }
             .accessibilityLabel(self.viewModel.state.isCurrentQuoteSaved ? "Remove from Saved" : "Save")
             .accessibilityIdentifier("quote_save_button")
+            .accessibilityShowsLargeContentViewer()
             .sensoryFeedback(.success, trigger: self.bookmarkFeedback)
-            .popoverTip(HomeSaveQuoteTip(), arrowEdge: .bottom)
 
             Button { self.showShare = true } label: {
                 Image(systemName: "square.and.arrow.up").frame(width: 44, height: 44).contentShape(Rectangle())
             }
             .accessibilityLabel("Share quote")
             .accessibilityIdentifier("quote_share_button")
+            .accessibilityShowsLargeContentViewer()
 
             Button { self.showInspector = true } label: {
                 Image(systemName: "magnifyingglass").frame(width: 44, height: 44).contentShape(Rectangle())
@@ -40,6 +41,7 @@ struct PassageActions: View {
             .disabled(!self.viewModel.state.isRunicRenderingAvailable)
             .accessibilityLabel("Inspect runes")
             .accessibilityIdentifier("quote_inspect_button")
+            .accessibilityShowsLargeContentViewer()
             Spacer(minLength: 0)
             Button(action: self.next) {
                 ViewThatFits(in: .horizontal) {
@@ -55,7 +57,7 @@ struct PassageActions: View {
             }
             .accessibilityLabel("Next passage")
             .accessibilityIdentifier("quote_next_button")
-            .popoverTip(HomeNextQuoteTip(), arrowEdge: .bottom)
+            .accessibilityShowsLargeContentViewer()
         }
         .id(self.discovery.refreshID)
         .buttonStyle(.plain)

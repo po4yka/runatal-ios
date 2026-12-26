@@ -11,28 +11,34 @@ import SwiftUI
 struct ReadingSearchField: View {
     @Binding var text: String
     let prompt: LocalizedStringKey
+    let palette: AppThemePalette
     @FocusState private var focused: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
             Text(self.prompt)
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(self.palette.textSecondary)
                 .accessibilityHidden(true)
             HStack(spacing: DesignTokens.Spacing.xs) {
-                TextField("Search", text: self.$text)
+                TextField("Search", text: self.$text, prompt: Text("Search").foregroundStyle(self.palette.textSecondary))
+                    .foregroundStyle(self.palette.textPrimary)
                     .textFieldStyle(.roundedBorder)
+                    .frame(minHeight: 44)
                     .accessibilityLabel(self.prompt)
                     .focused(self.$focused)
                     .submitLabel(.search)
                     .onSubmit { self.focused = false }
                 if !self.text.isEmpty {
-                    Button("Clear search", systemImage: "xmark.circle.fill") {
+                    Button {
                         self.text = ""
+                    } label: {
+                        Label("Clear search", systemImage: "xmark.circle.fill")
+                            .labelStyle(.iconOnly)
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(.rect)
                     }
-                    .labelStyle(.iconOnly)
                     .buttonStyle(.borderless)
-                    .frame(minWidth: 44, minHeight: 44)
                 }
             }
         }

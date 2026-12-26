@@ -40,7 +40,15 @@ struct TranslationUiState {
     var isSaving = false
     var errorMessage: String?
     var successMessage: String?
-    var didSave = false
+    var savedQuoteID: UUID?
+    var didSave: Bool { self.savedQuoteID != nil }
+    var author = ""
+    var collection: QuoteCollection = .motivation
+
+    var hasUnverifiedGrammar: Bool {
+        self.selectedFidelity == .strict && self.derivationKind == .tokenComposed &&
+            self.resolutionStatus == .approximated && self.selectedScript == .younger
+    }
 
     var methodDisclosure: String? {
         guard self.resolutionStatus != .unavailable,
@@ -68,7 +76,7 @@ struct TranslationUiState {
     }
 
     mutating func clearSaveConfirmation() {
-        self.didSave = false
+        self.savedQuoteID = nil
         self.successMessage = nil
     }
 
@@ -111,6 +119,7 @@ struct TranslationUiState {
 final class TranslationViewModel: ObservableObject {
     @Published private(set) var state = TranslationUiState()
 
+    private var hasLocalScript = false
     private let quoteRepository: QuoteRepository
     private let preferencesRepository: any UserPreferencesRepository
     private let translationService: HistoricalTranslationService
@@ -142,6 +151,8 @@ final class TranslationViewModel: ObservableObject {
     func onAppear() {
         do {
             let preferences = try self.preferencesRepository.snapshot()
+            self.refreshSavedQuote()
+            guard !self.hasLocalScript else { return }
             let font = preferences.selectedFont.isCompatible(with: preferences.selectedScript)
                 ? preferences.selectedFont
                 : RunicFontConfiguration.recommendedFont(for: preferences.selectedScript)
@@ -167,15 +178,43 @@ final class TranslationViewModel: ObservableObject {
     }
 
     func selectScript(_ script: RunicScript) {
+        self.hasLocalScript = true
+        self.updateReading {
+            $0.selectedScript = script
+            $0.selectedFont = RunicFontConfiguration.recommendedFont(for: script)
+        }
+    }
+
+    func makeDefault() {
         do {
-            let preferences = try self.preferencesRepository.apply([.script(script)])
-            self.updateReading {
-                $0.selectedScript = preferences.selectedScript
-                $0.selectedFont = preferences.selectedFont
-            }
+            try self.preferencesRepository.apply([.script(self.state.selectedScript)])
+            self.hasLocalScript = false
+            self.state.errorMessage = nil
         } catch {
             self.state.errorMessage = "Failed to save preferences: \(error.localizedDescription)"
         }
+    }
+
+    func refreshSavedQuote() {
+        guard let id = self.state.savedQuoteID else { return }
+        do {
+            guard let record = try self.quoteRepository.quote(id: id), !record.isHidden, !record.isDeleted,
+                  record.textLatin == self.state.inputText.trimmingCharacters(in: .whitespacesAndNewlines)
+            else {
+                self.state.clearSaveConfirmation()
+                return
+            }
+        } catch {
+            self.state.errorMessage = error.localizedDescription
+        }
+    }
+
+    func updateAuthor(_ author: String) { self.state.author = author }
+    func updateCollection(_ collection: QuoteCollection) { self.state.collection = collection }
+
+    private var author: String {
+        let name = self.state.author.trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty ? "Anonymous" : name
     }
 
     func selectFidelity(_ fidelity: TranslationFidelity) {
@@ -199,6 +238,7 @@ final class TranslationViewModel: ObservableObject {
     }
 
     func saveToLibrary() {
+        guard !self.state.didSave else { return }
         let input = self.state.inputText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard self.state.inputText.count <= translationMaxInputLength else {
             self.state.errorMessage = TranslationInputError.textTooLong.localizedDescription
@@ -233,7 +273,7 @@ final class TranslationViewModel: ObservableObject {
             self.logger.info("Saved translation flow quote: \(savedQuote.id)")
             self.state.isSaving = false
             self.state.successMessage = saveMessage
-            self.state.didSave = true
+            self.state.savedQuoteID = savedQuote.id
         } catch {
             self.state.isSaving = false
             self.state.errorMessage = error.localizedDescription
@@ -327,12 +367,13 @@ final class TranslationViewModel: ObservableObject {
             elder: RunicTransliterator.transliterate(input, to: .elder).glyphOutput,
             younger: RunicTransliterator.transliterate(input, to: .younger).glyphOutput,
             cirth: RunicTransliterator.transliterate(input, to: .cirth).glyphOutput,
+            savedScript: self.state.selectedScript,
         )
         let savedQuote = try quoteRepository.createQuote(
             textLatin: input,
-            author: "Runatal",
+            author: self.author,
             source: nil,
-            collection: .motivation,
+            collection: self.state.collection,
             storedRunic: bundle,
             translations: [],
         )
@@ -356,12 +397,13 @@ final class TranslationViewModel: ObservableObject {
             elder: results.first(where: { $0.script == .elder && $0.isAvailable })?.glyphOutput,
             younger: results.first(where: { $0.script == .younger && $0.isAvailable })?.glyphOutput,
             cirth: results.first(where: { $0.script == .cirth && $0.isAvailable })?.glyphOutput,
+            savedScript: self.state.selectedScript,
         )
         let savedQuote = try quoteRepository.createQuote(
             textLatin: input,
-            author: "Runatal",
+            author: self.author,
             source: nil,
-            collection: .motivation,
+            collection: self.state.collection,
             storedRunic: bundle,
             translations: results,
         )

@@ -23,7 +23,7 @@ enum ScriptOption: String, AppEnum {
 
     static var caseDisplayRepresentations: [ScriptOption: DisplayRepresentation] {
         [
-            .appDefault: "App Settings",
+            .appDefault: "App default",
             .elder: "Elder Futhark",
             .younger: "Younger Futhark",
             .cirth: "Cirth",
@@ -55,14 +55,14 @@ enum ModeOption: String, AppEnum {
     case random
 
     static var typeDisplayRepresentation: TypeDisplayRepresentation {
-        "Mode"
+        "Passage"
     }
 
     static var caseDisplayRepresentations: [ModeOption: DisplayRepresentation] {
         [
-            .appDefault: "App Settings",
-            .daily: "Daily Quote",
-            .random: "Random Quote",
+            .appDefault: "App default",
+            .daily: "Daily",
+            .random: "Random",
         ]
     }
 
@@ -89,14 +89,14 @@ enum StyleOption: String, AppEnum {
     case translationFirst
 
     static var typeDisplayRepresentation: TypeDisplayRepresentation {
-        "Style"
+        "Show first"
     }
 
     static var caseDisplayRepresentations: [StyleOption: DisplayRepresentation] {
         [
-            .appDefault: "App Settings",
-            .runeFirst: "Rune First",
-            .translationFirst: "Translation First",
+            .appDefault: "App default",
+            .runeFirst: "Runes",
+            .translationFirst: "Original",
         ]
     }
 
@@ -121,9 +121,9 @@ enum DecorationOption: String, AppEnum {
     case enabled
     case disabled
 
-    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Decorative Glyphs"
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Show decorative rune"
     static let caseDisplayRepresentations: [DecorationOption: DisplayRepresentation] = [
-        .appDefault: "App Settings", .enabled: "Enabled", .disabled: "Disabled",
+        .appDefault: "App default", .enabled: "Enabled", .disabled: "Disabled",
     ]
     var value: Bool? {
         switch self {
@@ -149,13 +149,13 @@ struct RunicQuoteConfigurationIntent: WidgetConfigurationIntent {
     @Parameter(title: "Script", default: .appDefault)
     var script: ScriptOption
 
-    @Parameter(title: "Mode", default: .appDefault)
+    @Parameter(title: "Passage", default: .appDefault)
     var mode: ModeOption
 
-    @Parameter(title: "Style", default: .appDefault)
+    @Parameter(title: "Show first", default: .appDefault)
     var style: StyleOption
 
-    @Parameter(title: "Decorative Glyphs", default: .appDefault)
+    @Parameter(title: "Show decorative rune", default: .appDefault)
     var decorativeGlyphs: DecorationOption
 }
 

@@ -50,6 +50,39 @@ actor QuoteProvider {
         try self.repository.readingLibraryQuotes()
     }
 
+    func previewQuote(in collection: QuoteCollection, includesPersonal: Bool) async throws -> QuoteRecord? {
+        var descriptor = QuoteQueries.descriptor(in: collection, includesPersonal: includesPersonal)
+        descriptor.fetchLimit = 1
+        let context = ModelContext(self.modelContainer)
+        return try context.fetch(descriptor).first.map(QuoteRecord.init(from:))
+    }
+
+    func widgetQuotes(in collection: QuoteCollection, includesPersonal: Bool) throws -> [QuoteRecord] {
+        let context = ModelContext(self.modelContainer)
+        return try context.fetch(QuoteQueries.descriptor(in: collection, includesPersonal: includesPersonal)).map(QuoteRecord.init(from:))
+    }
+
+    /// Fetch one passage, keeping daily order consistent with the library.
+    func readingQuote(in collection: QuoteCollection, mode: WidgetMode, date: Date, avoiding currentID: UUID?) throws -> QuoteRecord? {
+        let context = ModelContext(self.modelContainer)
+        var descriptor = QuoteQueries.descriptor(in: collection, includesPersonal: true)
+        let count = try context.fetchCount(descriptor)
+        guard count > 0 else { return nil }
+        descriptor.fetchLimit = 1
+        switch mode {
+        case .daily:
+            descriptor.fetchOffset = AppConstants.dailyQuoteIndex(for: date, totalQuotes: count)
+        case .random:
+            descriptor.fetchOffset = Int.random(in: 0 ..< count)
+        }
+        guard let first = try context.fetch(descriptor).first else { return nil }
+        if mode == .random, count > 1, first.id == currentID, let offset = descriptor.fetchOffset {
+            descriptor.fetchOffset = (offset + Int.random(in: 1 ..< count)) % count
+            return try context.fetch(descriptor).first.map(QuoteRecord.init(from:))
+        }
+        return QuoteRecord(from: first)
+    }
+
     /// Get a quote by id regardless of archive state.
     func quote(id: UUID) async throws -> QuoteRecord? {
         try self.repository.quote(id: id)
@@ -80,8 +113,8 @@ actor QuoteProvider {
     }
 
     /// Erase a quote permanently.
-    func eraseQuote(id: UUID) async throws {
-        try self.repository.eraseQuote(id: id)
+    func eraseQuote(_ confirmed: QuoteRecord) async throws {
+        try self.repository.eraseQuote(confirmed)
     }
 
     /// Purge soft-deleted quotes older than a cutoff date.

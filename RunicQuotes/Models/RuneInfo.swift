@@ -105,9 +105,46 @@ struct RuneInfo: Identifiable {
 }
 
 extension RuneInfo {
+    private static let cirthNames = Dictionary(uniqueKeysWithValues: cirth.map { ($0.glyph, $0.name) })
+
+    /// VoiceOver cannot infer the names of Cirth characters in the private use area.
+    static func spokenReading(_ text: String, script: RunicScript) -> String {
+        guard script == .cirth else { return text }
+        var reading = ""
+        var followsGraph = false
+        for character in text {
+            if let name = self.cirthNames[String(character)] {
+                if followsGraph {
+                    reading += ", "
+                } else if let last = reading.last, last.isLetter || last.isNumber {
+                    reading += " "
+                }
+                reading += name
+                followsGraph = true
+            } else {
+                if followsGraph, character.isLetter || character.isNumber {
+                    reading += " "
+                }
+                reading.append(character)
+                followsGraph = false
+            }
+        }
+        return reading
+    }
+
+    static let shortTwig: [RuneInfo] = zip(youngerFuthark, "ᚠᚢᚦᚭᚱᚴᚽᚿᛁᛆᛌᛐᛓᛙᛚᛧ").map { rune, character in
+        RuneInfo(id: rune.id, glyph: String(character), name: rune.name, meaning: rune.meaning, sound: rune.sound, script: .younger)
+    }
+
+    static func exactGlyph(_ query: String, script: RunicScript) -> RuneInfo? {
+        let catalog = self.runes(for: script) + (script == .younger ? self.shortTwig : [])
+        let code = query.uppercased()
+        return catalog.first { $0.glyph == query || $0.codePointLabel == code || $0.codePointLabel == "U+" + code }
+    }
+
     /// Keep the order in the passage. Different scripts can share a Unicode scalar.
     static func inPassage(_ text: String, script: RunicScript) -> [RuneInfo] {
-        let alphabet = RuneInfo.runes(for: script)
+        let alphabet = RuneInfo.runes(for: script) + (script == .younger ? self.shortTwig : [])
         var seen: Set<String> = []
         return text.compactMap { character in
             let glyph = String(character)
@@ -116,4 +153,11 @@ extension RuneInfo {
         }
     }
 
+}
+
+extension RuneInfo {
+    var codePointLabel: String {
+        guard let scalar = glyph.unicodeScalars.first else { return "" }
+        return "U+" + String(scalar.value, radix: 16, uppercase: true)
+    }
 }

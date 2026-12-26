@@ -34,6 +34,7 @@ final class WidgetRefreshCoordinator {
         let cacheUpdates = notifications.publisher(for: .translationCacheUpdated)
             .debounce(for: .milliseconds(500), scheduler: RunLoop.main)
         notifications.publisher(for: .preferencesDidChange)
+            .filter { @Sendable note in note.userInfo?["affectsWidget"] as? Bool != false }
             .merge(with: notifications.publisher(for: .libraryDidChange))
             .merge(with: cacheUpdates)
             .throttle(for: .milliseconds(150), scheduler: RunLoop.main, latest: true)

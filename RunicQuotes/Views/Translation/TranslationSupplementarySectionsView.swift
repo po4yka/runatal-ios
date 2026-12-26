@@ -16,22 +16,30 @@ struct TranslationSupplementarySectionsView: View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
             if self.state.translationMode == .translate, self.state.resolutionStatus != nil {
                 Divider()
-                DisclosureGroup("Reading details") {
+                DisclosureGroup {
                     self.details
+                } label: {
+                    self.disclosureLabel("Reading details")
                 }
-                .frame(minHeight: 44)
                 .accessibilityIdentifier("translation_reading_details")
             }
             if !self.state.tokenBreakdown.isEmpty {
                 Divider()
-                DisclosureGroup("Word by word", isExpanded: self.wordByWordBinding) {
+                DisclosureGroup(isExpanded: self.wordByWordBinding) {
                     self.breakdown
+                } label: {
+                    self.disclosureLabel("Word by word")
                 }
-                .frame(minHeight: 44)
                 .accessibilityIdentifier("translation_word_by_word_button")
             }
         }
         .foregroundStyle(self.palette.textPrimary)
+    }
+
+    private func disclosureLabel(_ title: LocalizedStringKey) -> some View {
+        Text(title)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
     }
 
     private var details: some View {
@@ -59,13 +67,15 @@ struct TranslationSupplementarySectionsView: View {
                 self.row("Unresolved words", self.state.unresolvedTokens.joined(separator: ", "))
             }
             if !self.state.attestationRefs.isEmpty {
-                DisclosureGroup("Dataset references") {
+                DisclosureGroup {
                     Text(self.state.attestationRefs.joined(separator: ", "))
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                } label: {
+                    self.disclosureLabel("Dataset references")
                 }
             }
-            ForEach(self.state.notes, id: \.self) { note in
+            ForEach(self.state.notes.enumerated(), id: \.offset) { _, note in
                 Text(note)
                     .font(.callout)
                     .foregroundStyle(self.palette.textSecondary)
@@ -82,11 +92,13 @@ struct TranslationSupplementarySectionsView: View {
                 if index > 0 { Divider() }
                 Text(token.sourceToken)
                     .font(.headline)
+                    .accessibilityAddTraits(.isHeader)
                 if !token.glyphToken.isEmpty {
                     Text(token.glyphToken)
                         .runicTextStyle(script: self.state.selectedScript, font: self.state.selectedFont, style: .title2)
                         .foregroundStyle(self.palette.runeText)
                         .textSelection(.enabled)
+                        .accessibilityLabel(RuneInfo.spokenReading(token.glyphToken, script: self.state.selectedScript))
                 }
                 if self.state.translationMode == .translate {
                     Text(token.resolutionStatus.displayName)

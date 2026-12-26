@@ -78,7 +78,8 @@ struct ArchiveViewModelTests {
         let viewModel = ArchiveViewModel(quoteProvider: QuoteProvider(modelContainer: context.container))
         viewModel.onAppear()
         #expect(await TestSupport.eventually { !viewModel.state.isLoading })
-        #expect(await viewModel.eraseQuote(quote.id))
+        let pending = try #require(viewModel.state.archivedQuotes.first)
+        #expect(await viewModel.eraseQuote(pending))
         #expect(viewModel.state.archivedQuotes.isEmpty)
         #expect(try repository.quote(id: quote.id) == nil)
     }
@@ -100,5 +101,34 @@ struct ArchiveViewModelTests {
         #expect(viewModel.state.errorMessage != nil)
         #expect(viewModel.state.pendingActionIDs.isEmpty)
         #expect(try repository.quote(id: quote.id)?.isDeleted == true)
+    }
+}
+
+extension ArchiveViewModelTests {
+    @Test
+    func confirmationExpiresOnRestoreEvenAfterASecondDeletionAtTheSameTime() async throws {
+        let context = try TestSupport.makeModelContext()
+        let repository = SwiftDataQuoteRepository(modelContext: context)
+        let quote = try repository.createQuote(textLatin: "Wolf", author: "Ada", source: nil, collection: .motivation)
+        let preferences = SwiftDataUserPreferencesRepository(modelContext: context)
+        try preferences.apply([.toggleSavedQuote(quote.id)])
+        let date = Date()
+        let deleted = try repository.softDeleteQuote(id: quote.id, deletedAt: date)
+        let archive = ArchiveViewModel(quoteProvider: QuoteProvider(modelContainer: context.container))
+        archive.onAppear()
+        try await #require(TestSupport.eventually { archive.state.archivedQuotes == [deleted] })
+        _ = try repository.restoreQuote(id: quote.id)
+        #expect(await !archive.eraseQuote(deleted))
+        let latest = try repository.softDeleteQuote(id: quote.id, deletedAt: date)
+        #expect(await !archive.eraseQuote(deleted))
+        #expect(throws: QuoteRepositoryError.self) { try repository.restoreQuote(id: quote.id, original: deleted) }
+        #expect(try repository.quote(id: quote.id) == latest)
+        #expect(try preferences.snapshot().isQuoteSaved(quote.id))
+        _ = try repository.restoreQuote(id: quote.id)
+        _ = try repository.updateQuote(id: quote.id, textLatin: "Restored and edited", author: "Ada", source: nil, collection: .stoic)
+        archive.onAppear()
+        try await #require(TestSupport.eventually { !archive.state.isLoading && archive.state.archivedQuotes.isEmpty })
+        #expect(await !archive.eraseQuote(deleted))
+        #expect(try repository.quote(id: quote.id)?.textLatin == "Restored and edited")
     }
 }

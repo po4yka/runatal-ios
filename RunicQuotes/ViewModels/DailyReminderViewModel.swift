@@ -33,6 +33,7 @@ final class DailyReminderViewModel: ObservableObject {
         self.state.errorMessage = nil
         do {
             let preferences = try self.preferencesRepository.snapshot()
+            self.state.isRequested = preferences.dailyReminderEnabled
             self.state.time = preferences.dailyReminderTime
             self.state.isEnabled = false
             guard preferences.dailyReminderEnabled else { await self.client.cancel(); return }
@@ -57,7 +58,14 @@ final class DailyReminderViewModel: ObservableObject {
         let components = Calendar.current.dateComponents([.hour, .minute], from: date)
         do {
             let time = try DailyReminderTime(hour: components.hour ?? -1, minute: components.minute ?? -1)
-            return await self.update(enabled: self.state.isEnabled, time: time)
+            guard self.canManageReminders, !self.state.isWorking else { return false }
+            let current = try self.preferencesRepository.snapshot()
+            if current.dailyReminderEnabled, self.state.isRequested, !self.state.isEnabled {
+                let saved = try self.preferencesRepository.apply([.dailyReminder(enabled: true, time: time)])
+                self.state.time = saved.dailyReminderTime
+                return true
+            }
+            return await self.update(enabled: current.dailyReminderEnabled, time: time)
         } catch {
             self.state.errorMessage = error.localizedDescription
             return false
@@ -72,6 +80,7 @@ final class DailyReminderViewModel: ObservableObject {
         do {
             // Capture persisted state rather than a potentially stale screen snapshot.
             let previous = try self.preferencesRepository.snapshot()
+            self.state.isRequested = previous.dailyReminderEnabled
             if enabled {
                 guard try await self.client.requestPermission(), await self.client.isAuthorized() else {
                     await self.client.cancel()
@@ -85,6 +94,7 @@ final class DailyReminderViewModel: ObservableObject {
             do {
                 let saved = try self.preferencesRepository.apply([.dailyReminder(enabled: enabled, time: time)])
                 self.state.time = saved.dailyReminderTime
+                self.state.isRequested = saved.dailyReminderEnabled
                 self.state.isEnabled = saved.dailyReminderEnabled
                 return true
             } catch {

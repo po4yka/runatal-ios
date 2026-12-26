@@ -131,6 +131,9 @@ final class LibraryInteractionUITests: RunicQuotesUITestCase {
         self.add(attachment)
     }
 
+}
+
+extension LibraryInteractionUITests {
     func testCirthReferenceShowsTheNumberedCatalogWithItsNativeFont() {
         let app = self.requireApp()
         self.openRunes(in: app)
@@ -147,6 +150,9 @@ final class LibraryInteractionUITests: RunicQuotesUITestCase {
     func testCirthShareUsesActualFontAndDisclosesCopyRequirements() {
         let app = self.requireApp()
         self.selectHomeScript(in: app, script: "CIRTH")
+        let reading = app.staticTexts["runic_text"]
+        let namedRunes = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value CONTAINS %@", "Certh "), object: reading)
+        XCTAssertEqual(XCTWaiter.wait(for: [namedRunes], timeout: 5), .completed)
         let selectorAttachment = XCTAttachment(screenshot: app.screenshot())
         selectorAttachment.name = "Actual-Home-script-selector-with-Cirth"
         selectorAttachment.lifetime = .keepAlways
@@ -157,6 +163,15 @@ final class LibraryInteractionUITests: RunicQuotesUITestCase {
         XCTAssertTrue(app.navigationBars["Share"].waitForExistence(timeout: 5))
         let guidance = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Copied text needs a compatible font")).firstMatch
         XCTAssertTrue(guidance.exists)
+        let preview = app.images["share_preview"]
+        XCTAssertTrue(preview.waitForExistence(timeout: 5))
+        XCTAssertTrue(preview.label.contains("Certh "))
+        for id in ["share_copy", "share_save", "share_action"] {
+            let action = app.buttons[id]
+            XCTAssertTrue(action.isHittable, id)
+            XCTAssertGreaterThanOrEqual(action.frame.height, 44, id)
+            XCTAssertGreaterThanOrEqual(action.frame.width, 44, id)
+        }
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = "Actual-Cirth-share-private-use-guidance"
         attachment.lifetime = .keepAlways
@@ -210,6 +225,26 @@ final class LibraryInteractionUITests: RunicQuotesUITestCase {
         self.restorePortrait(in: app)
     }
 
+    func testExpandingSavedSearchKeepsQueryAndCollection() {
+        let app = self.requireApp()
+        self.openLibrary(in: app)
+        let saved = app.segmentedControls["saved_tab"].buttons["Saved"]
+        XCTAssertTrue(saved.waitForExistence(timeout: 5))
+        self.tapElement(saved)
+        self.searchLibrary(in: app, query: "wander")
+        let filter = app.descendants(matching: .any)["library_collection_filter"]
+        XCTAssertTrue(filter.waitForExistence(timeout: 5))
+        self.tapElement(filter)
+        self.tapElement(app.buttons["Tolkien"])
+        let expand = app.buttons["Include unsaved passages"]
+        XCTAssertTrue(expand.waitForExistence(timeout: 5))
+        self.tapElement(expand)
+        XCTAssertTrue(self.libraryRow(in: app, containing: "wander").waitForExistence(timeout: 5))
+        XCTAssertEqual(app.searchFields.firstMatch.value as? String, "wander")
+        XCTAssertEqual(filter.value as? String, "Tolkien")
+        XCTAssertFalse(saved.isSelected)
+    }
+
     func testSearchKeepsQueryAndCollectionAfterReturningFromSettingsAndPassage() {
         let app = self.requireApp()
         self.openLibrary(in: app)
@@ -254,6 +289,15 @@ final class LibraryInteractionUITests: RunicQuotesUITestCase {
             object: app.staticTexts["quoteText"],
         )
         XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 5), .completed)
+        let undo = app.buttons["archive_undo"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        XCTAssertTrue(undo.isHittable)
+        let library = self.tabButton(in: app, identifier: "search_tab", labels: ["Library"])
+        XCTAssertFalse(undo.frame.intersects(library.frame))
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = "Undo-above-library-tab"
+        attachment.lifetime = .keepAlways
+        self.add(attachment)
         self.openLibrary(in: app)
         self.tapElement(app.buttons["library_archive_button"])
         let erase = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "archive_erase_")).firstMatch
@@ -404,4 +448,30 @@ private extension LibraryInteractionUITests {
         XCTAssertEqual(XCTWaiter.wait(for: [portrait], timeout: 5), .completed)
     }
 
+}
+
+extension LibraryInteractionUITests {
+    func testDeletingSearchResultReturnsToSameQueryAndUndoRestoresIt() throws {
+        let app = self.requireApp()
+        self.waitForQuoteCard(in: app)
+        let text = try XCTUnwrap(app.staticTexts["quoteText"].value as? String)
+        self.openLibrary(in: app)
+        let query = String(text.prefix(30))
+        self.searchLibrary(in: app, query: query)
+        let row = self.libraryRow(in: app, containing: query)
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        let id = row.identifier
+        self.tapElement(row)
+        self.waitForQuoteCard(in: app)
+        self.tapElement(app.buttons["quote_actions_button"])
+        self.tapElement(app.buttons["Delete quote"])
+        self.tapElement(app.alerts["Delete quote?"].buttons["Delete"])
+        XCTAssertTrue(app.buttons["Undo"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.searchFields.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.searchFields.firstMatch.value as? String, query)
+        XCTAssertTrue(row.waitForNonExistence(timeout: 3))
+        self.tapElement(app.buttons["Undo"])
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertEqual(row.identifier, id)
+    }
 }

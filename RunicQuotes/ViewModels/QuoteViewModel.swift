@@ -32,22 +32,23 @@ struct QuoteUiState {
     var currentTheme: AppTheme = .obsidian
     var isLoading: Bool = true
     var errorMessage: String?
+    var actionErrorMessage: String?
+    var isTemporaryScript = false
+    var archived: QuoteRecord?
+    var evidenceUnavailable = false
 }
 
 /// ViewModel for the main quote display screen
 @MainActor
 final class QuoteViewModel: ObservableObject {
-    // MARK: - Published State
-
     @Published private(set) var state = QuoteUiState()
-
-    // MARK: - Dependencies
 
     private let quoteProvider: any QuoteReading
     let translationProvider: any QuoteTranslationReading
     private let preferencesRepository: any UserPreferencesRepository
     private var preferences = UserPreferencesSnapshot()
     private var currentQuoteRecordCache: QuoteRecord?
+    private(set) var isLibraryDetail = false
     private var acceptsPassiveLoads = true
     private var desiredSelection: Selection = .daily
     private let now: () -> Date
@@ -55,10 +56,10 @@ final class QuoteViewModel: ObservableObject {
     private var desiredMode: WidgetMode = .daily
     private var loadGeneration = 0
     private var loadTask: Task<Void, Never>?
+    private var retryAction: (id: UUID, action: () -> Void)?
+    private var defaultScriptAtOpen: RunicScript?
     private var presentationScriptOverride: RunicScript?
     private var presentationCollectionOverride: QuoteCollection?
-
-    // MARK: - Initialization
 
     init(
         quoteProvider: any QuoteReading,
@@ -72,9 +73,8 @@ final class QuoteViewModel: ObservableObject {
         self.preferencesRepository = preferencesRepository
     }
 
-    // MARK: - Public API
-
-    func onAppear() {
+    func onAppear(isLibraryDetail: Bool = false) {
+        self.isLibraryDetail = isLibraryDetail
         self.acceptsPassiveLoads = true
         self.beginLoad(selection: self.retainedSelection)
     }
@@ -91,16 +91,33 @@ final class QuoteViewModel: ObservableObject {
         self.loadTask = nil
     }
 
+    func useDefaultScript() {
+        self.presentationScriptOverride = nil
+        self.beginLoad(selection: self.retainedSelection)
+    }
+
     func onNextQuoteTapped() {
+        self.presentationScriptOverride = nil
+        self.presentationCollectionOverride = nil
         self.beginLoad(selection: .random, mode: .random)
     }
 
     /// Return the persisted bookmark state. A failed write has no success feedback.
     @discardableResult
     func onToggleSaveTapped() -> Bool? {
-        guard let id = self.state.currentQuoteID, self.persistPreferences([.toggleSavedQuote(id)]) else { return nil }
+        guard let id = self.state.currentQuoteID else { return nil }
+        guard self.persistPreferences([.toggleSavedQuote(id)]) else {
+            let wasSaved = self.state.isCurrentQuoteSaved
+            self.retryAction = (id, { [weak self] in
+                guard let self, self.state.isCurrentQuoteSaved == wasSaved else { return }
+                self.onToggleSaveTapped()
+            })
+            self.state.actionErrorMessage = "Could not update the bookmark. " + (self.state.actionErrorMessage ?? "")
+            return nil
+        }
         let saved = self.preferences.isQuoteSaved(id)
-        self.beginLoad(selection: .retain(id))
+        self.state.isCurrentQuoteSaved = saved
+        if self.state.isLoading { self.beginLoad(selection: self.retainedSelection) }
         return saved
     }
 
@@ -111,32 +128,46 @@ final class QuoteViewModel: ObservableObject {
     }
 
     func onFontChanged(_ font: RunicFont) {
-        let mutations: [UserPreferencesMutation] = self.presentationScriptOverride.map { [.script($0), .font(font)] } ?? [.font(font)]
-        guard self.persistPreferences(mutations) else { return }
+        guard self.persistPreferences([.font(font)]) else { return }
         self.presentationScriptOverride = nil
         self.beginLoad(selection: self.retainedSelection)
     }
 
     func onCollectionChanged(_ collection: QuoteCollection) {
         guard self.persistPreferences([.collection(collection)]) else { return }
+        self.presentationScriptOverride = nil
         self.presentationCollectionOverride = nil
         self.beginLoad(selection: self.selection(for: self.desiredMode))
     }
 
     func onQuoteSaved(_ id: UUID) {
+        if id != self.state.currentQuoteID { self.presentationScriptOverride = nil }
         self.beginLoad(selection: .focus(id))
     }
 
     func refresh() {
+        self.presentationScriptOverride = nil
         self.beginLoad(selection: .daily, mode: .daily)
     }
 
     func showQuote(withID id: UUID) {
+        self.presentationScriptOverride = nil
         self.beginLoad(selection: .focus(id))
+    }
+
+    private func canUpdateBookmark(using updated: UserPreferencesSnapshot) -> Bool {
+        !self.state.isLoading && updated.selectedScript == self.preferences.selectedScript &&
+            updated.selectedFont == self.preferences.selectedFont && updated.selectedTheme == self.preferences.selectedTheme &&
+            updated.selectedCollection == self.preferences.selectedCollection
     }
 
     func onPreferencesChanged() {
         guard self.acceptsPassiveLoads else { return }
+        if let updated = try? self.preferencesRepository.snapshot(), self.canUpdateBookmark(using: updated), let id = self.state.currentQuoteID {
+            self.preferences = updated
+            self.state.isCurrentQuoteSaved = updated.isQuoteSaved(id)
+            return
+        }
         self.beginLoad(selection: self.retainedSelection)
     }
 
@@ -146,6 +177,7 @@ final class QuoteViewModel: ObservableObject {
     }
 
     func onOpenQuoteDeepLink(quoteID: UUID?, scriptRaw: String?, modeRaw: String?, collectionRaw: String?) {
+        self.defaultScriptAtOpen = nil
         self.presentationScriptOverride = self.parseScript(from: scriptRaw)
         self.presentationCollectionOverride = collectionRaw.flatMap(QuoteCollection.init(rawValue:))
         let mode = self.parseMode(from: modeRaw) ?? .daily
@@ -155,17 +187,35 @@ final class QuoteViewModel: ObservableObject {
     func currentQuoteRecord() -> QuoteRecord? {
         self.currentQuoteRecordCache
     }
+}
 
+extension QuoteViewModel {
     func moveCurrentQuote(to collection: QuoteCollection) {
         guard let id = self.state.currentQuoteID else { return }
-        Task {
+        Task { [self] in
             do {
                 _ = try await self.quoteProvider.moveQuote(id: id, to: collection)
                 if self.state.currentQuoteID == id { self.showQuote(withID: id) }
             } catch {
-                if self.state.currentQuoteID == id { self.state.errorMessage = error.localizedDescription }
+                guard self.state.currentQuoteID == id else { return }
+                self.retryAction = (id, { [weak self] in self?.moveCurrentQuote(to: collection) })
+                self.state.actionErrorMessage = "Could not move this passage. \(error.localizedDescription)"
             }
         }
+    }
+
+    var canRetry: Bool { self.retryAction != nil && self.retryAction?.id == self.state.currentQuoteID }
+
+    func retryLastAction() {
+        let retry = self.retryAction
+        self.dismissActionError()
+        guard let retry, self.state.currentQuoteID == retry.id, !self.state.isLoading else { return }
+        retry.action()
+    }
+
+    func dismissActionError() {
+        self.retryAction = nil
+        self.state.actionErrorMessage = nil
     }
 
     func hideCurrentQuote() {
@@ -193,7 +243,8 @@ final class QuoteViewModel: ObservableObject {
     }
 
     private var retainedSelection: Selection {
-        self.needsDailyRefresh ? .daily : self.desiredSelection
+        if self.isLibraryDetail, case .retain(let id) = self.desiredSelection { return .focus(id) }
+        return self.needsDailyRefresh ? .daily : self.desiredSelection
     }
 
     private func selection(for mode: WidgetMode) -> Selection {
@@ -215,10 +266,15 @@ final class QuoteViewModel: ObservableObject {
         self.loadTask?.cancel()
         do {
             var preferences = try self.preferencesRepository.snapshot()
+            if let original = self.defaultScriptAtOpen, original != preferences.selectedScript {
+                self.presentationScriptOverride = nil
+            }
+            self.defaultScriptAtOpen = preferences.selectedScript
             if let collection = self.presentationCollectionOverride {
                 preferences.selectedCollection = collection
             }
             let mode = self.desiredMode
+            if self.presentationScriptOverride == preferences.selectedScript { self.presentationScriptOverride = nil }
             let script = self.presentationScriptOverride ?? preferences.selectedScript
             self.state.isLoading = true
             self.state.errorMessage = nil
@@ -233,7 +289,7 @@ final class QuoteViewModel: ObservableObject {
 
     private func load(selection: Selection, mode: WidgetMode, script: RunicScript, preferences: UserPreferencesSnapshot, generation: Int) async {
         do {
-            let allQuotes = try await self.quoteProvider.allQuotes()
+            let quote = try await self.selectedQuote(selection, collection: preferences.selectedCollection, mode: mode)
             try Task.checkCancellation()
             var next = self.state
             next.currentScript = script
@@ -241,7 +297,7 @@ final class QuoteViewModel: ObservableObject {
             next.currentTheme = preferences.selectedTheme
             next.currentCollection = preferences.selectedCollection
             next.currentReadingMode = mode
-            let quote = try self.selectedQuote(selection, allQuotes: allQuotes, collection: &next.currentCollection, mode: mode)
+            if !next.currentCollection.contains(quote) { next.currentCollection = quote.collection }
             let presentation = await self.preferredRunicPresentation(for: quote, script: next.currentScript)
             try Task.checkCancellation()
             guard generation == self.loadGeneration, !Task.isCancelled else { return }
@@ -290,6 +346,8 @@ final class QuoteViewModel: ObservableObject {
         next.author = quote.author
         next.quoteSource = quote.source
         next.runicText = presentation.text
+        next.isTemporaryScript = self.presentationScriptOverride != nil
+        next.evidenceUnavailable = presentation.evidenceUnavailable
         next.runicWarnings = presentation.warnings
         next.isRunicRenderingAvailable = presentation.isRenderable
         next.currentTranslation = presentation.currentTranslation
@@ -300,24 +358,33 @@ final class QuoteViewModel: ObservableObject {
         next.currentQuoteID = quote.id
         next.isCurrentQuoteSaved = preferences.isQuoteSaved(quote.id)
         next.errorMessage = nil
+        if quote.id != self.state.currentQuoteID { self.retryAction = nil }
+        next.actionErrorMessage = quote.id == self.state.currentQuoteID ? self.state.actionErrorMessage : nil
+        next.archived = self.state.archived
         next.isLoading = false
         return next
     }
 
+    func clearArchiveFeedback() { self.state.archived = nil }
+
     private func archiveQuote(id: UUID, deleting: Bool) async {
         do {
-            if deleting {
-                _ = try await self.quoteProvider.softDeleteQuote(id: id, deletedAt: Date())
+            let record = if deleting {
+                try await self.quoteProvider.softDeleteQuote(id: id, deletedAt: Date())
             } else {
-                _ = try await self.quoteProvider.hideQuote(id: id)
+                try await self.quoteProvider.hideQuote(id: id)
             }
-            if self.state.currentQuoteID == id {
+            self.state.archived = record
+            if self.state.currentQuoteID == id, !self.isLibraryDetail {
                 self.onNextQuoteTapped()
-            } else {
-                self.onLibraryChanged()
             }
         } catch {
-            if self.state.currentQuoteID == id { self.state.errorMessage = error.localizedDescription }
+            guard self.state.currentQuoteID == id else { return }
+            self.retryAction = (id, { [weak self] in
+                Task { await self?.archiveQuote(id: id, deleting: deleting) }
+            })
+            let action = deleting ? "delete" : "hide"
+            self.state.actionErrorMessage = "Could not \(action) this passage. \(error.localizedDescription)"
         }
     }
 
@@ -326,10 +393,8 @@ final class QuoteViewModel: ObservableObject {
             self.preferences = try self.preferencesRepository.apply(mutations)
             return true
         } catch {
-            self.loadGeneration += 1
-            self.loadTask?.cancel()
-            self.state.isLoading = false
-            self.state.errorMessage = "Failed to save preferences: \(error.localizedDescription)"
+            self.retryAction = nil
+            self.state.actionErrorMessage = "Failed to save preferences: \(error.localizedDescription)"
             return false
         }
     }
@@ -362,46 +427,24 @@ private extension QuoteViewModel {
         }
     }
 
-    private func quotes(for collection: QuoteCollection, within allQuotes: [QuoteRecord]) -> [QuoteRecord] {
-        if collection == .all {
-            return allQuotes
-        }
-
-        return allQuotes.filter(collection.contains)
-    }
-
-    private func selectQuote(from quotes: [QuoteRecord], mode: WidgetMode) -> QuoteRecord {
-        switch mode {
-        case .daily:
-            let index = AppConstants.dailyQuoteIndex(for: self.dailySelectionDate ?? self.now(), totalQuotes: quotes.count)
-            return quotes[index]
-        case .random:
-            let candidates = quotes.count > 1 ? quotes.filter { $0.id != self.state.currentQuoteID } : quotes
-            return candidates.randomElement() ?? quotes[0]
-        }
-    }
-
-    private func selectedQuote(_ selection: Selection, allQuotes: [QuoteRecord], collection: inout QuoteCollection, mode: WidgetMode) throws -> QuoteRecord {
-        let filtered = self.quotes(for: collection, within: allQuotes)
+    private func selectedQuote(_ selection: Selection, collection: QuoteCollection, mode: WidgetMode) async throws -> QuoteRecord {
         switch selection {
         case .focus(let id):
-            guard let quote = allQuotes.first(where: { $0.id == id }) else { throw QuoteRepositoryError.quoteNotFound }
-            if !collection.contains(quote) {
-                collection = quote.collection
+            guard let quote = try await self.quoteProvider.quote(id: id), !quote.isHidden, !quote.isDeleted else {
+                throw QuoteRepositoryError.quoteNotFound
             }
             return quote
         case .retain(let id):
-            return try filtered.first(where: { $0.id == id }) ?? self.selectNonemptyQuote(from: filtered, mode: mode, collection: collection)
-        case .daily:
-            return try self.selectNonemptyQuote(from: filtered, mode: .daily, collection: collection)
-        case .random:
-            return try self.selectNonemptyQuote(from: filtered, mode: .random, collection: collection)
+            if let quote = try await self.quoteProvider.quote(id: id), !quote.isHidden, !quote.isDeleted, collection.contains(quote) {
+                return quote
+            }
+        case .daily, .random: break
         }
-    }
-
-    private func selectNonemptyQuote(from quotes: [QuoteRecord], mode: WidgetMode, collection: QuoteCollection) throws -> QuoteRecord {
-        guard !quotes.isEmpty else { throw QuoteViewModelError.emptyCollection(collection) }
-        return self.selectQuote(from: quotes, mode: mode)
+        let candidate = try await self.quoteProvider.readingQuote(
+            in: collection, mode: mode, date: self.dailySelectionDate ?? self.now(), avoiding: self.state.currentQuoteID,
+        )
+        guard let candidate else { throw QuoteViewModelError.emptyCollection(collection) }
+        return candidate
     }
 }
 

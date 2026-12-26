@@ -19,7 +19,7 @@ private enum TranslationSourceLanguageDetector {
     static func detect(text: String, requested: TranslationSourceLanguage) -> TranslationSourceLanguage {
         guard requested == .english else { return requested }
 
-        let letterScalars = text.unicodeScalars.filter(\.properties.isAlphabetic)
+        let letterScalars = text.precomposedStringWithCanonicalMapping.unicodeScalars.filter { $0.properties.isAlphabetic && $0 != "ʼ" }
         guard !letterScalars.isEmpty else { return .english }
 
         let isPlainLatin = letterScalars.allSatisfy { $0.isASCII && CharacterSet.letters.contains($0) }
@@ -243,7 +243,9 @@ final class HistoricalTranslationService: Sendable {
     }
 
     private func unsupportedLanguageResult(for request: TranslationRequest) -> TranslationResult {
-        TranslationResult(
+        let unsupported = request.sourceText.precomposedStringWithCanonicalMapping.filter { $0.isLetter && !$0.isASCII && $0 != "ʼ" }
+        let detail = unsupported.isEmpty ? "" : " Unsupported letters: " + Array(Set(unsupported)).sorted().map(String.init).joined(separator: ", ")
+        return TranslationResult(
             sourceText: request.sourceText,
             script: request.script,
             fidelity: request.fidelity,
@@ -264,7 +266,7 @@ final class HistoricalTranslationService: Sendable {
             attestationRefs: [],
             inputLanguage: .unsupported,
             userFacingWarnings: [
-                "Translation currently supports English input only.",
+                "Translation supports English input only with A–Z letters." + detail,
                 "Use transliteration for Latin-letter text; unsupported characters remain visible.",
             ],
             engineVersion: self.engineVersion(for: request.script),

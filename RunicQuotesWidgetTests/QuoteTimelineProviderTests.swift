@@ -14,6 +14,38 @@ import Testing
 @Suite(.tags(.widget))
 struct QuoteTimelineProviderTests {
     @Test
+    func unsupportedGlyphsKeepTheOriginalAndWarningAccessible() throws {
+        let quote = QuoteData(
+            id: UUID(),
+            textLatin: "Fortune favors the bold.",
+            author: "Virgil",
+            runicElder: nil,
+            runicYounger: nil,
+            runicCirth: "\u{E080}",
+            cirthEncodingRaw: "unknown",
+        )
+        let entry = WidgetTimelineEntryData(
+            date: .now,
+            quote: quote,
+            script: .cirth,
+            font: .cirth,
+            theme: .obsidian,
+            widgetMode: .daily,
+            widgetStyle: .runeFirst,
+            showsDecorativeGlyphs: true,
+        )
+        let passage = WidgetPassage(entry: entry, quote: quote)
+        let warning = try #require(passage.rendering.warnings.first)
+        #expect(passage.needsWarning)
+        #expect(!passage.runesFirst)
+        #expect(passage.firstRune == nil)
+        #expect(passage.accessibilityLabel.contains(quote.textLatin))
+        #expect(passage.accessibilityLabel.contains(quote.author))
+        #expect(passage.accessibilityLabel.contains(warning))
+        #expect(!passage.accessibilityLabel.contains("\u{E080}"))
+    }
+
+    @Test
     func runicScriptCasesExistAndAreIdentifiable() {
         let scripts: [RunicScript] = [.elder, .younger, .cirth]
         #expect(scripts.count == 3)

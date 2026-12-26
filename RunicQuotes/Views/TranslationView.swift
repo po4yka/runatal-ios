@@ -14,11 +14,17 @@ import SwiftUI
 struct TranslationView: View {
     @StateObject private var viewModel: TranslationViewModel
     @State private var showAccuracyContext = false
-    @State private var showProvenanceSheet = false
+    @State private var selectedSources: Sources?
     @FocusState private var isInputFocused: Bool
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.runicTheme) private var runicTheme
+    @EnvironmentObject private var navigation: QuoteNavigationCoordinator
     @EnvironmentObject private var featureDiscoveryController: FeatureDiscoveryController
+
+    private struct Sources: Identifiable {
+        let id = UUID()
+        let entries: [TranslationProvenanceEntry]
+    }
 
     init(viewModel: TranslationViewModel) {
         _viewModel = StateObject(wrappedValue: viewModel)
@@ -32,16 +38,30 @@ struct TranslationView: View {
                     .foregroundStyle(self.palette.textPrimary)
                     .accessibilityAddTraits(.isHeader)
                 self.composer
+                if self.viewModel.state.canSave, !self.viewModel.state.didSave {
+                    DisclosureGroup("Author and collection") {
+                        TextField("Anonymous", text: Binding(get: { self.viewModel.state.author }, set: self.viewModel.updateAuthor))
+                            .accessibilityLabel("Author").frame(minHeight: 44)
+                        Picker("Collection", selection: Binding(get: { self.viewModel.state.collection }, set: self.viewModel.updateCollection)) {
+                            ForEach(QuoteCollection.allCases.filter { $0 != .all }) { Text($0.displayName).tag($0) }
+                        }.pickerStyle(.menu)
+                    }
+                }
                 TranslationResultSectionView(
                     state: self.viewModel.state,
                     palette: self.palette,
                     saveAction: self.viewModel.saveToLibrary,
                     openSourcesAction: {
                         self.isInputFocused = false
-                        self.showProvenanceSheet = true
+                        self.selectedSources = Sources(entries: self.viewModel.state.provenance)
                     },
                     transliterateAction: { self.modeBinding.wrappedValue = .transliterate },
                 )
+                if let id = self.viewModel.state.savedQuoteID {
+                    Button("Open passage", systemImage: "book") {
+                        self.navigation.openQuote(id: id, script: self.viewModel.state.selectedScript, mode: nil, collection: nil)
+                    }.frame(minHeight: 44)
+                }
                 TranslationSupplementarySectionsView(
                     state: self.viewModel.state,
                     palette: self.palette,
@@ -67,9 +87,14 @@ struct TranslationView: View {
                 if self.isInputFocused {
                     HStack {
                         Spacer()
-                        Button("Done") { self.isInputFocused = false }
-                            .frame(minHeight: 44)
-                            .accessibilityIdentifier("translation_keyboard_done")
+                        Button {
+                            self.isInputFocused = false
+                        } label: {
+                            Text("Done")
+                                .frame(minWidth: 44, minHeight: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .accessibilityIdentifier("translation_keyboard_done")
                     }
                     .padding(.horizontal, DesignTokens.Spacing.md)
                     .background(.bar)
@@ -80,11 +105,14 @@ struct TranslationView: View {
             .onReceive(NotificationCenter.default.publisher(for: .preferencesDidChange).receive(on: RunLoop.main)) { _ in
                 self.viewModel.onAppear()
             }
-            .sheet(isPresented: self.$showProvenanceSheet) {
-                TranslationProvenanceDetailSheet(provenance: self.viewModel.state.provenance)
+            .onReceive(NotificationCenter.default.publisher(for: .libraryDidChange).receive(on: RunLoop.main)) { _ in
+                self.viewModel.refreshSavedQuote()
+            }
+            .sheet(item: self.$selectedSources) { sources in
+                TranslationProvenanceDetailSheet(provenance: sources.entries)
             }
             .navigationDestination(isPresented: self.$showAccuracyContext) {
-                TranslationAccuracyContextView()
+                TranslationAccuracyContextView(script: self.viewModel.state.selectedScript)
             }
             .toolbar {
                 ToolbarItemGroup(placement: .primaryAction) {
@@ -131,6 +159,7 @@ struct TranslationView: View {
                 get: { self.viewModel.state.selectedScript },
                 set: self.viewModel.selectScript,
             ),
+            makeDefault: self.viewModel.makeDefault,
             isInputFocused: self.$isInputFocused,
             clearAction: self.viewModel.clearInput,
         )
@@ -159,4 +188,5 @@ struct TranslationView: View {
             .modelContainer(ModelContainerHelper.createPlaceholderContainer())
     }
     .environmentObject(FeatureDiscoveryController.preview())
+    .environmentObject(QuoteNavigationCoordinator.preview())
 }

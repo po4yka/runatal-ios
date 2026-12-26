@@ -96,7 +96,7 @@ struct QuoteCardSectionView: View {
         .foregroundStyle(self.palette.runeText)
         .accessibilityIdentifier("runic_text")
         .accessibilityLabel(self.state.isRunicRenderingAvailable ? "Runic text" : "Runic rendering unavailable")
-        .accessibilityValue(self.state.isRunicRenderingAvailable ? self.state.runicText : self.state.runicWarnings.joined(separator: " "))
+        .accessibilityValue(self.state.isRunicRenderingAvailable ? RuneInfo.spokenReading(self.state.runicText, script: self.state.currentScript) : "")
     }
 
     private var references: some View {
@@ -107,7 +107,7 @@ struct QuoteCardSectionView: View {
                     Button { self.showingSource = true } label: {
                         HStack(spacing: DesignTokens.Spacing.xxs) {
                             Text(QuoteSourceSheet.title(for: source)).foregroundStyle(self.palette.accent)
-                            Image(systemName: "chevron.right").font(.caption2).foregroundStyle(self.palette.accent)
+                            Image(systemName: "chevron.right").font(.caption2).foregroundStyle(self.palette.accent).accessibilityHidden(true)
                         }.frame(minHeight: 44)
                     }
                     .font(.subheadline.weight(.semibold))
@@ -125,11 +125,11 @@ struct QuoteCardSectionView: View {
             }
             if self.showingReading, let result = self.state.currentTranslation ?? self.state.savedTranslationArtifact {
                 if !result.normalizedForm.isEmpty {
-                    Text("Normalized").font(.caption)
+                    Text("Normalized").font(.caption).accessibilityAddTraits(.isHeader)
                     Text(result.normalizedForm).font(.system(.body, design: .serif).italic())
                 }
                 if !result.diplomaticForm.isEmpty, result.diplomaticForm != result.normalizedForm {
-                    Text("Diplomatic").font(.caption)
+                    Text("Diplomatic").font(.caption).accessibilityAddTraits(.isHeader)
                     Text(result.diplomaticForm).font(.system(.body, design: .serif))
                 }
             }

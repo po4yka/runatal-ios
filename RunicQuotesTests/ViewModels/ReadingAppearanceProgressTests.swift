@@ -17,6 +17,7 @@ struct ReadingAppearanceProgressTests {
         let context = try TestSupport.makeModelContext()
         let quotes = SwiftDataQuoteRepository(modelContext: context)
         let preferences = SwiftDataUserPreferencesRepository(modelContext: context)
+        try preferences.apply([.widgetIncludesPersonal(true)])
         let quote = try quotes.createQuote(textLatin: "Harja", author: "Reader", source: nil, collection: .stoic)
         let result = HistoricalTranslationService().translate(text: quote.textLatin, script: .elder)
         try SwiftDataTranslationRepository(modelContext: context).cache(result: result, for: quote.id, sourceText: quote.textLatin)
@@ -54,6 +55,7 @@ struct ReadingAppearanceProgressTests {
         let context = try TestSupport.makeModelContext()
         let quotes = SwiftDataQuoteRepository(modelContext: context)
         let preferences = SwiftDataUserPreferencesRepository(modelContext: context)
+        try preferences.apply([.widgetIncludesPersonal(true)])
         let quote = try quotes.createQuote(textLatin: "Harja", author: "Reader", source: nil, collection: .stoic)
         let reader = SuspendedReadingLibrary(base: QuoteProvider(modelContainer: context.container))
         let model = ReadingAppearanceController(repository: preferences, quotes: reader, translations: TranslationProvider(modelContainer: context.container))
@@ -90,8 +92,8 @@ private actor SuspendedReadingLibrary: ReadingLibraryProviding {
         self.base = base
     }
 
-    func readingLibraryQuotes() async throws -> [QuoteRecord] {
-        let records = try await self.base.readingLibraryQuotes()
+    func previewQuote(in collection: QuoteCollection, includesPersonal: Bool) async throws -> QuoteRecord? {
+        let records = try await self.base.previewQuote(in: collection, includesPersonal: includesPersonal)
         if self.firstLookup {
             self.firstLookup = false
             await withCheckedContinuation { self.continuation = $0 }

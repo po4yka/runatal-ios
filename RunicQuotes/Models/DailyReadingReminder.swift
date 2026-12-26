@@ -47,6 +47,7 @@ enum DailyReminderError: LocalizedError {
 
 struct DailyReminderUiState {
     var isEnabled = false
+    var isRequested = false
     var time = DailyReminderTime.morning
     var isWorking = false
     var errorMessage: String?

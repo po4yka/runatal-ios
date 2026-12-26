@@ -12,6 +12,7 @@ struct SettingsWidgetSectionView: View {
     @ObservedObject var viewModel: SettingsViewModel
     let palette: AppThemePalette
     let tipRefreshID: UUID
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
@@ -28,7 +29,7 @@ struct SettingsWidgetSectionView: View {
                 accessibilityIdentifier: "tip_settings_widget_configuration",
             )
 
-            LabeledContent("Passage") {
+            self.setting("Passage") {
                 Picker("Passage", selection: Binding(
                     get: { self.viewModel.state.widgetMode },
                     set: { self.viewModel.updateWidgetMode($0); self.recordWidgetAdjustment() },
@@ -43,7 +44,7 @@ struct SettingsWidgetSectionView: View {
                 .pickerStyle(.menu)
                 .accessibilityIdentifier("settings_widget_mode")
             }
-            LabeledContent("Show first") {
+            self.setting("Show first") {
                 Picker("Show first", selection: Binding(
                     get: { self.viewModel.state.widgetStyle },
                     set: { self.viewModel.updateWidgetStyle($0); self.recordWidgetAdjustment() },
@@ -58,10 +59,19 @@ struct SettingsWidgetSectionView: View {
                 .pickerStyle(.menu)
                 .accessibilityIdentifier("settings_widget_style")
             }
+            Toggle("Include personal passages", isOn: Binding(
+                get: { self.viewModel.state.widgetIncludesPersonal },
+                set: self.viewModel.updateWidgetIncludesPersonal,
+            ))
+            .frame(minHeight: 44)
+            .accessibilityIdentifier("settings_widget_personal")
+            Text("Allow texts from Studio and your own quotes on the Home Screen and Lock Screen.")
+                .font(.footnote).foregroundStyle(self.palette.textSecondary)
             Toggle("Show decorative rune", isOn: Binding(
                 get: { self.viewModel.state.widgetDecorativeGlyphsEnabled },
                 set: { self.viewModel.updateWidgetDecorativeGlyphsEnabled($0); self.recordWidgetAdjustment() },
             ))
+            .frame(minHeight: 44)
             .accessibilityIdentifier("settings_widget_glyph")
             #if os(iOS)
                 NavigationLink {
@@ -69,7 +79,8 @@ struct SettingsWidgetSectionView: View {
                 } label: {
                     Label("Preview widgets", systemImage: "rectangle.on.rectangle")
                         .foregroundStyle(self.palette.accent)
-                        .frame(minHeight: 44)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
                 }
                 .accessibilityIdentifier("settings_widget_preview")
             #endif
@@ -77,6 +88,20 @@ struct SettingsWidgetSectionView: View {
         .foregroundStyle(self.palette.textPrimary)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("settings_widget_section")
+    }
+
+    @ViewBuilder
+    private func setting(_ title: LocalizedStringKey, @ViewBuilder picker: () -> some View) -> some View {
+        if self.dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.xxs) {
+                Text(title).accessibilityHidden(true)
+                picker().accessibilityLabel(title)
+            }
+        } else {
+            LabeledContent(title) {
+                picker().controlSize(.large)
+            }
+        }
     }
 
     private func recordWidgetAdjustment() {

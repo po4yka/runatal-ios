@@ -7,6 +7,7 @@
 
 import Foundation
 @testable import RunicQuotes
+import SwiftUI
 import Testing
 
 @Suite(.tags(.utility))
@@ -69,5 +70,43 @@ struct ReaderGlyphInventoryTests {
             #expect(RuneInfo.inPassage(text, script: script).map(\.id) == sample.map(\.id))
             #expect(RuneInfo.inPassage("…", script: script).isEmpty)
         }
+    }
+}
+
+@Suite(.tags(.utility))
+struct ReadingContrastTests {
+    @Test(arguments: AppTheme.allCases, [ColorScheme.light, .dark])
+    func readingTextMeetsMinimumContrast(theme: AppTheme, scheme: ColorScheme) {
+        let palette = AppThemePalette.themed(theme, for: scheme)
+        for surface in [palette.background, palette.groupedBG] {
+            for ink in [palette.textPrimary, palette.textSecondary, palette.accent, palette.error] {
+                let foreground = self.luminance(ink)
+                let background = self.luminance(surface)
+                let ratio = (max(foreground, background) + 0.05) / (min(foreground, background) + 0.05)
+                #expect(ratio >= 4.5, "Insufficient contrast for \(ink) on \(surface)")
+            }
+        }
+    }
+
+    private func luminance(_ color: Color) -> Float {
+        let rgb = color.resolve(in: EnvironmentValues())
+        return 0.2126 * rgb.linearRed + 0.7152 * rgb.linearGreen + 0.0722 * rgb.linearBlue
+    }
+}
+
+@Suite(.tags(.model))
+struct YoungerGlyphLookupTests {
+    @Test
+    func bothFormsKeepTheirOwnCodePointsAndFirstOccurrenceOrder() {
+        for glyphs in ["ᚠᚢᚦᚭᚱᚴᚽᚿᛁᛆᛌᛐᛓᛙᛚᛧ", "ᚠᚢᚦᚬᚱᚴᚼᚾᛁᛅᛋᛏᛒᛘᛚᛦ"] {
+            let runes = RuneInfo.inPassage(glyphs + glyphs, script: .younger)
+            #expect(runes.count == 16)
+            #expect(runes.map(\.glyph).joined() == glyphs)
+            for rune in runes {
+                #expect(RuneInfo.exactGlyph(rune.codePointLabel, script: .younger)?.glyph == rune.glyph)
+            }
+        }
+        #expect(RuneInfo.exactGlyph("16C6", script: .younger)?.glyph == "ᛆ")
+        #expect(RuneInfo.inPassage("ᛅᛆᛅ", script: .younger).map(\.glyph) == ["ᛅ", "ᛆ"])
     }
 }

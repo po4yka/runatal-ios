@@ -330,6 +330,91 @@ final class RunicQuotesUITests: RunicQuotesUITestCase {
 }
 
 extension RunicQuotesUITests {
+    func testSavedReadingShowsAssessmentAndSourceOnFirstPresentation() {
+        let app = self.requireApp()
+        self.enterRealYoungerTranslation(in: app)
+        let source = app.staticTexts["translation_primary_source_label"]
+        XCTAssertTrue(source.waitForExistence(timeout: 5))
+        let sourceLabel = source.label
+        XCTAssertFalse(sourceLabel.isEmpty)
+        self.tapElement(app.buttons["translation_save_button"])
+        let open = app.buttons["Open passage"]
+        XCTAssertTrue(open.waitForExistence(timeout: 5))
+        self.tapElement(open)
+        let assessment = app.buttons["saved_assessment_sources_button"]
+        XCTAssertTrue(assessment.waitForExistence(timeout: 5))
+        self.tapElement(assessment)
+        XCTAssertTrue(app.navigationBars["Saved result sources"].waitForExistence(timeout: 5))
+        let disclosure = app.staticTexts["saved_assessment_disclosure"]
+        XCTAssertTrue(disclosure.waitForExistence(timeout: 5))
+        XCTAssertTrue(disclosure.label.contains("Saved engine"))
+        XCTAssertTrue(app.staticTexts[sourceLabel].waitForExistence(timeout: 5))
+    }
+
+    func testReplacingSavedReadingDismissesKeyboardBeforeOfferingCopy() {
+        let app = self.requireApp()
+        self.openStudio(in: app)
+        self.tapElement(app.buttons["Wolf"])
+        self.tapElement(app.buttons["translation_save_button"])
+        self.tapElement(app.buttons["Open passage"])
+        self.waitForQuoteCard(in: app)
+        self.tapElement(app.buttons["quote_actions_button"])
+        self.tapElement(app.buttons["Edit quote"])
+        let quote = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Quote, required")).firstMatch
+        XCTAssertTrue(quote.waitForExistence(timeout: 5))
+        self.tapElement(quote)
+        quote.typeText("s")
+        self.tapElement(app.navigationBars["Edit Quote"].buttons["Done"])
+        let copy = app.buttons["Save a copy"]
+        XCTAssertTrue(copy.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(copy.isHittable)
+        XCTAssertTrue(app.buttons["Replace reading"].isHittable)
+    }
+
+    func testWidgetPreviewLabelsEachHomeAndLockScreenSize() {
+        let app = self.requireApp()
+        self.openSettings(in: app)
+        let preview = self.findElement(in: app, identifier: "settings_widget_preview", maxSwipes: 12)
+        XCTAssertTrue(preview.exists)
+        self.tapElement(preview)
+        XCTAssertTrue(app.navigationBars["Widget preview"].waitForExistence(timeout: 5))
+        let home = XCTAttachment(screenshot: app.screenshot())
+        home.name = "Home-Screen-widget-previews"
+        home.lifetime = .keepAlways
+        self.add(home)
+        for name in ["Home Screen", "Small", "Medium", "Large", "Lock Screen", "Circular", "Rectangular", "Inline"] {
+            let heading = self.findStaticText(in: app, text: name, maxSwipes: 4)
+            XCTAssertTrue(heading.exists, "Missing widget preview section \(name)")
+        }
+        let inline = app.staticTexts["Inline"]
+        for _ in 0 ..< 6 where !app.frame.contains(inline.frame) {
+            app.swipeUp()
+        }
+        XCTAssertTrue(app.frame.contains(inline.frame))
+        let lock = XCTAttachment(screenshot: app.screenshot())
+        lock.name = "Lock-Screen-widget-previews"
+        lock.lifetime = .keepAlways
+        self.add(lock)
+    }
+
+    func testEmptyEditorIdentifiesBothRequiredFields() {
+        let app = self.requireApp()
+        self.openLibrary(in: app)
+        self.tapElement(app.buttons["quote_create_menu"])
+        let editor = app.navigationBars["New Quote"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        self.tapElement(editor.buttons["Save"])
+        XCTAssertTrue(app.staticTexts["Quote text is required"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Author name is required"].exists)
+        XCTAssertEqual(app.textFields["Required"].label, "Author, required")
+        let dismissKeyboard = app.buttons["editor_dismiss_keyboard"]
+        XCTAssertTrue(dismissKeyboard.waitForExistence(timeout: 5))
+        self.tapElement(dismissKeyboard)
+        XCTAssertTrue(dismissKeyboard.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(editor.exists)
+    }
+
     // MARK: - Navigation Tests
 
     func testCollectionShelfSelectsTheMatchingHomeStream() {

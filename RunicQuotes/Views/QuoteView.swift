@@ -17,6 +17,7 @@ struct QuoteView: View {
     @Environment(\.dynamicTypeSize) private var size
     @EnvironmentObject private var navigationCoordinator: QuoteNavigationCoordinator
     @EnvironmentObject private var featureDiscoveryController: FeatureDiscoveryController
+    @Environment(\.dismiss) private var dismiss
     @State private var isVisible = false
     @State private var didOpenPassage = false
     @State private var showShare = false
@@ -66,22 +67,39 @@ struct QuoteView: View {
                     self.createEditQuoteViewBuilder.makeView(mode: .edit(record), onSaved: self.viewModel.onQuoteSaved)
                 }
             }
+            .alert("Could not save changes", item: Binding(
+                get: { self.state.actionErrorMessage },
+                set: { if $0 == nil { self.viewModel.dismissActionError() } },
+            )) { _ in
+                if self.viewModel.canRetry {
+                    Button("Try again", action: self.viewModel.retryLastAction)
+                }
+                Button("OK", role: .cancel) {}
+            } message: { message in
+                Text(message)
+            }
             .alert("Delete quote?", item: self.$pendingDeleteID) { id in
                 Button("Cancel", role: .cancel) {}
                 Button("Delete", role: .destructive) {
                     Task { await self.viewModel.deleteQuote(ifCurrent: id) }
                 }
             } message: { _ in
-                Text("You can restore this passage from the archive in Library.")
+                Text("You can restore this passage from the Library archive for 30 days. Runatal clears it the next time the library opens after that.")
             }
             .task {
                 self.isVisible = true
-                self.viewModel.onAppear()
+                self.viewModel.onAppear(isLibraryDetail: self.passageID != nil)
                 if let passageID, !self.didOpenPassage {
                     self.didOpenPassage = true
                     self.viewModel.showQuote(withID: passageID)
                 }
                 self.consumeRoute()
+            }
+            .onChange(of: self.state.archived) { _, archived in
+                guard let archived else { return }
+                self.navigationCoordinator.recentlyArchived = archived
+                self.viewModel.clearArchiveFeedback()
+                if self.passageID != nil { self.dismiss() }
             }
             .onDisappear {
                 self.isVisible = false
@@ -120,8 +138,16 @@ struct QuoteView: View {
             ContentUnavailableView {
                 Label("Could not open passage", systemImage: "book.closed")
             } description: { Text(message) } actions: {
-                Button("Try again", action: self.viewModel.onAppear)
-                Button("Read all collections") { self.viewModel.onCollectionChanged(.all) }
+                Button("Try again") {
+                    if let passageID {
+                        self.viewModel.showQuote(withID: passageID)
+                    } else {
+                        self.viewModel.onAppear()
+                    }
+                }
+                if self.passageID == nil, self.state.currentCollection != .all, self.state.currentQuoteID == nil {
+                    Button("Read all collections") { self.viewModel.onCollectionChanged(.all) }
+                }
             }
         } else if self.state.currentQuoteID == nil {
             ProgressView("Opening passage")
@@ -132,10 +158,24 @@ struct QuoteView: View {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 0) {
                             self.byline
+                            if self.state.isTemporaryScript {
+                                Button("Temporary script · Use default", action: self.viewModel.useDefaultScript)
+                                    .frame(minHeight: 44).padding(.horizontal, DesignTokens.Spacing.xl)
+                            }
+                            if self.state.evidenceUnavailable {
+                                Button("Retry translation evidence", action: self.viewModel.onLibraryChanged)
+                                    .frame(minHeight: 44).padding(.horizontal, DesignTokens.Spacing.xl)
+                            }
                             Spacer(minLength: DesignTokens.Spacing.lg)
                             QuoteCardSectionView(state: self.state, palette: self.palette)
                                 .padding(.horizontal, DesignTokens.Spacing.xl)
                             Spacer(minLength: DesignTokens.Spacing.md)
+                            if self.passageID == nil {
+                                RunicInlineTip(tip: HomeNextQuoteTip(), palette: self.palette, refreshID: self.featureDiscoveryController.refreshID, accessibilityIdentifier: "tip_home_next")
+                                    .padding(.horizontal, DesignTokens.Spacing.xl)
+                                RunicInlineTip(tip: HomeSaveQuoteTip(), palette: self.palette, refreshID: self.featureDiscoveryController.refreshID, accessibilityIdentifier: "tip_home_save")
+                                    .padding(.horizontal, DesignTokens.Spacing.xl)
+                            }
                             if !self.size.isAccessibilitySize, geometry.size.height > 440, self.state.runicText.count < 115 {
                                 CoastEngraving(palette: self.palette)
                                     .frame(maxHeight: 200)
@@ -168,6 +208,10 @@ struct QuoteView: View {
         .padding(.horizontal, DesignTokens.Spacing.xl)
     }
 
+    private var collectionTitle: String {
+        self.state.currentCollection == .all ? "Runatal" : self.state.currentCollection.displayName
+    }
+
     private var collectionMenu: some View {
         Menu {
             Picker("Reading mode", selection: Binding(get: { self.state.currentReadingMode }, set: { mode in
@@ -185,13 +229,19 @@ struct QuoteView: View {
             }
         } label: {
             HStack(spacing: DesignTokens.Spacing.xxs) {
-                Text(self.state.currentCollection == .all ? "Runatal" : self.state.currentCollection.displayName)
-                    .font(.system(.title, design: .serif, weight: .semibold))
+                ViewThatFits(in: .horizontal) {
+                    Text(self.collectionTitle)
+                        .font(.system(.title, design: .serif, weight: .semibold))
+                        .fixedSize()
+                    Text(self.collectionTitle).font(.headline).fixedSize()
+                    Image(systemName: self.state.currentCollection.systemImage)
+                }
                 Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
             }
             .foregroundStyle(self.palette.textPrimary)
         }
         .accessibilityLabel("Reading collection")
+        .accessibilityInputLabels([Text(self.collectionTitle), Text("Reading collection")])
         .accessibilityValue("\(self.state.currentCollection.displayName), \(self.state.currentReadingMode.displayName)")
         .accessibilityIdentifier("quote_collection_menu")
     }
@@ -219,7 +269,7 @@ struct QuoteView: View {
                     .disabled(selected)
                 }
             }
-            Button("Edit quote", systemImage: "pencil") { self.editingQuote = self.viewModel.currentQuoteRecord() }
+            Button(self.viewModel.currentQuoteRecord()?.builtInID == nil ? "Edit quote" : "Create a version", systemImage: "pencil") { self.editingQuote = self.viewModel.currentQuoteRecord() }
             Divider()
             Button("Hide in archive", systemImage: "eye.slash", action: self.viewModel.hideCurrentQuote)
             Button("Delete quote", systemImage: "trash", role: .destructive) { self.pendingDeleteID = self.state.currentQuoteID }

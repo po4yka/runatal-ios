@@ -15,6 +15,7 @@ struct UserPreferencesSnapshot {
     var selectedCollection: QuoteCollection = .all
     var widgetStyle: WidgetStyle = .runeFirst
     var widgetDecorativeGlyphsEnabled = true
+    var widgetIncludesPersonal = false
     var selectedTheme: AppTheme = .obsidian
     var lastUsedPreset: ReadingPreset?
     var savedQuoteIDs: Set<UUID> = []
@@ -31,6 +32,7 @@ struct UserPreferencesSnapshot {
         self.selectedCollection = preferences.selectedCollection
         self.widgetStyle = preferences.widgetStyle
         self.widgetDecorativeGlyphsEnabled = preferences.widgetDecorativeGlyphsEnabled
+        self.widgetIncludesPersonal = preferences.widgetIncludesPersonal == true
         self.selectedTheme = preferences.selectedTheme
         self.lastUsedPreset = preferences.lastUsedPreset
         self.savedQuoteIDs = preferences.savedQuoteIDs
@@ -98,6 +100,9 @@ final class SwiftDataUserPreferencesRepository: UserPreferencesRepository {
         if preferences.selectedFont != snapshot.selectedFont {
             preferences.selectedFont = snapshot.selectedFont
         }
+        if (preferences.widgetIncludesPersonal == true) != snapshot.widgetIncludesPersonal {
+            preferences.widgetIncludesPersonal = snapshot.widgetIncludesPersonal
+        }
         if preferences.widgetMode != snapshot.widgetMode {
             preferences.widgetMode = snapshot.widgetMode
         }
@@ -126,7 +131,13 @@ final class SwiftDataUserPreferencesRepository: UserPreferencesRepository {
         preferences.dailyReminderTime = snapshot.dailyReminderTime
         try context.save()
         if !mutations.isEmpty {
-            NotificationCenter.default.post(name: .preferencesDidChange, object: nil)
+            let affectsWidget = mutations.contains { mutation in
+                switch mutation {
+                case .toggleSavedQuote, .removeSavedQuote, .dailyReminder: false
+                default: true
+                }
+            }
+            NotificationCenter.default.post(name: .preferencesDidChange, object: nil, userInfo: ["affectsWidget": affectsWidget])
         }
         return snapshot
     }

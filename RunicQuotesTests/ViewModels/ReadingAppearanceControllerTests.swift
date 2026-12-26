@@ -23,6 +23,7 @@ struct ReadingAppearanceControllerTests {
         #expect(result.isAvailable)
         try SwiftDataTranslationRepository(modelContext: context).cache(result: result, for: quote.id, sourceText: text)
         let preferences = SwiftDataUserPreferencesRepository(modelContext: context)
+        try preferences.apply([.widgetIncludesPersonal(true)])
         try preferences.apply([.script(.younger)])
         let providers = try await TestSupport.prepareReadingProviders(in: context)
         let model = ReadingAppearanceController(repository: preferences, quotes: providers.quotes, translations: providers.translations)
@@ -39,6 +40,7 @@ struct ReadingAppearanceControllerTests {
         let context = try TestSupport.makeModelContext()
         let quotes = SwiftDataQuoteRepository(modelContext: context)
         let preferences = SwiftDataUserPreferencesRepository(modelContext: context)
+        try preferences.apply([.widgetIncludesPersonal(true)])
         let translations = SwiftDataTranslationRepository(modelContext: context)
         let first = try quotes.createQuote(textLatin: "Harja", author: "Reader", source: nil, collection: .stoic)
         let firstResult = HistoricalTranslationService().translate(text: first.textLatin, script: .elder, fidelity: .strict)
@@ -51,6 +53,7 @@ struct ReadingAppearanceControllerTests {
         // Every event originates from a real successful detached repository mutation.
         // Calling the MainActor-inherited Combine sink on this executor previously trapped.
         let second = try await Task.detached {
+            _ = try quotes.hideQuote(id: first.id)
             let quote = try quotes.createQuote(textLatin: "The wolf hunts at night", author: "Reader", source: nil, collection: .stoic)
             let result = HistoricalTranslationService().translate(text: quote.textLatin, script: .younger, fidelity: .strict)
             try translations.cache(result: result, for: quote.id, sourceText: quote.textLatin)

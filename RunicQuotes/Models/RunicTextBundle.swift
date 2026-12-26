@@ -12,6 +12,7 @@ struct RunicTextBundle: Codable, Equatable {
     let elder: String?
     let younger: String?
     let cirth: String?
+    var savedScript: RunicScript?
 
     func text(for script: RunicScript) -> String? {
         switch script {

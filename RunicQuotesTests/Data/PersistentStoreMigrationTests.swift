@@ -44,7 +44,26 @@ struct PersistentStoreMigrationTests {
         // catalog in a separate context so view model tests can process their main actor events.
         try await Task.detached {
             try Self.verifyMigratedStore(at: storeURL)
+            try Self.verifyReopenedStore(at: storeURL)
         }.value
+    }
+
+    private nonisolated static func verifyReopenedStore(at storeURL: URL) throws {
+        let schema = Schema([Quote.self, QuoteSeedReceipt.self, UserPreferences.self, TranslationRecord.self, TranslationBackfillState.self])
+        let config = ModelConfiguration(schema: schema, url: storeURL)
+        let container = try ModelContainer(for: schema, configurations: config)
+        let context = ModelContext(container)
+        let repository = SwiftDataQuoteRepository(modelContext: context)
+        try repository.seedIfNeeded()
+        let visible = try repository.allQuotes()
+        let receipts = try context.fetch(FetchDescriptor<QuoteSeedReceipt>()).filter { $0.seedID.hasPrefix("pack:") }
+        #expect(receipts.count == 80)
+        #expect(receipts.filter { $0.quoteID == nil }.count == 15)
+        #expect(Set(receipts.compactMap(\.quoteID)).count == 65)
+        #expect(visible.count == 70)
+        let legacy = try #require(visible.first { $0.textLatin == UITestPersistentStoreConfigurator.legacyQuoteText })
+        let snapshot = try SwiftDataUserPreferencesRepository(modelContext: context).snapshot()
+        #expect(snapshot.savedQuoteIDs == [legacy.id, UITestPersistentStoreConfigurator.legacyArchivedQuoteID])
     }
 
     private nonisolated static func verifyMigratedStore(at storeURL: URL) throws {
@@ -72,8 +91,10 @@ struct PersistentStoreMigrationTests {
         #expect(after.textLatin == before.textLatin)
         #expect(after.runicCirth == "\u{E09E}\u{E0AF}\u{E092}\u{E0B1}\u{E091}\u{E0A8}")
         #expect(!after.isHidden && !after.isDeleted)
-        #expect(try quotes.allQuotes().count == 85)
-        #expect(try quotes.allQuotes().filter { $0.source?.contains("Project Gutenberg") == true }.count == 80)
+        // The old library lacks 12 Hávamál and 3 Meditations entries. A pack must respect their removal.
+        let visible = try quotes.allQuotes()
+        #expect(visible.count == 70)
+        #expect(visible.filter { $0.source?.contains("Project Gutenberg") == true }.count == 65)
         #expect(try preferences.snapshot().savedQuoteIDs == [before.id, UITestPersistentStoreConfigurator.legacyArchivedQuoteID])
         let archived = try #require(quotes.archivedQuotes().first)
         #expect(archived.id == UITestPersistentStoreConfigurator.legacyArchivedQuoteID)

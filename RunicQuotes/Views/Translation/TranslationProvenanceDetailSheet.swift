@@ -76,22 +76,27 @@ struct TranslationProvenanceDetailSheet: View {
             }
             if let destination = self.sourceURL(for: entry) {
                 Link(destination: destination) {
-                    Label("Open source", systemImage: "arrow.up.right")
+                    Label(entry.sourceID == "internal_heuristics" ? "About the project" : "Open source", systemImage: "arrow.up.right")
                         .foregroundStyle(self.palette.accent)
                         .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                 }
-                .accessibilityLabel("Open \(entry.label)")
+                .accessibilityLabel(entry.sourceID == "internal_heuristics" ? "About the project" : "Open \(entry.label)")
             }
             Text(entry.licenseNote ?? entry.license)
                 .font(.footnote)
                 .foregroundStyle(self.palette.textSecondary)
                 .textSelection(.enabled)
-            DisclosureGroup("Source details") {
+            DisclosureGroup {
                 self.metadataRows(for: entry)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, DesignTokens.Spacing.sm)
+            } label: {
+                Text("Source details")
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+                    .accessibilityLabel("Source details for \(entry.label)")
             }
-            .frame(minHeight: 44)
         }
     }
 

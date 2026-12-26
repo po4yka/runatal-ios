@@ -12,6 +12,55 @@ import Testing
 
 @Suite(.serialized, .tags(.actors))
 struct QuoteProviderTests {
+    @MainActor
+    @Test
+    func randomReadingSkipsTheCurrentPassageWhenAnotherIsAvailable() async throws {
+        let context = try TestSupport.makeModelContext()
+        let first = Quote(textLatin: "The only way out is through.", author: "Robert Frost")
+        context.insert(first)
+        try context.save()
+        let provider = QuoteProvider(modelContainer: context.container)
+        #expect(try await provider.readingQuote(in: .all, mode: .random, date: .now, avoiding: first.id)?.id == first.id)
+
+        let second = Quote(textLatin: "Fortune favors the bold.", author: "Virgil")
+        context.insert(second)
+        try context.save()
+        #expect(try await provider.readingQuote(in: .all, mode: .random, date: .now, avoiding: first.id)?.id == second.id)
+        #expect(try await provider.readingQuote(in: .all, mode: .random, date: .now, avoiding: second.id)?.id == first.id)
+    }
+
+    @MainActor
+    @Test
+    func widgetPreviewUsesOnlyTheSelectedCollectionEvenWhenItIsEmpty() async throws {
+        let context = try TestSupport.makeModelContext()
+        let first = Quote(textLatin: "The only way out is through.", author: "Robert Frost")
+        let second = Quote(textLatin: "Not all those who wander are lost.", author: "J.R.R. Tolkien", collection: .tolkien)
+        context.insert(first)
+        context.insert(second)
+        try context.save()
+        let provider = QuoteProvider(modelContainer: context.container)
+        let example = try await provider.previewQuote(in: .all, includesPersonal: false)
+        #expect(example?.id == first.id || example?.id == second.id)
+        #expect(try await provider.previewQuote(in: .tolkien, includesPersonal: false)?.id == second.id)
+        #expect(try await provider.previewQuote(in: .stoic, includesPersonal: false) == nil)
+    }
+
+    @MainActor
+    @Test
+    func widgetPreviewRespectsPersonalPassageVisibility() async throws {
+        let context = try TestSupport.makeModelContext()
+        let personal = Quote(textLatin: "My reading", author: "Reader", isUserGenerated: true)
+        context.insert(personal)
+        try context.save()
+        let provider = QuoteProvider(modelContainer: context.container)
+        #expect(try await provider.previewQuote(in: .all, includesPersonal: false) == nil)
+        #expect(try await provider.previewQuote(in: .all, includesPersonal: true)?.id == personal.id)
+        let published = Quote(textLatin: "The only way out is through.", author: "Robert Frost")
+        context.insert(published)
+        try context.save()
+        #expect(try await provider.previewQuote(in: .all, includesPersonal: false)?.id == published.id)
+    }
+
     @Test
     func forwardsAllRepositoryCalls() async throws {
         let repository = TestQuoteRepository()
@@ -34,7 +83,7 @@ struct QuoteProviderTests {
         #expect(try await provider.hideQuote(id: quote.id).isHidden)
         #expect(try await provider.softDeleteQuote(id: quote.id, deletedAt: .now).isDeleted)
         #expect(try await provider.restoreQuote(id: quote.id).id == quote.id)
-        try await provider.eraseQuote(id: quote.id)
+        try await provider.eraseQuote(quote)
         #expect(try await provider.purgeDeletedQuotes(before: .now) == 3)
 
         #expect(repository.seedCallCount == 1)

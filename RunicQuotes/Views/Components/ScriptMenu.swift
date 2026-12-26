@@ -11,6 +11,7 @@ import SwiftUI
 struct ScriptMenu: View {
     @Binding var selectedScript: RunicScript
     let identifier: String
+    var makeDefault: (() -> Void)?
 
     var body: some View {
         Menu {
@@ -25,7 +26,12 @@ struct ScriptMenu: View {
                         Text(script.displayName)
                     }
                 }
+                .accessibilityAddTraits(self.selectedScript == script ? .isSelected : [])
                 .accessibilityIdentifier("script_option_\(script.translationScriptName)")
+            }
+            if let makeDefault {
+                Divider()
+                Button("Make \(self.selectedScript.displayName) the default", systemImage: "checkmark.circle", action: makeDefault)
             }
         } label: {
             HStack(spacing: DesignTokens.Spacing.xxs) {
@@ -40,6 +46,7 @@ struct ScriptMenu: View {
             .contentShape(Rectangle())
         }
         .accessibilityLabel("Script")
+        .accessibilityInputLabels([Text(self.selectedScript.displayName), Text("Script")])
         .accessibilityValue(self.selectedScript.displayName)
         .accessibilityIdentifier(self.identifier)
         .sensoryFeedback(.selection, trigger: self.selectedScript)

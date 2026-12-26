@@ -8,7 +8,11 @@
 import Foundation
 
 /// Sendable snapshot of a Quote model used across actor boundaries.
-struct QuoteRecord: Identifiable {
+struct QuoteRecord: Identifiable, Equatable {
+    let builtInID: String?
+    let deletionID: UUID?
+    let savedScript: RunicScript?
+    let savedAsTransliteration: Bool
     let id: UUID
     let textLatin: String
     let author: String
@@ -27,6 +31,10 @@ struct QuoteRecord: Identifiable {
 
     init(from quote: Quote) {
         self.id = quote.id
+        self.builtInID = quote.builtInID
+        self.deletionID = quote.deletionID
+        self.savedScript = quote.savedScriptRaw.flatMap(RunicScript.init(rawValue:))
+        self.savedAsTransliteration = quote.savedAsTransliteration == true
         self.textLatin = quote.textLatin
         self.author = quote.author
         self.source = quote.source
@@ -52,5 +60,29 @@ struct QuoteRecord: Identifiable {
         case .cirth:
             self.runicCirth
         }
+    }
+}
+
+/// Merge independent changes while rejecting two different edits to the same field.
+struct QuoteEdit {
+    let text: String
+    let author: String
+    let source: String?
+    let collection: QuoteCollection
+
+    func merging(original: QuoteRecord?, current: Quote) throws -> Self {
+        guard let original else { return self }
+        guard original.id == current.id else { throw QuoteRepositoryError.conflictingEdit }
+        func value<T: Equatable>(_ before: T, _ draft: T, _ persisted: T) throws -> T {
+            if before == draft { return persisted }
+            guard before == persisted || draft == persisted else { throw QuoteRepositoryError.conflictingEdit }
+            return draft
+        }
+        return try Self(
+            text: value(original.textLatin, self.text, current.textLatin),
+            author: value(original.author, self.author, current.author),
+            source: value(original.source, self.source, current.source),
+            collection: value(original.collection, self.collection, current.collection),
+        )
     }
 }

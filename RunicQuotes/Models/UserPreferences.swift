@@ -36,6 +36,7 @@ final class UserPreferences {
 
     /// Whether decorative glyph identity elements are enabled in widgets
     var widgetDecorativeGlyphsEnabledRaw: Bool?
+    var widgetIncludesPersonal: Bool?
 
     /// Selected visual theme
     var selectedThemeRaw: String

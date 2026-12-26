@@ -14,6 +14,20 @@ import Testing
 @Suite(.serialized, .tags(.viewModel))
 struct SettingsViewModelTests {
     @Test
+    func widgetPreviewUsesTheSelectedCollectionAfterASettingChanges() {
+        let repository = TestPreferencesRepository()
+        var preferences = UserPreferencesSnapshot()
+        preferences.selectedCollection = .stoic
+        repository.snapshotResult = .success(preferences)
+        let viewModel = SettingsViewModel(preferencesRepository: repository)
+        viewModel.onAppear()
+        #expect(viewModel.state.selectedCollection == .stoic)
+
+        viewModel.updateWidgetMode(.random)
+        #expect(viewModel.state.selectedCollection == .stoic)
+    }
+
+    @Test
     func applyPresetUpdatesScriptFontAndLastUsedPreset() async throws {
         let (viewModel, context) = try makeViewModel()
         viewModel.onAppear()

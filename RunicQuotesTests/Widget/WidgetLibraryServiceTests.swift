@@ -80,3 +80,29 @@ struct WidgetLibraryServiceTests {
         #expect(refreshed.id != quote.id)
     }
 }
+
+extension WidgetLibraryServiceTests {
+    @Test
+    func personalPassagesRequireOptInForBothEntriesAndPreview() async throws {
+        let context = try TestSupport.makeModelContext()
+        let repository = try TestSupport.makeSeededRepository(in: context)
+        let settings = SwiftDataUserPreferencesRepository(modelContext: context)
+        let service = WidgetLibraryService(modelContainer: context.container)
+        let provider = QuoteProvider(modelContainer: context.container)
+        let personal = try repository.createQuote(textLatin: "Personal passage", author: "Reader", source: nil, collection: .tolkien)
+        for quote in try repository.allQuotes() where quote.collection == .tolkien && quote.id != personal.id {
+            _ = try repository.hideQuote(id: quote.id)
+        }
+        #expect(try await provider.previewQuote(in: .tolkien, includesPersonal: false) == nil)
+        await #expect(throws: QuoteRepositoryError.self) { try await service.snapshot(for: .tolkien) }
+        try settings.apply([.widgetIncludesPersonal(true)])
+        for mode in [WidgetMode.daily, .random] {
+            let configuration = WidgetDisplayConfiguration(collection: .tolkien, script: .elder, widgetMode: mode, widgetStyle: nil, showsDecorativeGlyphs: nil)
+            let timeline = try await WidgetTimelineGenerator().generateTimeline(for: configuration, service: service)
+            #expect(timeline.entries.compactMap { $0.quote?.id } == [personal.id, personal.id])
+        }
+        #expect(try await provider.previewQuote(in: .tolkien, includesPersonal: true)?.id == personal.id)
+        try settings.apply([.resetReadingSettings])
+        await #expect(throws: QuoteRepositoryError.self) { try await service.snapshot(for: .tolkien) }
+    }
+}

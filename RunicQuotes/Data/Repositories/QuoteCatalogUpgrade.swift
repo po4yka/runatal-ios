@@ -37,7 +37,7 @@ enum QuoteCatalogUpgrade {
         }
     }
 
-    private static func hasOnlyGeneratedGlyphs(_ quote: Quote) -> Bool {
+    static func hasOnlyGeneratedGlyphs(_ quote: Quote) -> Bool {
         RunicScript.allCases.allSatisfy { script in
             guard let stored = quote.runicText(for: script) else { return true }
             return stored == RunicTransliterator.transliterate(quote.textLatin, to: script).glyphOutput

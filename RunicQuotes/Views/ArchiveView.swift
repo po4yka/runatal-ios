@@ -5,14 +5,20 @@
 //  Created by Claude on 12.03.26.
 //
 
+import Accessibility
 import SwiftUI
 
 struct ArchiveView: View {
     @StateObject private var viewModel: ArchiveViewModel
     @State private var pendingErase: QuoteRecord?
-    @State private var restoredID: UUID?
+    @State private var feedback: Feedback?
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.runicTheme) private var runicTheme
+
+    private struct Feedback {
+        let id: UUID
+        let message: String
+    }
 
     private var palette: AppThemePalette {
         .themed(self.runicTheme, for: self.colorScheme)
@@ -23,8 +29,58 @@ struct ArchiveView: View {
     }
 
     var body: some View {
+        ScrollViewReader { proxy in
+            self.archiveList
+                .onChange(of: self.viewModel.state.errorMessage) { _, error in
+                    guard let error else { return }
+                    self.feedback = nil
+                    proxy.scrollTo("archiveHeader", anchor: .top)
+                    AccessibilityNotification.Announcement(error).post()
+                }
+        }
+        .safeAreaInset(edge: .bottom) {
+            if let feedback {
+                Label(feedback.message, systemImage: "checkmark")
+                    .foregroundStyle(self.palette.accent)
+                    .padding(DesignTokens.Spacing.md)
+                    .frame(maxWidth: .infinity)
+                    .background(self.palette.background)
+            }
+        }
+        .navigationTitle("Archive")
+        .onReceive(NotificationCenter.default.publisher(for: .libraryDidChange).receive(on: RunLoop.main)) { _ in
+            self.viewModel.onAppear()
+        }
+        .task { self.viewModel.onAppear() }
+        .task(id: self.feedback?.id) {
+            guard let feedback else { return }
+            AccessibilityNotification.Announcement(feedback.message).post()
+            try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled else { return }
+            self.feedback = nil
+        }
+        .onChange(of: self.viewModel.state.archivedQuotes) { _, rows in
+            if let pendingErase, !rows.contains(pendingErase) { self.pendingErase = nil }
+        }
+        .alert("Erase this quote permanently?", item: self.$pendingErase) { quote in
+            Button("Erase", role: .destructive) {
+                Task {
+                    if await self.viewModel.eraseQuote(quote) {
+                        self.feedback = Feedback(id: quote.id, message: "Quote erased")
+                    }
+                }
+            }
+            .accessibilityIdentifier("archive_confirm_erase")
+            Button("Cancel", role: .cancel) {}
+        } message: { quote in
+            Text("You can’t undo this action.\n\n“\(self.excerpt(quote.textLatin))”\n\(self.excerpt(quote.author))")
+        }
+    }
+
+    private var archiveList: some View {
         List {
             self.header
+                .id("archiveHeader")
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
 
@@ -46,26 +102,6 @@ struct ArchiveView: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .background(self.palette.background)
-        .navigationTitle("Archive")
-        .onReceive(NotificationCenter.default.publisher(for: .libraryDidChange).receive(on: RunLoop.main)) { _ in
-            self.viewModel.onAppear()
-        }
-        .task { self.viewModel.onAppear() }
-        .task(id: self.restoredID) {
-            guard self.restoredID != nil else { return }
-            try? await Task.sleep(for: .seconds(3))
-            guard !Task.isCancelled else { return }
-            self.restoredID = nil
-        }
-        .alert("Erase this quote permanently?", item: self.$pendingErase) { quote in
-            Button("Erase", role: .destructive) {
-                Task { _ = await self.viewModel.eraseQuote(quote.id) }
-            }
-            .accessibilityIdentifier("archive_confirm_erase")
-            Button("Cancel", role: .cancel) {}
-        } message: { quote in
-            Text("You can’t undo this action.\n\n“\(self.excerpt(quote.textLatin))”\n\(self.excerpt(quote.author))")
-        }
     }
 
     private func excerpt(_ text: String) -> String {
@@ -86,21 +122,19 @@ struct ArchiveView: View {
             .accessibilityIdentifier("archive_filter")
 
             if self.viewModel.state.selectedFilter != .hidden {
-                Text("Deleted quotes are removed after 30 days.")
+                Text("Runatal clears deleted quotes when the library opens after 30 days.")
                     .font(.subheadline)
                     .foregroundStyle(self.palette.textSecondary)
             }
 
             if let error = self.viewModel.state.errorMessage {
-                Text(error)
+                Label(error, systemImage: "exclamationmark.triangle")
                     .foregroundStyle(self.palette.error)
                     .accessibilityIdentifier("archive_error_banner")
-                if !self.viewModel.hasArchivedQuotes {
-                    Button("Try again", action: self.viewModel.onAppear).buttonStyle(.borderless)
+                Button(action: self.viewModel.onAppear) {
+                    Text("Refresh archive").frame(minHeight: 44)
                 }
-            } else if self.restoredID != nil {
-                Label("Restored to Library", systemImage: "checkmark")
-                    .foregroundStyle(self.palette.accent)
+                .buttonStyle(.borderless)
             }
         }
         .padding(.vertical, DesignTokens.Spacing.xs)
@@ -124,10 +158,14 @@ struct ArchiveView: View {
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(self.palette.textSecondary)
 
+            if let deleted = quote.deletedAt, let expiry = Calendar.current.date(byAdding: .day, value: 30, to: deleted) {
+                Text("Deleted on \(deleted.formatted(date: .abbreviated, time: .omitted)). Eligible for removal on \(expiry.formatted(date: .abbreviated, time: .omitted)).")
+                    .font(.footnote).foregroundStyle(self.palette.textSecondary)
+            }
             QuoteListRow(palette: self.palette, quoteText: quote.textLatin, author: quote.author)
 
             if self.viewModel.state.pendingActionIDs.contains(quote.id) {
-                ProgressView()
+                ProgressView("Updating archive")
             } else {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: DesignTokens.Spacing.xl) { self.actions(for: quote) }
@@ -146,16 +184,18 @@ struct ArchiveView: View {
 
     @ViewBuilder
     private func actions(for quote: QuoteRecord) -> some View {
+        let excerpt = String(quote.textLatin.prefix(60))
         Button {
             Task {
                 if await self.viewModel.restoreQuote(quote.id) {
-                    self.restoredID = quote.id
+                    self.feedback = Feedback(id: quote.id, message: "Restored to Library")
                 }
             }
         } label: {
             Label(quote.isDeleted ? "Restore" : "Unhide", systemImage: quote.isDeleted ? "arrow.uturn.backward" : "eye")
                 .frame(minHeight: 44)
         }
+        .accessibilityValue(excerpt)
         .accessibilityIdentifier("archive_restore_\(quote.id.uuidString)")
 
         if quote.isDeleted {
@@ -166,6 +206,8 @@ struct ArchiveView: View {
                     .frame(minHeight: 44)
             }
             .tint(self.palette.error)
+            .accessibilityValue(excerpt)
+            .accessibilityHint("Asks for confirmation before permanently erasing the quote.")
             .accessibilityIdentifier("archive_erase_\(quote.id.uuidString)")
         }
     }

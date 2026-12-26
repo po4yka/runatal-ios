@@ -24,7 +24,7 @@ actor SystemDailyReminderClient: DailyReminderClient {
     }
 
     func requestPermission() async throws -> Bool {
-        try await self.center.requestAuthorization(options: [.alert, .sound, .badge])
+        try await self.center.requestAuthorization(options: [.alert, .sound])
     }
 
     func isAuthorized() async -> Bool {

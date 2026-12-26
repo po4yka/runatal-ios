@@ -163,6 +163,7 @@ final class TestQuoteRepository: QuoteRepository, @unchecked Sendable {
     private(set) var seedCallCount = 0
     private(set) var quoteOfTheDayScripts: [RunicScript] = []
     private(set) var randomQuoteScripts: [RunicScript] = []
+    private(set) var quoteByIDCallCount = 0
     private(set) var allQuotesCallCount = 0
     private(set) var archivedQuotesCallCount = 0
     private(set) var createdQuotes: [QuoteRecord] = []
@@ -223,7 +224,8 @@ final class TestQuoteRepository: QuoteRepository, @unchecked Sendable {
             throw quoteError
         }
         return self.lock.withLock {
-            self.quoteByID[id]
+            self.quoteByIDCallCount += 1
+            return self.quoteByID[id]
         }
     }
 
@@ -278,6 +280,7 @@ final class TestQuoteRepository: QuoteRepository, @unchecked Sendable {
     // swiftlint:disable:next function_parameter_count
     func updateQuote(
         id: UUID,
+        original: QuoteRecord? = nil,
         textLatin: String,
         author: String,
         source: String?,
@@ -396,7 +399,8 @@ final class TestQuoteRepository: QuoteRepository, @unchecked Sendable {
         }
     }
 
-    func eraseQuote(id: UUID) throws {
+    func eraseQuote(_ confirmed: QuoteRecord) throws {
+        let id = confirmed.id
         if let eraseError {
             throw eraseError
         }

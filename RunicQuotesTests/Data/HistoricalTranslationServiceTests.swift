@@ -132,3 +132,21 @@ struct HistoricalTranslationServiceTests {
         #expect(result.tokenBreakdown.contains { $0.sourceToken.lowercased() == "old ways" })
     }
 }
+
+extension HistoricalTranslationServiceTests {
+    @Test
+    func unsupportedLettersDifferFromMissingVocabulary() {
+        for (word, letter) in [("café", "é"), ("Éowyn", "É"), ("волк", "в")] {
+            let result = self.service.translate(text: word, script: .younger, fidelity: .strict)
+            #expect(result.inputLanguage == .unsupported)
+            #expect(result.userFacingWarnings.contains { $0.contains(letter) })
+            #expect(!result.isAvailable)
+        }
+        for word in ["wolf’s", "wolf's", "wolfʼs", "xyzzy"] {
+            let result = self.service.translate(text: word, script: .younger, fidelity: .strict)
+            #expect(result.inputLanguage == .english)
+        }
+        let unknown = self.service.translate(text: "xyzzy", script: .younger, fidelity: .strict)
+        #expect(!unknown.isAvailable && unknown.unresolvedTokens.contains("xyzzy"))
+    }
+}

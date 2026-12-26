@@ -18,8 +18,10 @@ final class SettingsViewModel: ObservableObject {
     struct State {
         var selectedScript: RunicScript = .elder
         var selectedFont: RunicFont = .noto
+        var selectedCollection: QuoteCollection = .all
         var widgetMode: WidgetMode = .daily
         var widgetStyle: WidgetStyle = .runeFirst
+        var widgetIncludesPersonal = false
         var widgetDecorativeGlyphsEnabled: Bool = true
         var selectedTheme: AppTheme = .obsidian
         var lastUsedPreset: ReadingPreset?
@@ -68,6 +70,7 @@ final class SettingsViewModel: ObservableObject {
             self.state.selectedFont == .noto &&
             self.state.widgetMode == .daily &&
             self.state.widgetStyle == .runeFirst &&
+            !self.state.widgetIncludesPersonal &&
             self.state.widgetDecorativeGlyphsEnabled &&
             self.state.selectedTheme == .obsidian
     }
@@ -114,6 +117,8 @@ final class SettingsViewModel: ObservableObject {
 
         self.savePreferences([.font(font)])
     }
+
+    func updateWidgetIncludesPersonal(_ enabled: Bool) { self.savePreferences([.widgetIncludesPersonal(enabled)]) }
 
     /// Update widget mode
     func updateWidgetMode(_ mode: WidgetMode) {
@@ -170,8 +175,10 @@ final class SettingsViewModel: ObservableObject {
         self.state = State(
             selectedScript: preferences.selectedScript,
             selectedFont: preferences.selectedFont,
+            selectedCollection: preferences.selectedCollection,
             widgetMode: preferences.widgetMode,
             widgetStyle: preferences.widgetStyle,
+            widgetIncludesPersonal: preferences.widgetIncludesPersonal,
             widgetDecorativeGlyphsEnabled: preferences.widgetDecorativeGlyphsEnabled,
             selectedTheme: preferences.selectedTheme,
             lastUsedPreset: preferences.lastUsedPreset,

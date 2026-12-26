@@ -12,8 +12,16 @@ struct RuneReferenceView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.runicTheme) private var runicTheme
     @ScaledMetric(relativeTo: .footnote) private var cellWidth: CGFloat = 77
-    @State private var selectedScript: RunicScript = .elder
+    @State private var selectedScript: RunicScript
+    @Environment(\.userPreferencesRepository) private var preferences
+    @State private var needsDefault: Bool
+    @State private var settingsError: String?
     @State private var searchText = ""
+
+    init(initialScript: RunicScript? = nil) {
+        self._needsDefault = State(initialValue: initialScript == nil)
+        self._selectedScript = State(initialValue: initialScript ?? .elder)
+    }
 
     private var palette: AppThemePalette {
         .themed(self.runicTheme, for: self.colorScheme)
@@ -23,6 +31,7 @@ struct RuneReferenceView: View {
         let catalog = RuneInfo.runes(for: self.selectedScript)
         let query = self.searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return catalog }
+        if let match = RuneInfo.exactGlyph(query, script: self.selectedScript) { return [match] }
         if let number = Int(query), number > 0 {
             if self.selectedScript == .cirth {
                 let graph = CirthGraph.erebor.first { $0.number == number }
@@ -56,7 +65,7 @@ struct RuneReferenceView: View {
                     .foregroundStyle(self.palette.textPrimary)
                     .accessibilityAddTraits(.isHeader)
                 if self.typeSize.isAccessibilitySize {
-                    ReadingSearchField(text: self.$searchText, prompt: "Name, number or glyph")
+                    ReadingSearchField(text: self.$searchText, prompt: "Name, number or glyph", palette: self.palette)
                 }
                 self.catalogHeader
                 if self.filteredRunes.isEmpty {
@@ -65,7 +74,13 @@ struct RuneReferenceView: View {
                     } description: {
                         Text("Search by number, name, glyph, code point, sound or meaning.")
                     } actions: {
-                        Button("Clear search") { self.searchText = "" }
+                        Button {
+                            self.searchText = ""
+                        } label: {
+                            Text("Clear search")
+                                .frame(minHeight: 44)
+                                .contentShape(Rectangle())
+                        }
                     }
                 } else {
                     self.runeGrid
@@ -76,6 +91,14 @@ struct RuneReferenceView: View {
             .frame(maxWidth: 680, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
+        .task {
+            guard self.needsDefault else { return }
+            do {
+                self.selectedScript = try self.preferences.snapshot().selectedScript
+                self.needsDefault = false
+            } catch { self.settingsError = error.localizedDescription }
+        }
+        .alert("Script settings", item: self.$settingsError) { _ in Button("OK", role: .cancel) {} } message: { Text($0) }
         .scrollDismissesKeyboard(.interactively)
         .background(self.palette.background.ignoresSafeArea())
         .tint(self.palette.accent)
@@ -102,7 +125,13 @@ struct RuneReferenceView: View {
     }
 
     private var scriptMenu: some View {
-        ScriptMenu(selectedScript: self.$selectedScript, identifier: "rune_script_selector")
+        ScriptMenu(selectedScript: self.$selectedScript, identifier: "rune_script_selector") {
+            do {
+                try self.preferences.apply([.script(self.selectedScript)])
+            } catch {
+                self.settingsError = error.localizedDescription
+            }
+        }
     }
 
     private var subtitle: some View {
@@ -143,7 +172,11 @@ struct RuneReferenceView: View {
         .contentShape(Rectangle())
         .overlay(alignment: .top) { self.palette.separator.frame(height: 1) }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(rune.name), \(rune.meaning), sound \(rune.sound)")
+        .accessibilityLabel(
+            rune.script == .cirth
+                ? "\(rune.name), sound \(rune.sound)"
+                : "\(rune.name), \(rune.meaning), sound \(rune.sound)",
+        )
     }
 }
 

@@ -5,14 +5,8 @@
 //  Created by Claude on 12.03.26.
 //
 
+import Accessibility
 import SwiftUI
-
-extension RuneInfo {
-    var codePointLabel: String {
-        guard let scalar = glyph.unicodeScalars.first else { return "" }
-        return "U+" + String(scalar.value, radix: 16, uppercase: true)
-    }
-}
 
 struct RuneDetailView: View {
     @State private var rune: RuneInfo
@@ -32,7 +26,10 @@ struct RuneDetailView: View {
     }
 
     private var catalog: [RuneInfo] {
-        RuneInfo.runes(for: self.rune.script)
+        if self.rune.script == .younger, !RuneInfo.youngerFuthark.contains(where: { $0.glyph == self.rune.glyph }) {
+            return RuneInfo.shortTwig
+        }
+        return RuneInfo.runes(for: self.rune.script)
     }
 
     private var index: Int {
@@ -59,7 +56,7 @@ struct RuneDetailView: View {
                 self.navigation
                 self.sources
                 if let reflection = self.rune.modernReflection {
-                    DisclosureGroup("Modern reflection") {
+                    DisclosureGroup {
                         VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
                             Text(reflection)
                             Text("A contemporary prompt by Runatal.")
@@ -68,6 +65,10 @@ struct RuneDetailView: View {
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.top, DesignTokens.Spacing.xs)
+                    } label: {
+                        Text("Modern reflection")
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .contentShape(Rectangle())
                     }
                 }
             }
@@ -77,6 +78,9 @@ struct RuneDetailView: View {
             .frame(maxWidth: .infinity)
         }
         .id(self.rune.id)
+        .onChange(of: self.rune.id) {
+            AccessibilityNotification.Announcement("\(self.rune.name), sound \(self.rune.sound)").post()
+        }
         .foregroundStyle(self.palette.textPrimary)
         .background(self.palette.background.ignoresSafeArea())
         .tint(self.palette.accent)
@@ -154,45 +158,59 @@ struct RuneDetailView: View {
     }
 
     private var sources: some View {
-        DisclosureGroup("Sources") {
+        DisclosureGroup {
             ForEach(self.rune.referenceSources) { source in
                 if let url = URL(string: source.url) {
-                    Link(source.title, destination: url)
-                        .font(.callout)
-                        .foregroundStyle(self.palette.accent)
-                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    Link(destination: url) {
+                        Text(source.title)
+                            .font(.callout)
+                            .foregroundStyle(self.palette.accent)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
                 }
             }
+        } label: {
+            Text("Sources")
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
         }
         .accessibilityIdentifier("rune_detail_sources")
     }
 
     private var navigation: some View {
-        HStack(spacing: DesignTokens.Spacing.md) {
+        let layout = self.dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: DesignTokens.Spacing.sm))
+            : AnyLayout(HStackLayout(spacing: DesignTokens.Spacing.md))
+        return layout {
             Button {
                 self.rune = self.catalog[(self.index + self.catalog.count - 1) % self.catalog.count]
             } label: {
                 HStack(spacing: DesignTokens.Spacing.xs) {
-                    Image(systemName: "chevron.left")
-                    if !self.dynamicTypeSize.isAccessibilitySize {
-                        Text("Previous")
-                    }
+                    Image(systemName: "chevron.backward")
+                    Text("Previous")
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
             }
             .accessibilityLabel("Previous")
             .accessibilityIdentifier("rune_previous")
-            Spacer(minLength: 0)
+            if !self.dynamicTypeSize.isAccessibilitySize {
+                Spacer(minLength: 0)
+            }
             Button {
                 self.rune = self.catalog[(self.index + 1) % self.catalog.count]
             } label: {
                 HStack(spacing: DesignTokens.Spacing.xs) {
-                    if !self.dynamicTypeSize.isAccessibilitySize {
-                        Text("Next")
-                    }
-                    Image(systemName: "chevron.right")
+                    Text("Next")
+                        .fixedSize(horizontal: false, vertical: true)
+                    Image(systemName: "chevron.forward")
                 }
                 .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
             }
             .accessibilityLabel("Next")
             .accessibilityIdentifier("rune_next")

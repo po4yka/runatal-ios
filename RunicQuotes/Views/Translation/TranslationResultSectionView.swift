@@ -5,6 +5,7 @@
 //  Created by Claude on 13.03.26.
 //
 
+import Accessibility
 import SwiftUI
 #if canImport(UIKit)
     import UIKit
@@ -20,7 +21,9 @@ struct TranslationResultSectionView: View {
     let transliterateAction: () -> Void
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @State private var copied = false
+    @State private var copyConfirmation: UUID?
+
+    private var copied: Bool { self.copyConfirmation != nil }
 
     var body: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
@@ -40,20 +43,29 @@ struct TranslationResultSectionView: View {
             self.evidence
             self.guidance
             if self.state.resolutionStatus == .unavailable {
-                Button("Transliterate instead", action: self.transliterateAction)
-                    .frame(minHeight: 44)
-                    .accessibilityIdentifier("translation_try_transliteration")
+                Button(action: self.transliterateAction) {
+                    Text("Transliterate instead")
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityIdentifier("translation_try_transliteration")
             } else if !self.state.outputText.isEmpty {
                 self.actions
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .onChange(of: self.state.outputText) { self.copied = false }
-        .task(id: self.copied) {
+        .onChange(of: self.state.errorMessage ?? self.state.successMessage) { _, message in
+            if let message {
+                AccessibilityNotification.Announcement(message).post()
+            }
+        }
+        .onChange(of: self.state.outputText) { self.copyConfirmation = nil }
+        .task(id: self.copyConfirmation) {
             guard self.copied else { return }
             try? await Task.sleep(for: .seconds(2))
             guard !Task.isCancelled else { return }
-            self.copied = false
+            self.copyConfirmation = nil
         }
     }
 
@@ -64,6 +76,7 @@ struct TranslationResultSectionView: View {
                 .foregroundStyle(self.palette.runeText)
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
+                .accessibilityLabel(RuneInfo.spokenReading(self.state.outputText, script: self.state.selectedScript))
                 .accessibilityIdentifier("translation_output_text")
             if let normalized = self.state.normalizedForm {
                 Text(normalized)
@@ -90,14 +103,11 @@ struct TranslationResultSectionView: View {
                 }
                 if !self.state.provenance.isEmpty {
                     Button(action: self.openSourcesAction) {
-                        HStack(spacing: DesignTokens.Spacing.xxs) {
-                            Text("Sources")
-                            Image(systemName: "chevron.right")
-                                .font(.caption)
-                        }
-                        .font(.subheadline.weight(.medium))
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
+                        Label("Sources", systemImage: "books.vertical")
+                            .font(.subheadline.weight(.medium))
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
                     }
                     .accessibilityIdentifier("translation_sources_button")
                 }
@@ -116,7 +126,13 @@ struct TranslationResultSectionView: View {
             if self.state.selectedScript == .cirth {
                 Text("Cirth is a fictional script. Copied runes use private-use characters and need a compatible font.")
             }
-            ForEach(self.state.userFacingWarnings, id: \.self) { warning in
+            if self.state.hasUnverifiedGrammar {
+                Text("Sources support individual words. The grammar of this phrase is unverified.")
+            }
+            if !self.state.unresolvedTokens.isEmpty {
+                Text("Unresolved words: \(self.state.unresolvedTokens.joined(separator: ", "))")
+            }
+            ForEach(self.state.userFacingWarnings.enumerated(), id: \.offset) { _, warning in
                 Text(warning)
             }
             if self.state.userFacingWarnings.isEmpty {
@@ -135,6 +151,8 @@ struct TranslationResultSectionView: View {
     }
 
     private var actions: some View {
+        let accessible = self.dynamicTypeSize.isAccessibilitySize
+        let shape = RoundedRectangle(cornerRadius: accessible ? DesignTokens.CornerRadius.md : 24, style: .continuous)
         let layout = self.dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: DesignTokens.Spacing.xs))
             : AnyLayout(HStackLayout(spacing: DesignTokens.Spacing.sm))
@@ -143,21 +161,24 @@ struct TranslationResultSectionView: View {
                 Button(action: self.copyOutput) {
                     Label(self.copied ? "Copied" : "Copy", systemImage: self.copied ? "checkmark" : "doc.on.doc")
                         .foregroundStyle(self.palette.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
                         .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                 }
                 .accessibilityIdentifier("translation_copy_button")
                 if !self.dynamicTypeSize.isAccessibilitySize {
                     Spacer(minLength: 0)
                 }
                 Button(action: self.saveAction) {
-                    Label(self.state.didSave ? "Saved" : "Save", systemImage: self.state.didSave ? "bookmark.fill" : "bookmark")
+                    Label(self.state.didSave ? "In Library" : "Add to Library", systemImage: self.state.didSave ? "checkmark" : "plus")
                         .font(.body.weight(.semibold))
+                        .fixedSize(horizontal: false, vertical: true)
                         .foregroundStyle(self.palette.background)
                         .padding(.horizontal, DesignTokens.Spacing.sm)
-                        .frame(minHeight: 44)
-                        .padding(.vertical, DesignTokens.Spacing.xxs)
-                        .background(self.palette.accent, in: Capsule())
-                        .contentShape(Capsule())
+                        .frame(maxWidth: accessible ? .infinity : nil, minHeight: 44)
+                        .padding(.vertical, accessible ? DesignTokens.Spacing.sm : DesignTokens.Spacing.xxs)
+                        .background(self.palette.accent, in: shape)
+                        .contentShape(shape)
                 }
                 .buttonStyle(.plain)
                 .disabled(!self.state.canSave || self.state.didSave)
@@ -179,6 +200,7 @@ struct TranslationResultSectionView: View {
             NSPasteboard.general.setString(self.state.outputText, forType: .string)
         #endif
         Haptics.trigger(.saveOrShare)
-        self.copied = true
+        self.copyConfirmation = UUID()
+        AccessibilityNotification.Announcement("Copied").post()
     }
 }

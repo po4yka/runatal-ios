@@ -69,7 +69,7 @@ struct SearchView: View {
                 .listRowBackground(Color.clear)
 
             if self.typeSize.isAccessibilitySize {
-                ReadingSearchField(text: self.$searchCoordinator.query, prompt: "Passage or author")
+                ReadingSearchField(text: self.$searchCoordinator.query, prompt: "Passage or author", palette: self.palette)
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
             }
@@ -167,7 +167,10 @@ struct SearchView: View {
             Picker("Collection", selection: Binding(
                 get: { self.viewModel.state.selectedCollection ?? .all },
                 set: { collection in
-                    self.viewModel.updateSelectedCollection(collection == .all ? nil : collection)
+                    let selection = collection == .all ? nil : collection
+                    guard selection != self.viewModel.state.selectedCollection else { return }
+                    self.viewModel.updateSelectedCollection(selection)
+                    guard selection != nil else { return }
                     FeatureDiscoveryEvents.searchSelectedCollectionFilter.sendDonation()
                     SearchCollectionFilterTip().invalidate(reason: .actionPerformed)
                 },
@@ -211,6 +214,8 @@ struct SearchView: View {
                 savedOnly: self.savedOnly,
                 searchText: self.viewModel.state.searchText.trimmingCharacters(in: .whitespacesAndNewlines),
                 emptyMessage: "No quotes in the library",
+                createQuote: { self.creatingQuote = true },
+                includeUnsaved: { self.savedOnly = false },
                 resetFilters: {
                     self.savedOnly = false
                     self.searchCoordinator.clear()

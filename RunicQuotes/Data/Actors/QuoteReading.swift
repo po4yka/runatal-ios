@@ -8,7 +8,8 @@
 import Foundation
 
 protocol QuoteReading: Sendable {
-    func allQuotes() async throws -> [QuoteRecord]
+    func quote(id: UUID) async throws -> QuoteRecord?
+    func readingQuote(in collection: QuoteCollection, mode: WidgetMode, date: Date, avoiding currentID: UUID?) async throws -> QuoteRecord?
     func moveQuote(id: UUID, to collection: QuoteCollection) async throws -> QuoteRecord
 
     func hideQuote(id: UUID) async throws -> QuoteRecord
@@ -23,7 +24,7 @@ extension QuoteProvider: QuoteReading {}
 extension TranslationProvider: QuoteTranslationReading {}
 
 protocol ReadingLibraryProviding: Sendable {
-    func readingLibraryQuotes() async throws -> [QuoteRecord]
+    func previewQuote(in collection: QuoteCollection, includesPersonal: Bool) async throws -> QuoteRecord?
 }
 
 protocol ReadingTranslationsProviding: Sendable {

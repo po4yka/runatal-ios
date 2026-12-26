@@ -19,6 +19,9 @@ struct CreateEditQuoteUiState {
     var source: String = ""
     var collection: QuoteCollection = .motivation
     var runicPreview: String = ""
+    var previewScript: RunicScript = .elder
+    var showsSavedReading = false
+    var hasConflict = false
     var transliterationWarnings: [String] = []
     var isSaving: Bool = false
     var errorMessage: String?
@@ -32,17 +35,22 @@ enum CreateEditMode {
     case create
     case edit(QuoteRecord)
 
+    var isAdaptation: Bool {
+        if case .edit(let quote) = self { return quote.builtInID != nil }
+        return false
+    }
+
     var navigationTitle: String {
         switch self {
         case .create: "New Quote"
-        case .edit: "Edit Quote"
+        case .edit(let quote): quote.builtInID == nil ? "Edit Quote" : "Version"
         }
     }
 
     var saveButtonTitle: String {
         switch self {
         case .create: "Save"
-        case .edit: "Done"
+        case .edit(let quote): quote.builtInID == nil ? "Done" : "Save copy"
         }
     }
 }
@@ -82,7 +90,7 @@ final class CreateEditQuoteViewModel: ObservableObject {
 
         if case .edit(let record) = mode {
             self.state.quoteText = record.textLatin
-            self.state.author = record.author
+            self.state.author = mode.isAdaptation ? "" : record.author
             self.state.source = record.source ?? ""
             self.state.collection = record.collection
             self.updateRunicPreview()
@@ -93,10 +101,8 @@ final class CreateEditQuoteViewModel: ObservableObject {
 
     func updateQuoteText(_ text: String) {
         self.state.quoteText = text
-        if text.count > AppConstants.maxQuoteLength {
-            self.validation.quoteTextError = QuoteInputError.textTooLong.localizedDescription
-        } else if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            self.validation.quoteTextError = nil
+        if self.validation.quoteTextError != nil || text.count > AppConstants.maxQuoteLength {
+            self.validation.quoteTextError = self.quoteTextError
         }
         self.updateRunicPreview()
     }
@@ -119,20 +125,20 @@ final class CreateEditQuoteViewModel: ObservableObject {
 
     // MARK: - Validation
 
+    private var quoteTextError: String? {
+        if self.state.quoteText.count > AppConstants.maxQuoteLength {
+            return QuoteInputError.textTooLong.localizedDescription
+        }
+        return self.state.quoteText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Quote text is required" : nil
+    }
+
     func validate() -> Bool {
         var newValidation = QuoteFormValidation()
-
-        if self.state.quoteText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            newValidation.quoteTextError = "Quote text is required"
-        }
-
-        if self.state.quoteText.count > AppConstants.maxQuoteLength {
-            newValidation.quoteTextError = QuoteInputError.textTooLong.localizedDescription
-        }
+        newValidation.quoteTextError = self.quoteTextError
         if self.state.collection == .all {
             newValidation.collectionError = QuoteInputError.invalidCollection.localizedDescription
         }
-        if self.state.author.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        if !self.mode.isAdaptation, self.state.author.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             newValidation.authorError = "Author name is required"
         }
 
@@ -142,11 +148,17 @@ final class CreateEditQuoteViewModel: ObservableObject {
 
     // MARK: - Save
 
-    func save() {
+    var replacesReading: Bool {
+        guard case .edit(let old) = self.mode, old.builtInID == nil,
+              old.savedScript != nil || old.storedTranslationMetadataData != nil else { return false }
+        return old.textLatin != self.state.quoteText.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    func save(asCopy: Bool = false) {
+        self.state.errorMessage = nil
         guard self.validate() else { return }
 
         self.state.isSaving = true
-        self.state.errorMessage = nil
 
         let trimmedText = self.state.quoteText.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedAuthor = self.state.author.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -154,36 +166,32 @@ final class CreateEditQuoteViewModel: ObservableObject {
         let source: String? = trimmedSource.isEmpty ? nil : trimmedSource
 
         do {
-            switch self.mode {
-            case .create:
+            if case .edit(let existing) = self.mode, existing.builtInID == nil, !asCopy {
+                let record = try self.quoteRepository.updateQuote(
+                    id: existing.id, original: existing, textLatin: trimmedText, author: trimmedAuthor,
+                    source: source, collection: self.state.collection, storedRunic: nil,
+                )
+                self.state.savedQuoteID = record.id
+            } else {
+                let attribution = self.attribution(author: trimmedAuthor, source: source)
                 let record = try quoteRepository.createQuote(
                     textLatin: trimmedText,
-                    author: trimmedAuthor,
-                    source: source,
+                    author: attribution.author,
+                    source: attribution.source,
                     collection: self.state.collection,
                     storedRunic: self.makeStoredRunicBundle(for: trimmedText),
                     translations: [],
                 )
                 self.state.savedQuoteID = record.id
-                self.logger.info("Quote created: \(record.id)")
-
-            case .edit(let existing):
-                let record = try self.quoteRepository.updateQuote(
-                    id: existing.id,
-                    textLatin: trimmedText,
-                    author: trimmedAuthor,
-                    source: source,
-                    collection: self.state.collection,
-                    storedRunic: self.makeStoredRunicBundle(for: trimmedText),
-                )
-                self.state.savedQuoteID = record.id
-                self.logger.info("Quote updated: \(existing.id)")
             }
 
             self.state.isSaving = false
             self.state.showSuccess = true
         } catch {
             self.state.isSaving = false
+            if let failure = error as? QuoteRepositoryError {
+                self.state.hasConflict = failure == .conflictingEdit || failure == .quoteNotFound
+            }
             self.state.errorMessage = error.localizedDescription
             self.logger.error("Save failed: \(error.localizedDescription)")
         }
@@ -208,14 +216,32 @@ final class CreateEditQuoteViewModel: ObservableObject {
 
     // MARK: - Private
 
+    private func attribution(author: String, source: String?) -> (author: String, source: String?) {
+        guard case .edit(let quote) = self.mode, quote.builtInID != nil else { return (author, source) }
+        let credit = author.isEmpty || author == quote.author ? "Personal adaptation" : "Adapted by \(author)"
+        let references = [source == quote.source ? nil : source, "Based on \(quote.author)", quote.source].compactMap { $0 }
+        return (credit, references.joined(separator: "\n"))
+    }
+
     private func updateRunicPreview() {
+        self.state.showsSavedReading = false
+        if case .edit(let quote) = self.mode {
+            let metadata = quote.storedTranslationMetadataData.flatMap { try? JSONDecoder().decode([TranslationResult].self, from: $0) }
+            self.state.previewScript = quote.savedScript ?? metadata?.first?.script ?? .elder
+        }
         let text = self.state.quoteText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, self.state.quoteText.count <= AppConstants.maxQuoteLength else {
             self.state.runicPreview = ""
             self.state.transliterationWarnings = []
             return
         }
-        let result = RunicTransliterator.transliterate(text, to: .elder)
+        if case .edit(let quote) = self.mode, text == quote.textLatin, let stored = quote.runicText(for: self.state.previewScript) {
+            self.state.runicPreview = stored
+            self.state.showsSavedReading = true
+            self.state.transliterationWarnings = []
+            return
+        }
+        let result = RunicTransliterator.transliterate(text, to: self.state.previewScript)
         self.state.runicPreview = result.glyphOutput
         self.state.transliterationWarnings = result.warnings
     }

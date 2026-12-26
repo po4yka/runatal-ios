@@ -23,6 +23,8 @@ final class TipKitUITests: RunicQuotesUITestCase {
             self.findStaticText(in: app, text: "Read another passage", maxSwipes: 2).waitForExistence(timeout: 8),
             "Next-quote tip should appear on first run",
         )
+        app.tabBars.buttons["Studio"].tap()
+        self.assertTranslationScreenVisible(in: app)
     }
 
     func testShowAllTranslationTipAppears() {

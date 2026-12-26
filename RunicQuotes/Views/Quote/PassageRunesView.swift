@@ -20,7 +20,7 @@ struct PassageRunesView: View {
         NavigationStack {
             List {
                 Section(self.state.currentScript.displayName) {
-                    ForEach(self.runes) { rune in
+                    ForEach(self.runes, id: \.glyph) { rune in
                         NavigationLink {
                             RuneDetailView(rune: rune, showsSettings: false)
                         } label: {

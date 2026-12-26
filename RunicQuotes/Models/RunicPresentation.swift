@@ -66,6 +66,7 @@ enum RunicPresentationSource: String, Codable, CaseIterable, Identifiable, Senda
 struct ResolvedRunicPresentation: Codable, Hashable, Sendable {
     var warnings: [String] = []
     var isRenderable = true
+    var evidenceUnavailable = false
     var savedArtifact: TranslationResult?
     var currentTranslation: TranslationResult?
     let text: String
@@ -80,6 +81,7 @@ struct RunicPresentationInput: Equatable, Sendable {
     let script: RunicScript
     let cirthEncoding: String?
     let savedMetadata: Data?
+    private(set) var explicitTransliteration = false
 
     init(quote: QuoteRecord, script: RunicScript) {
         self.textLatin = quote.textLatin
@@ -87,6 +89,7 @@ struct RunicPresentationInput: Equatable, Sendable {
         self.script = script
         self.cirthEncoding = quote.cirthEncodingRaw
         self.savedMetadata = quote.storedTranslationMetadataData
+        self.explicitTransliteration = quote.savedAsTransliteration && quote.savedScript == script
     }
 
     init(textLatin: String, storedText: String?, script: RunicScript, cirthEncoding: String?, savedMetadata: Data?) {
@@ -124,6 +127,12 @@ enum RunicPresentationResolver {
             )
         }
         let generated = RunicTransliterator.transliterate(input.textLatin, to: input.script)
+        if input.explicitTransliteration, !stored.isEmpty {
+            return ResolvedRunicPresentation(
+                warnings: generated.glyphOutput == stored ? generated.warnings : [],
+                text: stored, source: .storedTransliteration, evidenceTier: nil, primarySourceLabel: nil,
+            )
+        }
         if !stored.isEmpty, self.hasPreservedAssessment(input) || stored != generated.glyphOutput {
             let warnings = ["The original assessment of this saved output is unavailable."]
                 + (stored == generated.glyphOutput ? generated.warnings : [])

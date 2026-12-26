@@ -55,7 +55,7 @@ struct QuotePackInstallerTests {
         #expect(try installer.install(packID: "prose-edda") == 0)
         #expect(try Set(repository.allQuotes().map(\.id)) == Set(original.map(\.id)))
         let erased = try #require(original.first)
-        try repository.eraseQuote(id: erased.id)
+        try repository.eraseQuote(repository.softDeleteQuote(id: erased.id))
         #expect(try installer.install(packID: "prose-edda") == 0)
         #expect(try repository.quote(id: erased.id) == nil)
         #expect(try repository.allQuotes().count == 19)
@@ -82,10 +82,10 @@ struct QuotePackInstallerTests {
         try context.save()
         let repository = SwiftDataQuoteRepository(modelContext: context)
         try repository.seedIfNeeded()
-        #expect(try repository.allQuotes().count == 52)
+        #expect(try repository.allQuotes().count == 49)
         try repository.seedIfNeeded()
-        #expect(try repository.allQuotes().count == 52)
-        #expect(try repository.allQuotes().filter { $0.collection == .stoic }.count == 48)
+        #expect(try repository.allQuotes().count == 49)
+        #expect(try repository.allQuotes().filter { $0.collection == .stoic }.count == 45)
     }
 
     @Test
@@ -93,5 +93,43 @@ struct QuotePackInstallerTests {
         let context = try TestSupport.makeModelContext()
         #expect(throws: QuoteRepositoryError.self) { try QuotePackInstaller(modelContext: context).install(packID: "unknown") }
         #expect(try ModelContext(context.container).fetchCount(FetchDescriptor<Quote>()) == 0)
+    }
+}
+
+extension QuotePackInstallerTests {
+    @Test
+    func everyPackSharesCatalogIdentitiesButKeepsPersonalCopies() throws {
+        let context = try TestSupport.makeModelContext()
+        let repository = try TestSupport.makeSeededRepository(in: context)
+        let installer = QuotePackInstaller(modelContext: context)
+        let base = try #require(try repository.allQuotes().first { $0.builtInID == "builtin-0008" })
+        let personal = try repository.createQuote(textLatin: base.textLatin, author: base.author, source: nil, collection: .stoic)
+        _ = try repository.hideQuote(id: base.id)
+        for pack in try QuotePack.loadCatalog() { try installer.install(packID: pack.id) }
+        let records = try repository.allQuotes()
+        #expect(records.count == 188)
+        #expect(records.filter { $0.textLatin == base.textLatin }.map(\.id) == [personal.id])
+        let receipts = try ModelContext(context.container).fetch(FetchDescriptor<QuoteSeedReceipt>())
+        #expect(receipts.filter { $0.quoteID == base.id }.count == 2)
+        let deleted = try repository.softDeleteQuote(id: base.id)
+        try repository.eraseQuote(deleted)
+        try repository.seedIfNeeded()
+        #expect(try repository.allQuotes().filter { $0.textLatin == base.textLatin }.map(\.id) == [personal.id])
+    }
+
+    @Test
+    func existingPackBookmarkAndLinkResolveToTheSharedPassage() throws {
+        let context = try TestSupport.makeModelContext()
+        let installer = QuotePackInstaller(modelContext: context)
+        try installer.install(packID: "havamal")
+        let repository = SwiftDataQuoteRepository(modelContext: context)
+        let old = try #require(try repository.allQuotes().first { $0.builtInID?.hasSuffix("stanza-007") == true })
+        let settings = SwiftDataUserPreferencesRepository(modelContext: context)
+        try settings.apply([.toggleSavedQuote(old.id)])
+        try repository.seedIfNeeded()
+        let shared = try #require(try repository.quote(id: old.id))
+        #expect(shared.builtInID == "builtin-0008")
+        #expect(try settings.snapshot().savedQuoteIDs == [shared.id])
+        #expect(try repository.allQuotes().filter { $0.textLatin == old.textLatin }.count == 1)
     }
 }

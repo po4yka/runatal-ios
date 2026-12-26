@@ -12,9 +12,21 @@ import SwiftData
 enum QuoteQueries {
     static func descriptor() -> FetchDescriptor<Quote> {
         FetchDescriptor<Quote>(
-            predicate: #Predicate { !$0.isHidden && !$0.isSoftDeleted },
+            predicate: #Predicate { !$0.isSoftDeleted && !$0.isHidden && $0.catalogAlias == nil },
             sortBy: [SortDescriptor(\.createdAt)],
         )
+    }
+
+    static func descriptor(in collection: QuoteCollection, includesPersonal: Bool) -> FetchDescriptor<Quote> {
+        let all = collection == .all
+        let raw = collection.rawValue
+        let fallback = QuoteCollection.motivation.rawValue
+        var descriptor = self.descriptor()
+        descriptor.predicate = #Predicate<Quote> {
+            !$0.isHidden && !$0.isSoftDeleted && $0.catalogAlias == nil && (includesPersonal || !$0.isUserGenerated)
+                && (all || ($0.collectionRaw ?? fallback) == raw)
+        }
+        return descriptor
     }
 
     static func visible(in context: ModelContext) throws -> [Quote] {

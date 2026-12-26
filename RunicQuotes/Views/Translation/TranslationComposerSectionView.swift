@@ -16,10 +16,12 @@ struct TranslationComposerSectionView: View {
     let youngerVariantBinding: Binding<YoungerFutharkVariant>
     let inputBinding: Binding<String>
     let scriptBinding: Binding<RunicScript>
+    let makeDefault: () -> Void
     let isInputFocused: FocusState<Bool>.Binding
     let clearAction: () -> Void
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
     @ScaledMetric(relativeTo: .title2) private var editorHeight: CGFloat = 84
 
     var body: some View {
@@ -63,6 +65,12 @@ struct TranslationComposerSectionView: View {
                             selected ? self.palette.background : .clear,
                             in: RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.sm),
                         )
+                        .overlay {
+                            if selected, self.differentiateWithoutColor {
+                                RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.sm)
+                                    .strokeBorder(self.palette.textPrimary, lineWidth: 2)
+                            }
+                        }
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -91,10 +99,17 @@ struct TranslationComposerSectionView: View {
                 if !self.dynamicTypeSize.isAccessibilitySize {
                     Spacer(minLength: 0)
                 }
-                Text("\(self.state.inputText.count) / \(AppConstants.maxTranslationInputLength)")
-                    .monospacedDigit()
-                    .foregroundStyle(self.state.inputText.count > AppConstants.maxTranslationInputLength ? self.palette.error : self.palette.textSecondary)
-                    .accessibilityLabel("\(self.state.remainingCharacters) characters left")
+                let excess = self.state.inputText.count - AppConstants.maxTranslationInputLength
+                if excess > 0 {
+                    Text("\(excess) over limit")
+                        .monospacedDigit()
+                        .foregroundStyle(self.palette.error)
+                        .accessibilityLabel("\(excess) characters over the limit")
+                } else {
+                    Text("\(self.state.inputText.count) / \(AppConstants.maxTranslationInputLength)")
+                        .monospacedDigit()
+                        .accessibilityLabel("\(self.state.remainingCharacters) characters left")
+                }
                 if !self.state.inputText.isEmpty {
                     Button(action: self.clearAction) {
                         Label("Clear", systemImage: "xmark.circle")
@@ -130,6 +145,7 @@ struct TranslationComposerSectionView: View {
             }
             .font(.system(.title2, design: .serif))
             .accessibilityLabel("Source text")
+            .accessibilityHint("Enter up to \(AppConstants.maxTranslationInputLength) characters.")
             .accessibilityIdentifier("translation_input_editor")
     }
 
@@ -177,7 +193,7 @@ struct TranslationComposerSectionView: View {
     }
 
     private var scriptMenu: some View {
-        ScriptMenu(selectedScript: self.scriptBinding, identifier: "translation_script_selector")
+        ScriptMenu(selectedScript: self.scriptBinding, identifier: "translation_script_selector", makeDefault: self.makeDefault)
     }
 
     @ViewBuilder
@@ -206,6 +222,7 @@ struct TranslationComposerSectionView: View {
                 }
                 .font(.subheadline.weight(.medium))
                 .frame(minHeight: 44)
+                .contentShape(Rectangle())
             }
             .accessibilityLabel(self.state.selectedScript == .younger ? "Fidelity and variant" : "Fidelity")
             .accessibilityValue(self.fidelityLabel)

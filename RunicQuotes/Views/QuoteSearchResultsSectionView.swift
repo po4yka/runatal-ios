@@ -5,6 +5,7 @@
 //  Created by Claude on 13.03.26.
 //
 
+import Accessibility
 import SwiftUI
 #if canImport(UIKit)
     import UIKit
@@ -45,7 +46,7 @@ struct QuoteSearchResultsSectionView: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(self.savedIDs == nil)
-                .accessibilityHint(quote.author)
+                .accessibilityValue("\(String(quote.textLatin.prefix(60))), \(String(quote.author.prefix(40)))")
                 .accessibilityIdentifier("library_bookmark_\(quote.id.uuidString)")
             }
             .padding(.vertical, DesignTokens.Spacing.sm)
@@ -62,8 +63,12 @@ struct QuoteSearchResultsSectionView: View {
                 UIPasteboard.general.string = text
             #elseif canImport(AppKit)
                 NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(text, forType: .string)
+                guard NSPasteboard.general.setString(text, forType: .string) else {
+                    AccessibilityNotification.Announcement("Couldn’t copy the quote").post()
+                    return
+                }
             #endif
+            AccessibilityNotification.Announcement("Copied").post()
         }
         Button(saved ? "Remove from Saved" : "Save", systemImage: saved ? "bookmark.slash" : "bookmark") {
             self.toggleSaved(quote.id)

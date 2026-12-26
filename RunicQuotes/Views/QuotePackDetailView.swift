@@ -5,6 +5,7 @@
 //  Created by Claude on 12.03.26.
 //
 
+import Accessibility
 import SwiftData
 import SwiftUI
 
@@ -35,7 +36,8 @@ struct QuotePackDetailView: View {
                     .fixedSize(horizontal: false, vertical: true)
 
                 if let errorMessage {
-                    Text(errorMessage).foregroundStyle(self.palette.error)
+                    Label(errorMessage, systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(self.palette.error)
                 }
 
                 if self.installed == true {
@@ -44,6 +46,8 @@ struct QuotePackDetailView: View {
                     self.installContent
                 } else if self.errorMessage != nil {
                     Button("Try again", action: self.loadInstalledState)
+                        .buttonStyle(.bordered)
+                        .controlSize(.large)
                 } else {
                     ProgressView("Checking library")
                 }
@@ -57,12 +61,19 @@ struct QuotePackDetailView: View {
             .navigationBarTitleDisplayMode(.inline)
         #endif
             .onAppear(perform: self.loadInstalledState)
+            .onReceive(NotificationCenter.default.publisher(for: .preferencesDidChange).receive(on: RunLoop.main)) { _ in
+                self.loadInstalledState()
+            }
+            .onChange(of: self.errorMessage) { _, error in
+                if let error { AccessibilityNotification.Announcement(error).post() }
+            }
     }
 
     private var installContent: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
             Button(action: self.install) {
                 Label(self.pack.quoteCount == 1 ? "Install 1 quote" : "Install \(self.pack.quoteCount) quotes", systemImage: "plus")
+                    .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
@@ -91,11 +102,12 @@ struct QuotePackDetailView: View {
             if let addedCount {
                 Text(addedCount == 1 ? "Added 1 quote to your library." : "Added \(addedCount) quotes to your library.")
                 if addedCount < self.pack.quoteCount {
-                    Text("Previously removed quotes stay removed.").foregroundStyle(self.palette.textSecondary)
+                    Text("Passages already in your library appear only once. Removed passages stay removed.").foregroundStyle(self.palette.textSecondary)
                 }
             }
             NavigationLink(value: LibraryDestination.installedPack(self.pack)) {
                 Label("Explore Pack", systemImage: "book")
+                    .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
@@ -109,8 +121,10 @@ struct QuotePackDetailView: View {
     private func loadInstalledState() {
         do {
             self.installed = try self.preferences.snapshot().isPackInstalled(self.pack.id)
+            if self.installed == false { self.addedCount = nil }
             self.errorMessage = nil
         } catch {
+            self.installed = nil
             self.errorMessage = "Couldn’t check your library. \(error.localizedDescription)"
         }
     }
@@ -120,6 +134,7 @@ struct QuotePackDetailView: View {
             self.addedCount = try QuotePackInstaller(modelContext: self.modelContext).install(packID: self.pack.id)
             self.installed = true
             self.errorMessage = nil
+            AccessibilityNotification.Announcement("\(self.pack.title) installed").post()
         } catch {
             self.errorMessage = "Couldn’t install the pack. \(error.localizedDescription)"
         }

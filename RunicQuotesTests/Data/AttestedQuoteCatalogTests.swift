@@ -46,7 +46,7 @@ struct AttestedQuoteCatalogTests {
         let cached = try #require(try translations.latestTranslation(for: name.id, script: .elder))
         #expect(cached.evidenceTier == .attested)
         #expect(cached.glyphOutput == "ᚺᚨᚱᛃᚨ")
-        try repository.eraseQuote(id: name.id)
+        try repository.eraseQuote(repository.softDeleteQuote(id: name.id))
         try repository.seedIfNeeded()
         #expect(try repository.quote(id: name.id) == nil)
         #expect(try repository.allQuotes().count == 43)

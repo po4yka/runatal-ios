@@ -6,7 +6,6 @@
 //
 
 import Foundation
-import os
 import SwiftData
 
 // swiftlint:disable function_parameter_count
@@ -46,6 +45,7 @@ protocol QuoteRepository: Sendable {
     /// Update an existing quote by ID.
     func updateQuote(
         id: UUID,
+        original: QuoteRecord?,
         textLatin: String,
         author: String,
         source: String?,
@@ -65,7 +65,7 @@ protocol QuoteRepository: Sendable {
     func restoreQuote(id: UUID) throws -> QuoteRecord
 
     /// Permanently erase a quote and any cached translations.
-    func eraseQuote(id: UUID) throws
+    func eraseQuote(_ confirmed: QuoteRecord) throws
 
     /// Purge soft-deleted quotes older than the supplied date.
     func purgeDeletedQuotes(before cutoffDate: Date) throws -> Int
@@ -79,7 +79,6 @@ final class SwiftDataQuoteRepository: QuoteRepository {
     private let commit: Commit
     private let catalogLoader: @Sendable () throws -> [QuoteCatalogEntry]
     private let transliterator = RunicTransliterator.self
-    private let logger = Logger(subsystem: AppConstants.loggingSubsystem, category: "Repository")
 
     init(
         modelContext: ModelContext,
@@ -97,7 +96,12 @@ final class SwiftDataQuoteRepository: QuoteRepository {
         return context
     }
 
+    /// UI editors and the model actor use separate contexts. Serialize the read, check and commit.
+    private static let writeLock = NSLock()
+
     private func transaction<T>(_ body: (ModelContext) throws -> T) throws -> T {
+        Self.writeLock.lock()
+        defer { Self.writeLock.unlock() }
         let context = self.makeContext()
         do {
             let result = try body(context)
@@ -128,7 +132,6 @@ final class SwiftDataQuoteRepository: QuoteRepository {
             if legacyLibrary {
                 try self.adoptLegacyLibrary(quotes: quotes, in: context)
             }
-            try QuotePackInstaller.stageLegacyInstalls(in: context)
             let knownIDs = try Set(context.fetch(FetchDescriptor<QuoteSeedReceipt>()).map(\.seedID))
             for entry in catalog where !knownIDs.contains(entry.id) {
                 let quote = Quote(textLatin: entry.textLatin, author: entry.author, collection: entry.collection)
@@ -149,6 +152,7 @@ final class SwiftDataQuoteRepository: QuoteRepository {
                 LegacyCirthEncodingMigration.upgrade(quote)
             }
             try QuoteCatalogUpgrade.stage(entries: catalog, quotes: quotes, in: context)
+            try QuotePackInstaller.stageLegacyInstalls(in: context)
             for preference in preferences {
                 preference.catalogIdentityVersion = "v1"
             }
@@ -173,8 +177,6 @@ final class SwiftDataQuoteRepository: QuoteRepository {
             context.insert(QuoteSeedReceipt(seedID: entry.id, quoteID: match?.id))
         }
     }
-
-    // MARK: - Quote Retrieval
 
     func quoteOfTheDay(for script: RunicScript) throws -> QuoteRecord {
         let context = self.makeContext()
@@ -214,8 +216,6 @@ final class SwiftDataQuoteRepository: QuoteRepository {
         return try self.makeContext().fetch(descriptor).map(QuoteRecord.init(from:))
     }
 
-    // MARK: - Create / Update
-
     func createQuote(
         textLatin: String,
         author: String,
@@ -229,6 +229,8 @@ final class SwiftDataQuoteRepository: QuoteRepository {
             let quote = Quote(textLatin: textLatin, author: author, collection: collection, isUserGenerated: true)
             quote.source = source
             self.applyStoredRunic(to: quote, textLatin: textLatin, storedRunic: storedRunic)
+            quote.savedScriptRaw = storedRunic?.savedScript?.rawValue
+            quote.savedAsTransliteration = storedRunic?.savedScript != nil && translations.isEmpty
             context.insert(quote)
             try SwiftDataTranslationRepository.stage(results: translations, for: quote.id, sourceText: textLatin, in: context)
             let artifacts = translations.filter(\.isAvailable)
@@ -246,6 +248,7 @@ final class SwiftDataQuoteRepository: QuoteRepository {
 
     func updateQuote(
         id: UUID,
+        original: QuoteRecord? = nil,
         textLatin: String,
         author: String,
         source: String?,
@@ -255,19 +258,24 @@ final class SwiftDataQuoteRepository: QuoteRepository {
         try QuoteInputValidation.validate(text: textLatin, author: author, collection: collection)
         let record = try self.transaction { context in
             let quote = try self.requireQuote(id: id, in: context)
-            let textChanged = quote.textLatin != textLatin
+            guard !quote.isHidden, !quote.isSoftDeleted else { throw QuoteRepositoryError.conflictingEdit }
+            let draft = QuoteEdit(text: textLatin, author: author, source: source, collection: collection)
+            let change = try draft.merging(original: original, current: quote)
+            let textChanged = quote.textLatin != change.text
             if textChanged {
                 quote.translationBackfillSignature = nil
                 quote.translationBackfillSourceText = nil
                 try SwiftDataTranslationRepository.stageDeletion(for: id, in: context)
             }
-            quote.textLatin = textLatin
-            quote.author = author
-            quote.source = source
-            quote.collection = collection
+            quote.textLatin = change.text
+            quote.author = change.author
+            quote.source = change.source
+            quote.collection = change.collection
             if textChanged {
+                quote.savedScriptRaw = nil
+                quote.savedAsTransliteration = nil
                 quote.storedTranslationMetadataData = nil
-                self.applyStoredRunic(to: quote, textLatin: textLatin, storedRunic: storedRunic)
+                self.applyStoredRunic(to: quote, textLatin: change.text, storedRunic: storedRunic)
             }
             return QuoteRecord(from: quote)
         }
@@ -292,6 +300,7 @@ final class SwiftDataQuoteRepository: QuoteRepository {
             let quote = try self.requireQuote(id: id, in: context)
             quote.isHidden = true
             quote.isSoftDeleted = false
+            quote.deletionID = UUID()
             quote.deletedAt = nil
             return QuoteRecord(from: quote)
         }
@@ -304,6 +313,7 @@ final class SwiftDataQuoteRepository: QuoteRepository {
             let quote = try self.requireQuote(id: id, in: context)
             quote.isSoftDeleted = true
             quote.isHidden = false
+            quote.deletionID = UUID()
             quote.deletedAt = deletedAt
             return QuoteRecord(from: quote)
         }
@@ -312,10 +322,16 @@ final class SwiftDataQuoteRepository: QuoteRepository {
     }
 
     func restoreQuote(id: UUID) throws -> QuoteRecord {
+        try self.restoreQuote(id: id, original: nil)
+    }
+
+    func restoreQuote(id: UUID, original: QuoteRecord?) throws -> QuoteRecord {
         let record = try self.transaction { context in
             let quote = try self.requireQuote(id: id, in: context)
+            if let original, QuoteRecord(from: quote) != original { throw QuoteRepositoryError.conflictingEdit }
             quote.isHidden = false
             quote.isSoftDeleted = false
+            quote.deletionID = nil
             quote.deletedAt = nil
             return QuoteRecord(from: quote)
         }
@@ -323,9 +339,12 @@ final class SwiftDataQuoteRepository: QuoteRepository {
         return record
     }
 
-    func eraseQuote(id: UUID) throws {
+    func eraseQuote(_ confirmed: QuoteRecord) throws {
+        let id = confirmed.id
         try self.transaction { context in
-            try context.delete(self.requireQuote(id: id, in: context))
+            let quote = try self.requireQuote(id: id, in: context)
+            guard quote.isSoftDeleted, QuoteRecord(from: quote) == confirmed else { throw QuoteRepositoryError.conflictingEdit }
+            context.delete(quote)
             try SwiftDataTranslationRepository.stageDeletion(for: id, in: context)
             try self.pruneSavedQuotes([id], in: context)
             try self.markCatalogErased([id], in: context)
@@ -356,9 +375,16 @@ final class SwiftDataQuoteRepository: QuoteRepository {
         }
         return ids.count
     }
+}
 
-    private func markCatalogErased(_ ids: Set<UUID>, in context: ModelContext) throws {
+private extension SwiftDataQuoteRepository {
+    func markCatalogErased(_ ids: Set<UUID>, in context: ModelContext) throws {
         guard !ids.isEmpty else { return }
+        let aliases = try context.fetch(FetchDescriptor<Quote>(predicate: #Predicate { $0.catalogAlias != nil }))
+        for alias in aliases where alias.catalogAlias.map(ids.contains) == true {
+            try SwiftDataTranslationRepository.stageDeletion(for: alias.id, in: context)
+            context.delete(alias)
+        }
         for receipt in try context.fetch(FetchDescriptor<QuoteSeedReceipt>()) {
             if let id = receipt.quoteID, ids.contains(id) {
                 receipt.quoteID = nil
@@ -380,7 +406,9 @@ final class SwiftDataQuoteRepository: QuoteRepository {
     private func fetchQuote(id: UUID, in context: ModelContext) throws -> Quote? {
         var descriptor = FetchDescriptor<Quote>(predicate: #Predicate { $0.id == id })
         descriptor.fetchLimit = 1
-        return try context.fetch(descriptor).first
+        let row = try context.fetch(descriptor).first
+        guard let canonical = row?.catalogAlias else { return row }
+        return try context.fetch(FetchDescriptor<Quote>(predicate: #Predicate { $0.id == canonical })).first
     }
 
     private func requireQuote(id: UUID, in context: ModelContext) throws -> Quote {
@@ -396,6 +424,7 @@ enum QuoteRepositoryError: LocalizedError {
     case noQuotesAvailable
     case invalidSeedData
     case quoteNotFound
+    case conflictingEdit
 
     var errorDescription: String? {
         switch self {
@@ -405,6 +434,8 @@ enum QuoteRepositoryError: LocalizedError {
             "No quotes available in the database"
         case .invalidSeedData:
             "Seed data is invalid or missing collection tags"
+        case .conflictingEdit:
+            "This passage changed in another window. Reopen it to see the latest version."
         case .quoteNotFound:
             "Quote not found"
         }
@@ -433,8 +464,6 @@ private extension SwiftDataQuoteRepository {
         quote.runicYounger = self.transliterator.transliterate(textLatin, to: .younger).glyphOutput
         quote.runicCirth = self.transliterator.transliterate(textLatin, to: .cirth).glyphOutput
     }
-
-    // MARK: - Private Helpers
 
     /// Ensure a quote has transliteration for the requested script
     private func ensureTransliteration(for quote: Quote, script: RunicScript, in context: ModelContext) throws {

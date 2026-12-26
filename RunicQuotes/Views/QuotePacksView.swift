@@ -32,7 +32,7 @@ struct QuotePacksView: View {
     private var packList: some View {
         List {
             if self.typeSize.isAccessibilitySize {
-                ReadingSearchField(text: self.$searchText, prompt: "Search packs")
+                ReadingSearchField(text: self.$searchText, prompt: "Search packs", palette: self.palette)
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
             }
@@ -56,6 +56,7 @@ struct QuotePacksView: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
+        .scrollDismissesKeyboard(.interactively)
         .background(self.palette.background)
         .navigationTitle("Quote Packs")
         .onAppear(perform: self.load)

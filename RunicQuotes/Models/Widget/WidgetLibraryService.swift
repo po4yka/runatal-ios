@@ -26,7 +26,8 @@ struct WidgetLibraryService: WidgetTimelineServicing {
         if try ModelContext(self.modelContainer).fetchCount(FetchDescriptor<QuoteSeedReceipt>()) == 0 {
             try await provider.seedIfNeeded()
         }
-        let quotes = try await provider.allQuotes().filter(collection.contains)
+        let personal = try self.loadPreferences().widgetIncludesPersonal
+        let quotes = try await provider.widgetQuotes(in: collection, includesPersonal: personal)
         guard !quotes.isEmpty else { throw QuoteRepositoryError.noQuotesAvailable }
         return WidgetLibrarySnapshot(quotes: quotes, translations: TranslationProvider(modelContainer: self.modelContainer))
     }

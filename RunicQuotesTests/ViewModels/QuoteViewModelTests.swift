@@ -115,7 +115,8 @@ struct QuoteViewModelTests {
 
         viewModel.onFontChanged(.noto)
 
-        #expect(viewModel.state.errorMessage == "Failed to save preferences: The selected font does not support the current script.")
+        #expect(viewModel.state.errorMessage == nil)
+        #expect(viewModel.state.actionErrorMessage == "Failed to save preferences: The selected font does not support the current script.")
         #expect(viewModel.state.currentFont == .cirth)
         #expect(viewModel.state.currentScript == .cirth)
         #expect(viewModel.state.currentQuoteID == quoteID)
@@ -385,9 +386,15 @@ extension QuoteViewModelTests {
         )
         model.onAppear()
         #expect(await TestSupport.eventually { model.state.currentQuoteID != nil })
+        let passage = try #require(model.state.currentQuoteID)
         #expect(model.onToggleSaveTapped() == nil)
         #expect(!model.state.isCurrentQuoteSaved)
-        #expect(model.state.errorMessage?.contains("Write failed") == true)
+        #expect(model.state.errorMessage == nil)
+        #expect(model.state.actionErrorMessage?.contains("Write failed") == true)
+        model.dismissActionError()
+        #expect(model.state.actionErrorMessage == nil)
+        #expect(model.state.currentQuoteID == passage)
+        #expect(!model.state.latinText.isEmpty)
     }
 }
 

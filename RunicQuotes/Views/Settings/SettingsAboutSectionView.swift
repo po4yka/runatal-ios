@@ -21,10 +21,13 @@ struct SettingsAboutSectionView: View {
             }
             LabeledContent("Scripts", value: RunicScript.allCases.count, format: .number)
             LabeledContent("Fonts", value: RunicFont.allCases.count, format: .number)
-            Button("Show tips again", action: self.showTipsAgain)
-                .foregroundStyle(self.palette.accent)
-                .frame(minHeight: 44)
-                .accessibilityIdentifier("settings_show_tips_again_button")
+            Button(action: self.showTipsAgain) {
+                Text("Show tips again")
+                    .foregroundStyle(self.palette.accent)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityIdentifier("settings_show_tips_again_button")
         }
         .foregroundStyle(self.palette.textPrimary)
         .accessibilityElement(children: .contain)

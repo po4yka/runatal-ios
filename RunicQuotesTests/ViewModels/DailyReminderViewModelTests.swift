@@ -257,3 +257,32 @@ private actor SuspendedReminderClient: DailyReminderClient {
         self.cancellationContinuation = nil
     }
 }
+
+extension DailyReminderViewModelTests {
+    @Test
+    func revokedPermissionKeepsIntentVisibleUntilExplicitCancellation() async throws {
+        let client = ReminderClientSpy()
+        let preferences = ReminderPreferencesSpy()
+        let model = DailyReminderViewModel(client: client, preferencesRepository: preferences)
+        #expect(await model.setEnabled(true))
+        client.authorized = false
+        await model.onAppear()
+        #expect(model.state.isRequested && !model.state.isEnabled)
+        let newTime = try DailyReminderTime(hour: 13, minute: 20)
+        #expect(await model.setTime(newTime.date))
+        #expect(preferences.value.dailyReminderTime == newTime)
+        #expect(client.scheduledTimes == [.morning])
+        #expect(preferences.value.dailyReminderEnabled)
+        client.authorized = true
+        await model.onAppear()
+        #expect(model.state.isEnabled && model.state.isRequested)
+        #expect(client.scheduledTimes.last == newTime)
+        client.authorized = false
+        await model.onAppear()
+        #expect(await model.setEnabled(false))
+        client.authorized = true
+        await model.onAppear()
+        #expect(!model.state.isEnabled && !model.state.isRequested)
+        #expect(!preferences.value.dailyReminderEnabled)
+    }
+}

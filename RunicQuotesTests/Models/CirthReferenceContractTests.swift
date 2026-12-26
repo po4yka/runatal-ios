@@ -30,6 +30,13 @@ final class CirthReferenceContractTests: XCTestCase {
         }
     }
 
+    func testSpokenReadingPreservesOrderRepeatedGraphsAndUnmappedText() {
+        let reading = RuneInfo.spokenReading("A\u{E09E}\u{E09E}! \u{E0AB}2", script: .cirth)
+        XCTAssertEqual(reading, "A Certh 31, Certh 31! Certh 43 2")
+        XCTAssertEqual(RuneInfo.spokenReading("", script: .cirth), "")
+        XCTAssertEqual(RuneInfo.spokenReading("ᚢᛚᚠᚱ", script: .younger), "ᚢᛚᚠᚱ")
+    }
+
     func testReferenceContainsUniqueGraphsAndExplicitModeDifferences() throws {
         XCTAssertEqual(RuneInfo.cirth.count, 50)
         XCTAssertEqual(Set(RuneInfo.cirth.map(\.id)).count, 50)

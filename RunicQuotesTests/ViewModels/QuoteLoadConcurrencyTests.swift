@@ -144,8 +144,12 @@ private actor DelayedQuoteReader: QuoteReading {
         self.base = base
     }
 
-    func allQuotes() async throws -> [QuoteRecord] {
-        let quotes = try await self.base.allQuotes()
+    func quote(id: UUID) async throws -> QuoteRecord? {
+        try await self.base.quote(id: id)
+    }
+
+    func readingQuote(in collection: QuoteCollection, mode: WidgetMode, date: Date, avoiding currentID: UUID?) async throws -> QuoteRecord? {
+        let quotes = try await self.base.readingQuote(in: collection, mode: mode, date: date, avoiding: currentID)
         if self.shouldSuspend {
             self.shouldSuspend = false
             await withCheckedContinuation { self.continuation = $0 }
@@ -216,5 +220,95 @@ private actor DelayedTranslationReader: QuoteTranslationReading {
 
     func release() {
         self.continuation?.resume(); self.continuation = nil
+    }
+}
+
+extension QuoteLoadConcurrencyTests {
+    @Test
+    func nextAndNewSettingsEndTheLinkScriptWithoutWritingItToPreferences() async throws {
+        let context = try TestSupport.makeModelContext()
+        let repository = try TestSupport.makeSeededRepository(in: context)
+        let quote = try #require(try repository.allQuotes().first)
+        let preferences = SwiftDataUserPreferencesRepository(modelContext: context)
+        let model = QuoteViewModel(quoteProvider: QuoteProvider(modelContainer: context.container), translationProvider: TranslationProvider(modelContainer: context.container), preferencesRepository: preferences)
+        model.onOpenQuoteDeepLink(quoteID: quote.id, scriptRaw: RunicScript.younger.rawValue, modeRaw: nil, collectionRaw: nil)
+        try await #require(TestSupport.eventually { !model.state.isLoading && model.state.currentScript == .younger })
+        try preferences.apply([.script(.cirth)])
+        model.onPreferencesChanged()
+        #expect(await TestSupport.eventually { model.state.currentScript == .cirth && !model.state.isTemporaryScript })
+        model.onOpenQuoteDeepLink(quoteID: quote.id, scriptRaw: RunicScript.younger.rawValue, modeRaw: nil, collectionRaw: nil)
+        try await #require(TestSupport.eventually { model.state.currentScript == .younger })
+        model.onNextQuoteTapped()
+        #expect(await TestSupport.eventually { model.state.currentQuoteID != quote.id && model.state.currentScript == .cirth })
+        #expect(try preferences.snapshot().selectedScript == .cirth)
+    }
+
+    @Test
+    func bookmarkRetryDoesNotFetchTheLibraryOrChangeAnotherPassage() async throws {
+        let context = try TestSupport.makeModelContext()
+        let repository = TestQuoteRepository()
+        let first = TestSupport.makeQuoteRecord(text: "One")
+        let next = TestSupport.makeQuoteRecord(text: "Two")
+        repository.quoteByID = [first.id: first, next.id: next]
+        let preferences = TestPreferencesRepository()
+        let model = QuoteViewModel(quoteProvider: QuoteProvider(modelContainer: context.container, repositoryFactory: { _ in repository }), translationProvider: TranslationProvider(modelContainer: context.container), preferencesRepository: preferences)
+        model.showQuote(withID: first.id)
+        try await #require(TestSupport.eventually { !model.state.isLoading })
+        let count = repository.quoteByIDCallCount
+        #expect(count == 1)
+        preferences.saveResult = .failure(TestError(message: "Disk full"))
+        #expect(model.onToggleSaveTapped() == nil)
+        #expect(model.canRetry && model.state.errorMessage == nil)
+        preferences.saveResult = .success(())
+        model.retryLastAction()
+        model.onPreferencesChanged()
+        #expect(model.state.isCurrentQuoteSaved)
+        #expect(!model.state.isLoading && repository.quoteByIDCallCount == count)
+        #expect(repository.allQuotesCallCount == 0)
+        preferences.saveResult = .failure(TestError(message: "Disk full"))
+        #expect(model.onToggleSaveTapped() == nil)
+        model.showQuote(withID: next.id)
+        try await #require(TestSupport.eventually { model.state.currentQuoteID == next.id })
+        preferences.saveResult = .success(())
+        model.retryLastAction()
+        #expect(try preferences.snapshot().savedQuoteIDs == [first.id])
+    }
+
+    @Test
+    func evidenceFailurePreservesSavedResultAndRecoversWithoutAReplacementPassage() async throws {
+        let context = try TestSupport.makeModelContext()
+        let repository = SwiftDataQuoteRepository(modelContext: context)
+        let result = HistoricalTranslationService().translate(text: "Wolf", script: .elder, fidelity: .strict)
+        let quote = try repository.createQuote(textLatin: "Wolf", author: "Ada", source: nil, collection: .stoic, storedRunic: RunicTextBundle(elder: result.glyphOutput, younger: nil, cirth: nil), translations: [result])
+        let cache = TestTranslationRepository()
+        cache.latestTranslationError = TestError(message: "Unavailable")
+        let model = QuoteViewModel(quoteProvider: QuoteProvider(modelContainer: context.container), translationProvider: TranslationProvider(modelContainer: context.container, repositoryFactory: { _ in cache }), preferencesRepository: TestPreferencesRepository())
+        model.showQuote(withID: quote.id)
+        try await #require(TestSupport.eventually { !model.state.isLoading })
+        #expect(model.state.evidenceUnavailable)
+        #expect(model.state.runicText == result.glyphOutput)
+        #expect(model.state.savedTranslationArtifact != nil)
+        cache.latestTranslationError = nil
+        model.onLibraryChanged()
+        #expect(await TestSupport.eventually { !model.state.isLoading && !model.state.evidenceUnavailable })
+        #expect(model.state.currentQuoteID == quote.id)
+    }
+
+    @Test
+    func deletingLibraryDetailNeverShowsAnUnrelatedPassageAndUndoRestoresTheRecord() async throws {
+        let context = try TestSupport.makeModelContext()
+        let repository = try TestSupport.makeSeededRepository(in: context)
+        let first = try #require(try repository.allQuotes().first)
+        let model = QuoteViewModel(quoteProvider: QuoteProvider(modelContainer: context.container), translationProvider: TranslationProvider(modelContainer: context.container), preferencesRepository: TestPreferencesRepository())
+        model.onAppear(isLibraryDetail: true)
+        model.showQuote(withID: first.id)
+        try await #require(TestSupport.eventually { model.state.currentQuoteID == first.id })
+        await model.deleteQuote(ifCurrent: first.id)
+        let deleted = try #require(model.state.archived)
+        model.onLibraryChanged()
+        try await #require(TestSupport.eventually { !model.state.isLoading })
+        #expect(model.state.currentQuoteID == first.id)
+        #expect(deleted.id == first.id && deleted.isDeleted)
+        #expect(try repository.restoreQuote(id: first.id, original: deleted) == first)
     }
 }

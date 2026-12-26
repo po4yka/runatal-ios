@@ -15,6 +15,7 @@ enum UserPreferencesMutation: Sendable {
     case collection(QuoteCollection)
     case widgetStyle(WidgetStyle)
     case decorativeGlyphs(Bool)
+    case widgetIncludesPersonal(Bool)
     case theme(AppTheme)
     case preset(ReadingPreset)
     case toggleSavedQuote(UUID)
@@ -40,6 +41,8 @@ enum UserPreferencesMutation: Sendable {
             preferences.selectedCollection = collection
         case .widgetStyle(let style):
             preferences.widgetStyle = style
+        case .widgetIncludesPersonal(let enabled):
+            preferences.widgetIncludesPersonal = enabled
         case .decorativeGlyphs(let enabled):
             preferences.widgetDecorativeGlyphsEnabled = enabled
         case .theme(let theme):
@@ -61,6 +64,7 @@ enum UserPreferencesMutation: Sendable {
             preferences.widgetMode = .daily
             preferences.widgetStyle = .runeFirst
             preferences.widgetDecorativeGlyphsEnabled = true
+            preferences.widgetIncludesPersonal = false
             preferences.selectedTheme = .obsidian
         }
     }

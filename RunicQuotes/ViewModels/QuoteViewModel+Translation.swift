@@ -17,8 +17,16 @@ extension QuoteViewModel {
 
     func preferredRunicPresentation(for quote: QuoteRecord, script: RunicScript? = nil) async -> ResolvedRunicPresentation {
         let script = script ?? self.state.currentScript
-        let cache = try? await self.translationProvider.latestTranslation(for: quote.id, script: script)
-        return RunicPresentationResolver.resolve(RunicPresentationInput(quote: quote, script: script), currentCache: cache)
+        let input = RunicPresentationInput(quote: quote, script: script)
+        do {
+            let cache = try await self.translationProvider.latestTranslation(for: quote.id, script: script)
+            return RunicPresentationResolver.resolve(input, currentCache: cache)
+        } catch {
+            var fallback = RunicPresentationResolver.resolve(input, currentCache: nil)
+            fallback.evidenceUnavailable = true
+            fallback.warnings.append("Could not load current translation evidence.")
+            return fallback
+        }
     }
 
     func preferredRunicText(for quote: QuoteRecord) async -> String {

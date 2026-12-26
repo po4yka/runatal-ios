@@ -107,27 +107,28 @@ final class ArchiveViewModel: ObservableObject {
 
     /// Restore a soft-deleted quote back to the main library.
     func restoreQuote(_ id: UUID) async -> Bool {
-        await self.performAction(id: id, restore: true)
+        await self.performAction(id: id)
     }
 
     func unhideQuote(_ id: UUID) async -> Bool {
         await self.restoreQuote(id)
     }
 
-    func eraseQuote(_ id: UUID) async -> Bool {
-        await self.performAction(id: id, restore: false)
+    func eraseQuote(_ confirmed: QuoteRecord) async -> Bool {
+        guard confirmed.isDeleted, self.state.archivedQuotes.contains(confirmed) else { return false }
+        return await self.performAction(id: confirmed.id, erasing: confirmed)
     }
 
-    private func performAction(id: UUID, restore: Bool) async -> Bool {
+    private func performAction(id: UUID, erasing: QuoteRecord? = nil) async -> Bool {
         guard !self.state.pendingActionIDs.contains(id) else { return false }
         self.state.pendingActionIDs.insert(id)
         self.state.errorMessage = nil
         defer { self.state.pendingActionIDs.remove(id) }
         do {
-            if restore {
-                _ = try await self.quoteProvider.restoreQuote(id: id)
+            if let erasing {
+                try await self.quoteProvider.eraseQuote(erasing)
             } else {
-                try await self.quoteProvider.eraseQuote(id: id)
+                _ = try await self.quoteProvider.restoreQuote(id: id)
             }
             self.loadGeneration += 1
             self.state.archivedQuotes.removeAll { $0.id == id }
@@ -145,7 +146,7 @@ final class ArchiveViewModel: ObservableObject {
         do {
             let quotes = try await self.quoteProvider.archivedQuotes()
             guard generation == self.loadGeneration else { return }
-            self.state.archivedQuotes = quotes
+            self.state.archivedQuotes = quotes.sorted { ($0.deletedAt ?? .distantFuture) < ($1.deletedAt ?? .distantFuture) }
             self.state.isLoading = false
         } catch {
             guard generation == self.loadGeneration else { return }

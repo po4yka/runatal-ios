@@ -5,6 +5,7 @@
 //  Created by Claude on 12.03.26.
 //
 
+import Accessibility
 import SwiftUI
 
 struct CreateEditQuoteView: View {
@@ -12,7 +13,9 @@ struct CreateEditQuoteView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.runicTheme) private var runicTheme
+    @State private var confirmReplacement = false
     @State private var confirmDiscard = false
+    @State private var scrollPosition = ScrollPosition()
     @FocusState private var focus: Field?
 
     private enum Field { case text, author, source }
@@ -41,7 +44,7 @@ struct CreateEditQuoteView: View {
         case .create:
             return !draft.quoteText.isEmpty || !draft.author.isEmpty || !draft.source.isEmpty || draft.collection != .motivation
         case .edit(let quote):
-            return draft.quoteText != quote.textLatin || draft.author != quote.author ||
+            return draft.quoteText != quote.textLatin || draft.author != (self.mode.isAdaptation ? "" : quote.author) ||
                 draft.source != (quote.source ?? "") || draft.collection != quote.collection
         }
     }
@@ -54,16 +57,38 @@ struct CreateEditQuoteView: View {
                 self.form
             }
         }
+        .scrollPosition(self.$scrollPosition)
         .scrollDismissesKeyboard(.interactively)
         .background(self.palette.background)
         .navigationTitle(self.mode.navigationTitle)
         #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if self.focus != nil {
+                    HStack {
+                        Spacer()
+                        Button { self.focus = nil } label: {
+                            Label("Dismiss keyboard", systemImage: "keyboard.chevron.compact.down")
+                                .labelStyle(.iconOnly)
+                                .frame(minWidth: 44, minHeight: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .accessibilityIdentifier("editor_dismiss_keyboard")
+                    }
+                    .padding(.horizontal, DesignTokens.Spacing.md)
+                    .background(.bar)
+                }
+            }
         #endif
             .toolbar { self.editorActions }
             .interactiveDismissDisabled(self.hasChanges)
             .confirmationDialog("Discard changes?", isPresented: self.$confirmDiscard, titleVisibility: .visible) {
                 Button("Discard changes", role: .destructive) { self.dismiss() }
+                Button("Keep editing", role: .cancel) {}
+            }
+            .confirmationDialog("Replace saved reading?", isPresented: self.$confirmReplacement, titleVisibility: .visible) {
+                Button("Save a copy") { self.viewModel.save(asCopy: true) }
+                Button("Replace reading", role: .destructive) { self.viewModel.save() }
                 Button("Keep editing", role: .cancel) {}
             }
             .onChange(of: self.viewModel.state.showSuccess) { _, didSave in
@@ -72,6 +97,9 @@ struct CreateEditQuoteView: View {
                 if case .edit = self.mode, let id = self.viewModel.state.savedQuoteID {
                     self.onSaved?(id)
                     self.dismiss()
+                } else {
+                    self.scrollPosition.scrollTo(edge: .top)
+                    AccessibilityNotification.Announcement("Quote added to \(self.viewModel.state.collection.displayName)").post()
                 }
             }
     }
@@ -86,6 +114,7 @@ struct CreateEditQuoteView: View {
             ToolbarItem(placement: .cancellationAction) {
                 Button("Cancel") {
                     if self.hasChanges {
+                        self.focus = nil
                         self.confirmDiscard = true
                     } else {
                         self.dismiss()
@@ -93,16 +122,30 @@ struct CreateEditQuoteView: View {
                 }
             }
             ToolbarItem(placement: .confirmationAction) {
-                Button(self.mode.saveButtonTitle) {
-                    self.viewModel.save()
-                    if self.viewModel.validation.quoteTextError != nil {
-                        self.focus = .text
-                    } else if self.viewModel.validation.authorError != nil {
-                        self.focus = .author
-                    }
-                }
-                .disabled(self.viewModel.state.isSaving)
+                Button(self.mode.saveButtonTitle, action: self.save)
+                    .disabled(self.viewModel.state.isSaving)
             }
+        }
+    }
+
+    private func save() {
+        if self.viewModel.replacesReading, self.viewModel.validate() {
+            self.focus = nil
+            self.confirmReplacement = true
+            return
+        }
+        self.viewModel.save()
+        let validation = self.viewModel.validation
+        if let message = validation.quoteTextError {
+            self.focus = .text
+            AccessibilityNotification.Announcement(message).post()
+        } else if let message = validation.authorError {
+            self.focus = .author
+            AccessibilityNotification.Announcement(message).post()
+        } else if let error = self.viewModel.state.errorMessage {
+            self.focus = nil
+            self.scrollPosition.scrollTo(edge: .top)
+            AccessibilityNotification.Announcement("Couldn’t save the quote. \(error)").post()
         }
     }
 
@@ -114,6 +157,16 @@ struct CreateEditQuoteView: View {
                     .accessibilityIdentifier("quote_save_error")
             }
 
+            if self.viewModel.state.hasConflict {
+                Button("Save a copy") { self.viewModel.save(asCopy: true) }.frame(minHeight: 44)
+            }
+            if case .edit(let quote) = self.mode, quote.builtInID != nil {
+                Text("Your copy will credit \(quote.author) as the original source. Add your name to sign the adaptation.")
+                    .foregroundStyle(self.palette.textSecondary)
+            } else if self.viewModel.replacesReading {
+                Text("Changing the text replaces the saved runes and removes their translation sources. Save a copy to keep both versions.")
+                    .foregroundStyle(self.palette.textSecondary)
+            }
             self.quoteField
             self.authorField
             self.sourceField
@@ -145,34 +198,38 @@ struct CreateEditQuoteView: View {
 
     private var quoteField: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-            Text("Quote").font(.headline)
+            Text("Quote").font(.headline).accessibilityHidden(true)
             TextField(
                 "Enter your quote text...",
                 text: Binding(get: { self.viewModel.state.quoteText }, set: self.viewModel.updateQuoteText),
+                prompt: Text("Enter your quote text...").foregroundStyle(self.palette.textSecondary),
                 axis: .vertical,
             )
-            .accessibilityLabel("Quote")
+            .accessibilityLabel("Quote, required")
             .focused(self.$focus, equals: .text)
             .lineLimit(3 ... 8)
             .font(.system(.title2, design: .serif))
 
-            HStack(alignment: .top, spacing: DesignTokens.Spacing.sm) {
-                if let error = self.viewModel.validation.quoteTextError {
-                    self.validationMessage(error)
-                }
-                Spacer(minLength: 0)
-                Text("\(self.viewModel.state.quoteText.count) / \(AppConstants.maxQuoteLength)")
-                    .font(.footnote.monospacedDigit())
-                    .foregroundStyle(self.palette.textSecondary)
+            if let error = self.viewModel.validation.quoteTextError {
+                self.validationMessage(error)
             }
+            let count = self.viewModel.state.quoteText.count
+            Text("\(count) / \(AppConstants.maxQuoteLength)")
+                .font(.footnote.monospacedDigit())
+                .foregroundStyle(self.palette.textSecondary)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .accessibilityLabel("\(count) of \(AppConstants.maxQuoteLength) characters")
             Divider()
         }
     }
 
     private var authorField: some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-            Text("Author").font(.headline)
-            TextField("Required", text: Binding(get: { self.viewModel.state.author }, set: self.viewModel.updateAuthor))
+        let adaptation = self.mode.isAdaptation
+        return VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
+            Text(adaptation ? "Adapted by" : "Author").font(.headline).accessibilityHidden(true)
+            TextField("Required", text: Binding(get: { self.viewModel.state.author }, set: self.viewModel.updateAuthor), prompt: Text(adaptation ? "Optional" : "Required").foregroundStyle(self.palette.textSecondary))
+                .accessibilityIdentifier("Required")
+                .accessibilityLabel(adaptation ? "Adapted by, optional" : "Author, required")
                 .focused(self.$focus, equals: .author)
                 .submitLabel(.next)
                 .onSubmit { self.focus = .source }
@@ -186,8 +243,9 @@ struct CreateEditQuoteView: View {
 
     private var sourceField: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.xs) {
-            Text("Source").font(.headline)
-            TextField("Optional", text: Binding(get: { self.viewModel.state.source }, set: self.viewModel.updateSource), axis: .vertical)
+            Text("Source").font(.headline).accessibilityHidden(true)
+            TextField("Optional", text: Binding(get: { self.viewModel.state.source }, set: self.viewModel.updateSource), prompt: Text("Optional").foregroundStyle(self.palette.textSecondary), axis: .vertical)
+                .accessibilityLabel("Source, optional")
                 .focused(self.$focus, equals: .source)
                 .lineLimit(1 ... 4)
                 .frame(minHeight: 44)
@@ -196,18 +254,22 @@ struct CreateEditQuoteView: View {
     }
 
     private func validationMessage(_ message: String) -> some View {
-        Text(message)
+        Label(message, systemImage: "exclamationmark.circle")
+            .accessibilityLabel(message)
             .font(.subheadline)
             .foregroundStyle(self.palette.error)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private var preview: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
-            Text("Elder Futhark transliteration")
+            let script = self.viewModel.state.previewScript
+            Text(self.viewModel.state.showsSavedReading ? "Saved reading · \(script.displayName)" : "Transliteration · \(script.displayName)")
                 .font(.subheadline)
                 .foregroundStyle(self.palette.textSecondary)
             Text(self.viewModel.state.runicPreview)
-                .runicTextStyle(script: .elder, font: .noto, style: .title2)
+                .runicTextStyle(script: script, font: RunicFontConfiguration.recommendedFont(for: script), style: .title2)
+                .accessibilityLabel(RuneInfo.spokenReading(self.viewModel.state.runicPreview, script: script))
                 .foregroundStyle(self.palette.runeText)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(self.viewModel.state.transliterationWarnings, id: \.self) { warning in
@@ -229,18 +291,23 @@ struct CreateEditQuoteView: View {
                     onSaved(id)
                     self.dismiss()
                 } label: {
-                    Text("View Quote").frame(maxWidth: .infinity)
+                    Text("View Quote")
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
                 .foregroundStyle(self.palette.background)
                 .tint(self.palette.accent)
                 .controlSize(.large)
             }
-            Button("Create another") {
+            Button {
                 self.viewModel.resetForNewQuote()
                 self.focus = .text
+            } label: {
+                Text("Create another")
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(.rect)
             }
-            .frame(maxWidth: .infinity)
             Divider()
             QuoteListRow(palette: self.palette, quoteText: self.viewModel.state.quoteText, author: self.viewModel.state.author)
         }

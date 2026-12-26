@@ -15,6 +15,7 @@ struct DailyReminderView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scenePhase) private var scenePhase
+    @State private var showProgress = false
     @State private var refreshAfterBackground = false
     @Environment(\.runicTheme) private var runicTheme
 
@@ -22,12 +23,20 @@ struct DailyReminderView: View {
         let palette = AppThemePalette.themed(self.runicTheme, for: self.colorScheme)
         VStack(alignment: .leading, spacing: DesignTokens.Spacing.sm) {
             Toggle("Daily reading reminder", isOn: Binding(
-                get: { self.viewModel.state.isEnabled },
+                get: { self.viewModel.state.isRequested },
                 set: { value in Task { await self.viewModel.setEnabled(value) } },
             ))
             .font(DesignTokens.Typography.sectionTitle)
             .frame(minHeight: 44)
             .accessibilityIdentifier("daily_reminder_enabled")
+            if self.showProgress {
+                ProgressView("Updating reminder")
+                    .accessibilityIdentifier("daily_reminder_progress")
+            }
+            if self.viewModel.state.isRequested, !self.viewModel.state.isEnabled, !self.viewModel.state.isWorking {
+                Text("Reminder paused. It can resume when you allow notifications. Turn it off here to cancel it.")
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Text("Get a daily reminder to open today’s passage.")
                 .font(.footnote)
                 .foregroundStyle(palette.textSecondary)
@@ -55,6 +64,12 @@ struct DailyReminderView: View {
         .tint(palette.accent)
         .disabled(self.viewModel.state.isWorking)
         .task { await self.viewModel.onAppear() }
+        .task(id: self.viewModel.state.isWorking) {
+            self.showProgress = false
+            guard self.viewModel.state.isWorking else { return }
+            try? await Task.sleep(for: .milliseconds(400))
+            if !Task.isCancelled { self.showProgress = true }
+        }
         .onChange(of: self.scenePhase) { _, phase in
             if phase == .background {
                 self.refreshAfterBackground = true

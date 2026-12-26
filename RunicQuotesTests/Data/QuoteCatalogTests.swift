@@ -23,7 +23,7 @@ struct QuoteCatalogTests {
         let original = try first.allQuotes()
         #expect(try Set(original.map(\.id)) == Set(second.allQuotes().map(\.id)))
         for quote in original {
-            try first.eraseQuote(id: quote.id)
+            try first.eraseQuote(first.softDeleteQuote(id: quote.id))
         }
         try first.seedIfNeeded()
         #expect(try first.allQuotes().isEmpty)
@@ -43,7 +43,7 @@ struct QuoteCatalogTests {
         try updated.seedIfNeeded()
         #expect(try updated.allQuotes().count == 2)
         #expect(try updated.quote(id: record.id)?.textLatin == "User edit")
-        try updated.eraseQuote(id: record.id)
+        try updated.eraseQuote(updated.softDeleteQuote(id: record.id))
         try updated.seedIfNeeded()
         #expect(try updated.allQuotes().map(\.textLatin) == ["Addition"])
     }

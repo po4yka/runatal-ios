@@ -230,7 +230,7 @@ struct QuoteRepositoryTests {
         #expect(deleted.deletedAt != nil)
         #expect(try repository.archivedQuotes().map(\.id) == [record.id])
 
-        try repository.eraseQuote(id: record.id)
+        try repository.eraseQuote(deleted)
 
         #expect(try repository.quote(id: record.id) == nil)
         #expect(try repository.archivedQuotes().isEmpty)

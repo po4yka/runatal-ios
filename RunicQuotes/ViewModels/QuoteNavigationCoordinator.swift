@@ -18,6 +18,7 @@ struct QuoteNavigationRequest: Equatable, Sendable {
 @MainActor
 final class QuoteNavigationCoordinator: ObservableObject {
     @Published var selectedTab: AppTab
+    @Published var recentlyArchived: QuoteRecord?
     @Published var showsSettings = false
     @Published private(set) var pendingRequest: QuoteNavigationRequest?
 

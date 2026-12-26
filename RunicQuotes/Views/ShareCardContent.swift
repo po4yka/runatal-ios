@@ -51,6 +51,7 @@ struct ShareCardContent: View, Equatable {
             .foregroundStyle(self.palette.accent)
             if self.isRunicRenderingAvailable {
                 Text(self.runicText)
+                    .accessibilityLabel(RuneInfo.spokenReading(self.runicText, script: self.script))
                     .runicTextStyle(script: self.script, font: self.font, style: .title2, minSize: 20, maxSize: 32)
                     .foregroundStyle(self.palette.runeText)
             } else {

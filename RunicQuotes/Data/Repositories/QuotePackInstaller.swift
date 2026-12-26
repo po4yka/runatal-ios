@@ -49,12 +49,47 @@ final class QuotePackInstaller: Sendable {
         }
     }
 
+    private static func linkLegacyImport(
+        _ imported: QuoteSeedReceipt,
+        to canonical: QuoteSeedReceipt,
+        entry: QuoteCatalogEntry,
+        seed: QuoteCatalogEntry,
+        in context: ModelContext,
+    ) throws {
+        guard let oldID = imported.quoteID, oldID != canonical.quoteID,
+              let old = try context.fetch(FetchDescriptor<Quote>(predicate: #Predicate { $0.id == oldID })).first,
+              old.builtInID == imported.seedID, !old.isUserGenerated, !old.isHidden, !old.isSoftDeleted,
+              old.textLatin == entry.textLatin, old.author == entry.author, old.source == entry.source,
+              old.collection == entry.collection, old.storedTranslationMetadataData == nil,
+              QuoteCatalogUpgrade.hasOnlyGeneratedGlyphs(old),
+              let id = canonical.quoteID,
+              let base = try context.fetch(FetchDescriptor<Quote>(predicate: #Predicate { $0.id == id })).first,
+              base.builtInID == seed.id, base.textLatin == seed.textLatin, base.author == seed.author else { return }
+        old.catalogAlias = id
+        imported.quoteID = id
+        for preferences in try context.fetch(FetchDescriptor<UserPreferences>()) where preferences.savedQuoteIDs.contains(oldID) {
+            preferences.savedQuoteIDs.remove(oldID)
+            preferences.savedQuoteIDs.insert(id)
+        }
+    }
+
     private static func stage(pack: QuotePack, in context: ModelContext) throws -> Int {
-        let knownIDs = try Set(context.fetch(FetchDescriptor<QuoteSeedReceipt>()).map(\.seedID))
+        let receipts = try Dictionary(uniqueKeysWithValues: context.fetch(FetchDescriptor<QuoteSeedReceipt>()).map { ($0.seedID, $0) })
+        let catalog = try QuoteSeedCatalog.load()
         var added = 0
         for entry in pack.quotes {
             let identity = "pack:\(pack.id):\(entry.id)"
-            guard !knownIDs.contains(identity) else { continue }
+            // Compare only the two bundled catalogs. Never match a reader's own text.
+            let seed = catalog.first { $0.textLatin == entry.textLatin && $0.author == entry.author }
+            if let seed, let canonical = receipts[seed.id] {
+                if let imported = receipts[identity] {
+                    try self.linkLegacyImport(imported, to: canonical, entry: entry, seed: seed, in: context)
+                } else {
+                    context.insert(QuoteSeedReceipt(seedID: identity, quoteID: canonical.quoteID))
+                }
+                continue
+            }
+            guard receipts[identity] == nil else { continue }
             let quote = Quote(textLatin: entry.textLatin, author: entry.author, collection: entry.collection)
             quote.id = QuoteSeedReceipt.stableQuoteID(for: identity)
             quote.builtInID = identity
