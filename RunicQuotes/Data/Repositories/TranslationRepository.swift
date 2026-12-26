@@ -22,13 +22,16 @@ final class SwiftDataTranslationRepository: TranslationRepository {
     private static let logger = Logger(subsystem: AppConstants.loggingSubsystem, category: "TranslationCache")
     private let modelContainer: ModelContainer
     private let translationService: HistoricalTranslationService
+    private let persistsRepairs: Bool
 
     init(
         modelContext: ModelContext,
         translationService: HistoricalTranslationService = HistoricalTranslationService(),
+        persistsRepairs: Bool = true,
     ) {
         self.modelContainer = modelContext.container
         self.translationService = translationService
+        self.persistsRepairs = persistsRepairs
     }
 
     private func makeContext() -> ModelContext {
@@ -83,11 +86,14 @@ final class SwiftDataTranslationRepository: TranslationRepository {
         let script = record.script
         let fidelity = record.fidelity
         let variant = record.requestedVariant ?? .longBranch
-        context.delete(record)
-        quote.translationBackfillSignature = nil
-        quote.translationBackfillSourceText = nil
         let result = self.translationService.translate(text: quote.textLatin, script: script, fidelity: fidelity, youngerVariant: variant)
-        try Self.stage(results: [result], for: quote, in: context)
+        // The widget can recover a display value but must not write to the app's cache after an erase.
+        if self.persistsRepairs {
+            context.delete(record)
+            quote.translationBackfillSignature = nil
+            quote.translationBackfillSourceText = nil
+            try Self.stage(results: [result], for: quote, in: context)
+        }
         return result.isAvailable ? result : nil
     }
 

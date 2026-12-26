@@ -33,7 +33,10 @@ struct WidgetLibraryService: WidgetTimelineServicing {
             dates: dates,
         )
         let script = configuration.script
-        let translations = TranslationProvider(modelContainer: self.modelContainer)
+        // Only the app writes cache repairs. The user can erase a passage during this read.
+        let translations = TranslationProvider(modelContainer: self.modelContainer) {
+            SwiftDataTranslationRepository(modelContext: $0, persistsRepairs: false)
+        }
         let cache = try await translations.latestTranslations(for: Array(Set(quotes.map(\.id))), script: script)
         var resolved: [UUID: QuoteData] = [:]
         return quotes.map { quote in
