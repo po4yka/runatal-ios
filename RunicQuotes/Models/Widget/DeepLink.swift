@@ -62,44 +62,46 @@ enum DeepLink: Equatable {
     }
 
     static func from(url: URL) -> DeepLink? {
-        guard url.scheme == AppConstants.urlScheme else {
+        // Only accept the routes we publish. No route contains free-form text.
+        guard url.absoluteString.utf8.count <= 512, url.baseURL == nil,
+              url.scheme == AppConstants.urlScheme,
+              let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              components.user == nil, components.password == nil, components.port == nil,
+              components.percentEncodedPath.isEmpty, components.fragment == nil else { return nil }
+        if url == self.openApp.url { return .openApp }
+        guard let route = components.percentEncodedHost, !route.isEmpty,
+              url.absoluteString.split(separator: "?", maxSplits: 1).first == "\(AppConstants.urlScheme)://\(route)",
+              components.percentEncodedQuery != "" else { return nil }
+
+        var parameters: [String: String] = [:]
+        for item in components.queryItems ?? [] {
+            guard let value = item.value, !value.isEmpty, parameters[item.name] == nil else { return nil }
+            parameters[item.name] = value
+        }
+
+        switch route {
+        case "quote":
+            return self.quoteRoute(parameters)
+        case "daily" where parameters.isEmpty:
+            return .openDailyQuote(script: nil)
+        case "daily" where parameters.count == 1:
+            guard let script = parameters["script"].flatMap(RunicScript.init(rawValue:)) else { return nil }
+            return .openDailyQuote(script: script)
+        case "settings" where parameters.isEmpty:
+            return .openSettings
+        case "next" where parameters.isEmpty:
+            return .nextQuote
+        default:
             return nil
         }
+    }
 
-        let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
-
-        switch url.host {
-        case "quote":
-            guard
-                let idRaw = components?.queryItems?.first(where: { $0.name == "id" })?.value,
-                let id = UUID(uuidString: idRaw),
-                let scriptRaw = components?.queryItems?.first(where: { $0.name == "script" })?.value,
-                let script = RunicScript(rawValue: scriptRaw)
-            else {
-                return nil
-            }
-
-            let modeRaw = components?.queryItems?.first(where: { $0.name == "mode" })?.value
-            let mode = WidgetMode(rawValue: modeRaw ?? "") ?? .daily
-            let collectionRaw = components?.queryItems?.first(where: { $0.name == "collection" })?.value
-            guard let collection = collectionRaw.flatMap(QuoteCollection.init(rawValue:)) else { return nil }
-            return .openQuote(id: id, script: script, mode: mode, collection: collection)
-
-        case "daily":
-            let raw = components?.queryItems?.first(where: { $0.name == "script" })?.value
-            if let raw, RunicScript(rawValue: raw) == nil {
-                return nil
-            }
-            return .openDailyQuote(script: raw.flatMap(RunicScript.init(rawValue:)))
-
-        case "settings":
-            return .openSettings
-
-        case "next":
-            return .nextQuote
-
-        default:
-            return .openApp
-        }
+    private static func quoteRoute(_ parameters: [String: String]) -> DeepLink? {
+        guard parameters.keys.allSatisfy({ ["id", "script", "mode", "collection"].contains($0) }),
+              let id = parameters["id"].flatMap(UUID.init(uuidString:)),
+              let script = parameters["script"].flatMap(RunicScript.init(rawValue:)),
+              let collection = parameters["collection"].flatMap(QuoteCollection.init(rawValue:)),
+              let mode = WidgetMode(rawValue: parameters["mode"] ?? WidgetMode.daily.rawValue) else { return nil }
+        return .openQuote(id: id, script: script, mode: mode, collection: collection)
     }
 }

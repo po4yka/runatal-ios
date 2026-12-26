@@ -21,6 +21,33 @@ struct DeepLinkTests {
     }
 
     @Test
+    func publishedRoutesAndLegacyQuoteWithoutModeRemainValid() throws {
+        for link in [DeepLink.openApp, .openDailyQuote(script: nil), .openDailyQuote(script: .elder), .openSettings, .nextQuote] {
+            #expect(DeepLink.from(url: link.url) == link)
+        }
+        let link = DeepLink.openQuote(id: UUID(), script: .cirth, mode: .daily, collection: .motivation)
+        let legacy = link.url.absoluteString.replacingOccurrences(of: "&mode=Daily", with: "")
+        #expect(try DeepLink.from(url: #require(URL(string: legacy))) == link)
+    }
+
+    @Test
+    func unexpectedRoutesAndAmbiguousParametersAreRejected() throws {
+        let quote = DeepLink.openQuote(id: UUID(), script: .elder, mode: .random, collection: .all).url.absoluteString
+        for raw in [
+            "runicquotes://unknown", "runicquotes:next", "runicquotes://settings/extra",
+            "runicquotes://name:pass@settings", "runicquotes://next:123", "runicquotes://daily#fragment",
+            "runicquotes://next?other=true", "runicquotes://daily?script", "runicquotes://daily?script=",
+            "runicquotes://daily?script=bad", "runicquotes://daily?invalid=value", "runicquotes://daily?",
+            quote + "&id=bad", quote + "&%73cript=Cirth", quote + "&other=value",
+            quote.replacingOccurrences(of: "mode=Random", with: "mode=invalid"),
+            quote + String(repeating: "a", count: 512),
+        ] {
+            let url = try #require(URL(string: raw))
+            #expect(DeepLink.from(url: url) == nil)
+        }
+    }
+
+    @Test
     func invalidSchemeReturnsNil() throws {
         #expect(try DeepLink.from(url: #require(URL(string: "https://example.com"))) == nil)
     }
