@@ -44,8 +44,15 @@ struct ElderFutharkTranslationEngine: TranslationEngine {
         }
 
         let parsed = self.parser.parse(request.sourceText, lexiconLookup: self.lexiconLookup)
-        if request.fidelity == .strict {
+        // Strict results require a complete example or phrase. Never compose them from tokens.
+        let baseConfidence: Double
+        switch request.fidelity {
+        case .strict:
             return self.strictUnavailableResult(request, warnings: parsed.warnings)
+        case .readable:
+            baseConfidence = 0.74
+        case .decorative:
+            baseConfidence = 0.6
         }
 
         let resolutions = parsed.tokens.map { token in
@@ -54,19 +61,7 @@ struct ElderFutharkTranslationEngine: TranslationEngine {
             }
 
             let output = self.lexicalStage.reconstruct(token: token, fidelity: request.fidelity, evidenceCap: request.evidenceCap)
-            if let unresolved = output.unresolvedToken {
-                return TranslationTokenResolution(
-                    sourceToken: token.raw,
-                    normalizedToken: "",
-                    diplomaticToken: "",
-                    glyphToken: "",
-                    resolutionStatus: .unavailable,
-                    notes: output.notes,
-                    unresolvedToken: unresolved,
-                )
-            }
-
-            let normalized = output.form ?? ""
+            let normalized = output.form
             return TranslationTokenResolution(
                 sourceToken: token.raw,
                 normalizedToken: normalized,
@@ -87,7 +82,7 @@ struct ElderFutharkTranslationEngine: TranslationEngine {
                 derivationKind: .tokenComposed,
                 historicalStage: .protoNorse,
                 engineVersion: self.engineVersion,
-                baseConfidence: elderBaseConfidence(for: request.fidelity),
+                baseConfidence: baseConfidence,
                 fallbackStatus: .reconstructed,
                 defaultNote: "Generated using the offline Proto-Norse translation pipeline.",
                 analysisWarnings: parsed.warnings,
@@ -126,11 +121,10 @@ struct ElderFutharkTranslationEngine: TranslationEngine {
 }
 
 private struct ProtoNorseStageOutput {
-    let form: String?
+    let form: String
     let historicalStage: HistoricalStage
     let notes: [String]
     let resolutionStatus: TranslationResolutionStatus
-    let unresolvedToken: String?
     let provenance: [TranslationProvenanceEntry]
 }
 
@@ -156,19 +150,7 @@ private struct ProtoNorseLexicalStage {
                 resolutionStatus: entry.attestationStatus == .attested
                     ? .attested
                     : (entry.strictEligible ? .reconstructed : .approximated),
-                unresolvedToken: nil,
                 provenance: [self.lexiconLookup.provenanceFor(entry: entry)],
-            )
-        }
-
-        if fidelity == .strict {
-            return ProtoNorseStageOutput(
-                form: nil,
-                historicalStage: .protoNorse,
-                notes: ["Missing attested or reconstructed Elder Futhark pattern for '\(token.raw)'."],
-                resolutionStatus: .unavailable,
-                unresolvedToken: token.raw,
-                provenance: [],
             )
         }
 
@@ -182,7 +164,6 @@ private struct ProtoNorseLexicalStage {
                 historicalStage: .protoNorse,
                 notes: ["Used descriptive paraphrase for '\(token.raw)'."],
                 resolutionStatus: .approximated,
-                unresolvedToken: nil,
                 provenance: [
                     self.lexiconLookup.provenanceFor(
                         sourceID: "internal_heuristics",
@@ -198,7 +179,6 @@ private struct ProtoNorseLexicalStage {
                 historicalStage: .modernEnglish,
                 notes: ["Preserved an uncatalogued proper name phonetically."],
                 resolutionStatus: .approximated,
-                unresolvedToken: nil,
                 provenance: [
                     self.lexiconLookup.provenanceFor(
                         sourceID: "internal_heuristics",
@@ -213,7 +193,6 @@ private struct ProtoNorseLexicalStage {
             historicalStage: .modernEnglish,
             notes: ["Used phonological preservation for '\(token.raw)'."],
             resolutionStatus: .approximated,
-            unresolvedToken: nil,
             provenance: [
                 self.lexiconLookup.provenanceFor(
                     sourceID: "internal_heuristics",
@@ -227,16 +206,5 @@ private struct ProtoNorseLexicalStage {
 struct ElderRuneRenderer {
     func render(_ text: String) -> String {
         RunicTransliterator.transliterate(text, to: .elder).glyphOutput
-    }
-}
-
-private func elderBaseConfidence(for fidelity: TranslationFidelity) -> Double {
-    switch fidelity {
-    case .strict:
-        0.84
-    case .readable:
-        0.74
-    case .decorative:
-        0.6
     }
 }

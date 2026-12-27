@@ -50,6 +50,25 @@ struct HistoricalTranslationBoundaryTests {
     }
 
     @Test
+    func strictElderRejectsTheEntireUncataloguedPhraseEvenWhenIndividualWordsResolve() {
+        let text = "wolf wolf Zelda"
+        let strict = self.service.translate(text: text, script: .elder, fidelity: .strict)
+        #expect(strict.resolutionStatus == .unavailable)
+        #expect(strict.unresolvedTokens == [text])
+        #expect(strict.glyphOutput.isEmpty)
+        #expect(strict.tokenBreakdown.isEmpty)
+        #expect(strict.provenance.isEmpty)
+        #expect(strict.confidence == 0)
+        for fidelity in [TranslationFidelity.readable, .decorative] {
+            let result = self.service.translate(text: text, script: .elder, fidelity: fidelity)
+            #expect(result.normalizedForm == "wulfaz wulfaz zelda")
+            #expect(result.evidenceTier == .approximate)
+            #expect(result.tokenBreakdown.count == 3)
+            #expect(result.tokenBreakdown.last?.resolutionStatus == .approximated)
+        }
+    }
+
+    @Test
     func elderPreservesUncataloguedNameAndPunctuationWithoutHistoricalClaims() {
         let result = self.service.translate(text: "Zelda, wolf!", script: .elder, fidelity: .decorative)
         #expect(result.normalizedForm == "zelda, wulfaz!")
