@@ -17,24 +17,38 @@ protocol DailyReminderClient: Sendable {
 
 actor SystemDailyReminderClient: DailyReminderClient {
     nonisolated static let requestIdentifier = "runatal.daily-reading-reminder"
-    private let center: UNUserNotificationCenter
+    struct Center: Sendable {
+        let authorizationStatus: @Sendable () async -> UNAuthorizationStatus
+        let requestAuthorization: @Sendable (UNAuthorizationOptions) async throws -> Bool
+        let add: @Sendable (UNNotificationRequest) async throws -> Void
+        let remove: @Sendable ([String]) -> Void
+
+        static let system = Center(
+            authorizationStatus: { await UNUserNotificationCenter.current().notificationSettings().authorizationStatus },
+            requestAuthorization: { try await UNUserNotificationCenter.current().requestAuthorization(options: $0) },
+            add: { try await UNUserNotificationCenter.current().add($0) },
+            remove: { UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: $0) },
+        )
+    }
+
+    private let center: Center
     private var firstScheduleAfterGrant = false
     private var scheduleRevision = 0
 
-    init(center: UNUserNotificationCenter = .current()) {
+    init(center: Center = .system) {
         self.center = center
     }
 
     func requestPermission() async throws -> Bool {
-        let firstRequest = await self.center.notificationSettings().authorizationStatus == .notDetermined
-        let granted = try await self.center.requestAuthorization(options: [.alert, .sound])
+        let firstRequest = await self.center.authorizationStatus() == .notDetermined
+        let granted = try await self.center.requestAuthorization([.alert, .sound])
         self.firstScheduleAfterGrant = firstRequest && granted
         return granted
     }
 
     func isAuthorized() async -> Bool {
-        let settings = await self.center.notificationSettings()
-        return settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional
+        let status = await self.center.authorizationStatus()
+        return status == .authorized || status == .provisional
     }
 
     nonisolated static func request(at time: DailyReminderTime) -> UNNotificationRequest {
@@ -52,7 +66,6 @@ actor SystemDailyReminderClient: DailyReminderClient {
     }
 
     func schedule(at time: DailyReminderTime) async throws {
-        let request = Self.request(at: time)
         let firstSchedule = self.firstScheduleAfterGrant
         self.firstScheduleAfterGrant = false
         self.scheduleRevision += 1
@@ -61,7 +74,7 @@ actor SystemDailyReminderClient: DailyReminderClient {
             guard await self.isAuthorized() else { return false }
             return self.scheduleRevision == revision
         } add: {
-            try await self.center.add(request)
+            try await self.center.add(Self.request(at: time))
         }
     }
 
@@ -86,7 +99,7 @@ actor SystemDailyReminderClient: DailyReminderClient {
     func cancel() async {
         self.scheduleRevision += 1
         self.firstScheduleAfterGrant = false
-        self.center.removePendingNotificationRequests(withIdentifiers: [Self.requestIdentifier])
+        self.center.remove([Self.requestIdentifier])
     }
 }
 
@@ -102,7 +115,11 @@ final class DailyReminderNotificationDelegate: NSObject, UNUserNotificationCente
         didReceive response: UNNotificationResponse,
         withCompletionHandler completionHandler: @escaping () -> Void,
     ) {
-        let isOwnedReminder = Self.opensDailyReading(action: response.actionIdentifier, request: response.notification.request)
+        self.receive(action: response.actionIdentifier, request: response.notification.request, completionHandler: completionHandler)
+    }
+
+    func receive(action: String, request: UNNotificationRequest, completionHandler: () -> Void) {
+        let isOwnedReminder = Self.opensDailyReading(action: action, request: request)
         completionHandler()
         guard isOwnedReminder else { return }
         Task { @MainActor in self.openDaily() }
