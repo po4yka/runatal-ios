@@ -26,10 +26,14 @@ enum QuoteSeedCatalog {
 
     private static func validatedEntries(_ name: String) throws -> [QuoteCatalogEntry] {
         let entries: [QuoteCatalogEntry] = try self.loadResource(name)
+        try self.validateIdentities(entries)
+        return entries
+    }
+
+    static func validateIdentities(_ entries: [QuoteCatalogEntry]) throws {
         guard Set(entries.map(\.id)).count == entries.count, entries.allSatisfy({ !$0.id.isEmpty }) else {
             throw QuoteRepositoryError.invalidSeedData
         }
-        return entries
     }
 
     static func identity(textLatin: String, author: String) -> String {

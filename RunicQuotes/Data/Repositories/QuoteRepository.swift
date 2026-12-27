@@ -117,9 +117,7 @@ final class SwiftDataQuoteRepository: QuoteRepository {
 
     func seedIfNeeded() throws {
         let catalog = try self.catalogLoader()
-        guard Set(catalog.map(\.id)).count == catalog.count, catalog.allSatisfy({ !$0.id.isEmpty }) else {
-            throw QuoteRepositoryError.invalidSeedData
-        }
+        try QuoteSeedCatalog.validateIdentities(catalog)
         try self.transaction { context in
             let receipts = try context.fetch(FetchDescriptor<QuoteSeedReceipt>())
             let preferences = try context.fetch(FetchDescriptor<UserPreferences>())
