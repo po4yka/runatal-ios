@@ -18,13 +18,18 @@ protocol DailyReminderClient: Sendable {
 actor SystemDailyReminderClient: DailyReminderClient {
     nonisolated static let requestIdentifier = "runatal.daily-reading-reminder"
     private let center: UNUserNotificationCenter
+    private var firstScheduleAfterGrant = false
+    private var scheduleRevision = 0
 
     init(center: UNUserNotificationCenter = .current()) {
         self.center = center
     }
 
     func requestPermission() async throws -> Bool {
-        try await self.center.requestAuthorization(options: [.alert, .sound])
+        let firstRequest = await self.center.notificationSettings().authorizationStatus == .notDetermined
+        let granted = try await self.center.requestAuthorization(options: [.alert, .sound])
+        self.firstScheduleAfterGrant = firstRequest && granted
+        return granted
     }
 
     func isAuthorized() async -> Bool {
@@ -47,10 +52,40 @@ actor SystemDailyReminderClient: DailyReminderClient {
     }
 
     func schedule(at time: DailyReminderTime) async throws {
-        try await self.center.add(Self.request(at: time))
+        let request = Self.request(at: time)
+        let firstSchedule = self.firstScheduleAfterGrant
+        self.firstScheduleAfterGrant = false
+        self.scheduleRevision += 1
+        let revision = self.scheduleRevision
+        try await Self.submit(afterFirstGrant: firstSchedule) {
+            guard await self.isAuthorized() else { return false }
+            return self.scheduleRevision == revision
+        } add: {
+            try await self.center.add(request)
+        }
+    }
+
+    /// The system can grant permission before it registers the local notification client.
+    /// Retry the same request once, only while the original operation is still current.
+    nonisolated(nonsending) static func submit(
+        afterFirstGrant: Bool,
+        canRetry: () async -> Bool,
+        add: () async throws -> Void,
+    ) async throws {
+        do {
+            try await add()
+        } catch {
+            guard afterFirstGrant, !(error is CancellationError) else { throw error }
+            try await Task.sleep(for: .milliseconds(200))
+            guard await canRetry() else { throw error }
+            try Task.checkCancellation()
+            try await add()
+        }
     }
 
     func cancel() async {
+        self.scheduleRevision += 1
+        self.firstScheduleAfterGrant = false
         self.center.removePendingNotificationRequests(withIdentifiers: [Self.requestIdentifier])
     }
 }
@@ -67,11 +102,15 @@ final class DailyReminderNotificationDelegate: NSObject, UNUserNotificationCente
         didReceive response: UNNotificationResponse,
         withCompletionHandler completionHandler: @escaping () -> Void,
     ) {
-        let isOwnedReminder = response.actionIdentifier == UNNotificationDefaultActionIdentifier
-            && response.notification.request.identifier == SystemDailyReminderClient.requestIdentifier
-            && response.notification.request.content.userInfo["route"] as? String == "daily"
+        let isOwnedReminder = Self.opensDailyReading(action: response.actionIdentifier, request: response.notification.request)
         completionHandler()
         guard isOwnedReminder else { return }
         Task { @MainActor in self.openDaily() }
+    }
+
+    static func opensDailyReading(action: String, request: UNNotificationRequest) -> Bool {
+        action == UNNotificationDefaultActionIdentifier
+            && request.identifier == SystemDailyReminderClient.requestIdentifier
+            && request.content.userInfo["route"] as? String == "daily"
     }
 }
