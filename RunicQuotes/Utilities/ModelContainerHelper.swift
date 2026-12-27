@@ -52,7 +52,7 @@ enum ModelContainerHelper {
 
     /// Creates a persistent ModelContainer with App Group support.
     /// Used by both the main app and the widget extension.
-    static func createMainContainer() throws -> ModelContainer {
+    static func createMainContainer(configuration: ModelConfiguration? = nil) throws -> ModelContainer {
         let schema = Schema([
             Quote.self,
             QuoteSeedReceipt.self,
@@ -62,13 +62,13 @@ enum ModelContainerHelper {
         ])
 
         #if DEBUG
-            if let storeURL = try UITestPersistentStoreConfigurator.prepareStore() {
+            if configuration == nil, let storeURL = try UITestPersistentStoreConfigurator.prepareStore() {
                 let testConfiguration = ModelConfiguration(schema: schema, url: storeURL)
                 return try ModelContainer(for: schema, configurations: [testConfiguration])
             }
         #endif
 
-        let modelConfiguration = ModelConfiguration(
+        let modelConfiguration = configuration ?? ModelConfiguration(
             schema: schema,
             isStoredInMemoryOnly: false,
             groupContainer: .identifier(AppConstants.appGroupIdentifier),
@@ -84,8 +84,8 @@ enum ModelContainerHelper {
     }
 
     /// Alias for widget access — delegates to `createMainContainer()`.
-    static func createSharedContainer() throws -> ModelContainer {
-        try self.createMainContainer()
+    static func createSharedContainer(configuration: ModelConfiguration? = nil) throws -> ModelContainer {
+        try self.createMainContainer(configuration: configuration)
     }
 }
 

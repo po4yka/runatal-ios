@@ -6,14 +6,25 @@
 //
 
 import os
+import SwiftData
 import SwiftUI
 import WidgetKit
 
+/// WidgetKit creates the context. Only its preview flag affects the reading.
+protocol WidgetTimelineContext {
+    var isPreview: Bool { get }
+}
+
+extension TimelineProviderContext: WidgetTimelineContext {}
+
 /// Timeline provider for the runic quotes widget with AppIntent configuration
 struct QuoteTimelineProvider: AppIntentTimelineProvider {
+    typealias Entry = RunicQuoteEntry
+    typealias Intent = RunicQuoteConfigurationIntent
+
     private static let registeredFactories: Void = registerProviderFactories()
     private static let logger = Logger(subsystem: AppConstants.loggingSubsystem, category: "Widget")
-    private static let sharedService = WidgetTimelineServiceStore(makeService: Self.bootstrapTimelineService)
+    private static let sharedService = Self.makeServiceStore()
     private let serviceStore: WidgetTimelineServiceStore<WidgetLibraryService>
     private let generator: WidgetTimelineGenerator
 
@@ -28,21 +39,25 @@ struct QuoteTimelineProvider: AppIntentTimelineProvider {
     // MARK: - AppIntentTimelineProvider Methods
 
     /// Provide a placeholder entry for widget gallery
-    func placeholder(in context: Context) -> RunicQuoteEntry {
+    func placeholder(in context: some WidgetTimelineContext) -> RunicQuoteEntry {
         RunicQuoteEntry.placeholder()
     }
 
     /// Provide a snapshot entry for widget preview
-    func snapshot(for configuration: RunicQuoteConfigurationIntent, in context: Context) async -> RunicQuoteEntry {
+    func snapshot(for configuration: RunicQuoteConfigurationIntent, in context: some WidgetTimelineContext) async -> RunicQuoteEntry {
         if context.isPreview {
             return RunicQuoteEntry.placeholder()
         }
-        return await self.loadTimeline(for: configuration, includeNextEntry: false).entries.first
-            ?? RunicQuoteEntry(snapshot: self.generator.fallbackTimeline().entries[0])
+        let timeline = await self.loadTimeline(for: configuration, includeNextEntry: false)
+        return self.snapshotEntry(from: timeline)
+    }
+
+    func snapshotEntry(from timeline: Timeline<RunicQuoteEntry>) -> RunicQuoteEntry {
+        timeline.entries.first ?? RunicQuoteEntry(snapshot: self.generator.fallbackTimeline().entries[0])
     }
 
     /// Provide timeline entries for the widget
-    func timeline(for configuration: RunicQuoteConfigurationIntent, in context: Context) async -> Timeline<RunicQuoteEntry> {
+    func timeline(for configuration: RunicQuoteConfigurationIntent, in context: some WidgetTimelineContext) async -> Timeline<RunicQuoteEntry> {
         await self.loadTimeline(for: configuration, includeNextEntry: true)
     }
 
@@ -92,14 +107,16 @@ struct QuoteTimelineProvider: AppIntentTimelineProvider {
         }
     }
 
-    private static func bootstrapTimelineService() throws -> WidgetLibraryService {
-        do {
-            _ = self.registeredFactories
-            let rootComponent = try WidgetRootComponent(modelContainer: ModelContainerHelper.createSharedContainer())
-            return rootComponent.timelineService
-        } catch {
-            self.logger.error("Failed to bootstrap widget root component: \(error.localizedDescription, privacy: .private)")
-            throw WidgetError.containerNotFound
+    static func makeServiceStore(configuration: ModelConfiguration? = nil) -> WidgetTimelineServiceStore<WidgetLibraryService> {
+        WidgetTimelineServiceStore {
+            do {
+                _ = self.registeredFactories
+                let container = try ModelContainerHelper.createSharedContainer(configuration: configuration)
+                return WidgetRootComponent(modelContainer: container).timelineService
+            } catch {
+                self.logger.error("Failed to bootstrap widget root component: \(error.localizedDescription, privacy: .private)")
+                throw WidgetError.containerNotFound
+            }
         }
     }
 }

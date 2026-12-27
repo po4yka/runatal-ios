@@ -17,13 +17,8 @@ struct RunicQuoteWidget: Widget {
             kind: self.kind,
             intent: RunicQuoteConfigurationIntent.self,
             provider: QuoteTimelineProvider(),
-        ) { entry in
-            RunicQuoteWidgetEntryView(entry: entry)
-                .privacySensitive(entry.snapshot.quote?.isPersonal == true)
-                .containerBackground(for: .widget) {
-                    WidgetBackgroundView(entry: entry)
-                }
-        }
+            content: Self.content,
+        )
         .configurationDisplayName("Runatal")
         .description("Read a passage in Elder Futhark, Younger Futhark or Cirth.")
         .supportedFamilies([
@@ -35,10 +30,18 @@ struct RunicQuoteWidget: Widget {
             .accessoryInline,
         ])
     }
+
+    static func content(for entry: RunicQuoteEntry) -> some View {
+        RunicQuoteWidgetEntryView(entry: entry)
+            .privacySensitive(entry.snapshot.quote?.isPersonal == true)
+            .containerBackground(for: .widget) {
+                WidgetBackgroundView(entry: entry)
+            }
+    }
 }
 
 /// Adaptive widget background using colorScheme
-private struct WidgetBackgroundView: View {
+struct WidgetBackgroundView: View {
     let entry: RunicQuoteEntry
     @Environment(\.colorScheme) private var colorScheme
 

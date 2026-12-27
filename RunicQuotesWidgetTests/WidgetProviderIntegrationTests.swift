@@ -16,6 +16,90 @@ import WidgetKit
 struct WidgetProviderIntegrationTests {
     private let now = Date(timeIntervalSince1970: 1_700_000_000)
 
+    private struct Context: WidgetTimelineContext {
+        let isPreview: Bool
+    }
+
+    @Test
+    func galleryAndPlaceholderDoNotOpenTheLibrary() async {
+        let provider = self.provider {
+            Issue.record("A preview must not request the user's library.")
+            throw WidgetError.containerNotFound
+        }
+        let context = Context(isPreview: true)
+        let placeholder = provider.placeholder(in: context)
+        let preview = await provider.snapshot(for: RunicQuoteConfigurationIntent(), in: context)
+        for entry in [placeholder, preview] {
+            #expect(entry.snapshot.status == .preview)
+            #expect(entry.snapshot.quote == .sample)
+            #expect(entry.snapshot.destination == .openApp)
+        }
+    }
+
+    @Test
+    func liveSnapshotMatchesTheFirstReadingFromTheBootstrappedTimeline() async throws {
+        let configuration = ModelConfiguration(isStoredInMemoryOnly: true)
+        let now = self.now
+        let provider = QuoteTimelineProvider(
+            serviceStore: QuoteTimelineProvider.makeServiceStore(configuration: configuration),
+            generator: WidgetTimelineGenerator(now: { now }),
+        )
+        let intent = RunicQuoteConfigurationIntent()
+        intent.collection = .stoic
+        intent.mode = .daily
+        let context = Context(isPreview: false)
+        let current = await provider.snapshot(for: intent, in: context)
+        let timeline = await provider.timeline(for: intent, in: context)
+        #expect(current.date == now)
+        #expect(current.snapshot.status == .quote)
+        #expect(current.snapshot.collection == .stoic)
+        #expect(current.snapshot.quote?.isPersonal == false)
+        #expect(timeline.entries.count == 2)
+        #expect(timeline.policy == .atEnd)
+        #expect(try #require(timeline.entries.first).snapshot == current.snapshot)
+    }
+
+    @Test
+    func corruptStoreIsNotReplacedAndWaitsAnHourBeforeAnotherAttempt() async throws {
+        let directory = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appending(path: "library.store")
+        let contents = Data("not a database".utf8)
+        try contents.write(to: url)
+        let store = QuoteTimelineProvider.makeServiceStore(configuration: ModelConfiguration(url: url, allowsSave: false, cloudKitDatabase: .none))
+        await #expect(throws: WidgetError.containerNotFound) { try await store.service() }
+        let now = self.now
+        let provider = QuoteTimelineProvider(serviceStore: store, generator: WidgetTimelineGenerator(now: { now }))
+        let timeline = await provider.timeline(for: RunicQuoteConfigurationIntent(), in: Context(isPreview: false))
+        try self.checkFallback(timeline, status: .unavailable)
+        #expect(try Data(contentsOf: url) == contents)
+    }
+
+    @Test
+    func emptyTimelineCannotExposeGalleryContentInALiveSnapshot() {
+        let provider = QuoteTimelineProvider()
+        let entry = provider.snapshotEntry(from: Timeline(entries: [], policy: .never))
+        #expect(entry.snapshot.status == .unavailable)
+        #expect(entry.snapshot.quote == nil)
+        #expect(entry.snapshot.destination == .openApp)
+    }
+
+    @MainActor
+    @Test
+    func widgetContentUsesTheConfiguredPaperAndRespondsToAppearance() throws {
+        let entry = RunicQuoteEntry.placeholder()
+        let view = RunicQuoteWidget.content(for: entry)
+        let light = try self.image(view.environment(\.colorScheme, .light))
+        let dark = try self.image(view.environment(\.colorScheme, .dark))
+        #expect(light != dark)
+        for appearance in [ColorScheme.light, .dark] {
+            let background = WidgetBackgroundView(entry: entry).environment(\.colorScheme, appearance)
+            let expected = AppThemePalette.themed(entry.snapshot.theme, for: appearance).background
+            #expect(try self.image(background) == self.image(expected))
+        }
+    }
+
     @Test
     func snapshotUsesTheSharedStoreAndTimelineAppliesInstanceOverrides() async throws {
         registerProviderFactories()
