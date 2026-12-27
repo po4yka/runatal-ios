@@ -353,3 +353,28 @@ extension DailyReminderViewModelTests {
         #expect(repository.saveCalls.count == 1)
     }
 }
+
+#if os(iOS)
+    extension DailyReminderViewModelTests {
+        @Test
+        func pausedReminderOffersSettingsInsteadOfSilentlyDisablingTheRequest() async throws {
+            let client = ReminderClientSpy()
+            client.authorized = false
+            let preferences = ReminderPreferencesSpy()
+            preferences.value.dailyReminderEnabled = true
+            let model = DailyReminderViewModel(client: client, preferencesRepository: preferences)
+            let host = await CoverageHost(DailyReminderView(viewModel: model))
+            defer { host.close() }
+            try #require(await host.shows("Open notification settings"))
+            #expect(host.contains("Reminder paused. It can resume when you allow notifications. Turn it off here to cancel it."))
+            #expect(model.state.errorMessage == DailyReminderError.permissionDenied.localizedDescription)
+            #expect(client.scheduledTimes.isEmpty)
+            #expect(preferences.value.dailyReminderEnabled)
+            client.authorized = true
+            await model.onAppear()
+            #expect(await TestSupport.eventually { !host.contains("Open notification settings") })
+            #expect(model.state.isEnabled)
+            #expect(client.scheduledTimes == [.morning])
+        }
+    }
+#endif
