@@ -6,11 +6,9 @@
 //
 
 import Foundation
-@testable import RunicQuotes
 import Testing
 
-/// Widget extension binaries do not export symbols for direct unit testing, so these tests
-/// validate the shared RunicQuotes types that power widget behaviour.
+/// Validate the shared models as compiled by the widget.
 @Suite(.tags(.widget))
 struct QuoteTimelineProviderTests {
     @Test

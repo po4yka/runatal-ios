@@ -49,7 +49,9 @@ private struct WidgetBackgroundView: View {
 }
 
 /// Widget bundle
-@main
+#if !WIDGET_TESTING
+    @main
+#endif
 struct RunicQuotesWidgetBundle: WidgetBundle {
     var body: some Widget {
         RunicQuoteWidget()

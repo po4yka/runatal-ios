@@ -8,10 +8,13 @@
 
 /* Begin PBXBuildFile section */
 		0039D89D00A2F0120A57889A /* CreateEditQuoteView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C432F2CB44FAD0C8430BA5FB /* CreateEditQuoteView.swift */; };
+		006CEFB41A709CFF2C9B83BB /* AppConstants.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3923750024819D8496CAE6BD /* AppConstants.swift */; };
 		011F80F8CB52EF227A76523D /* AppTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 099C2344CCF7330441E5D5A5 /* AppTab.swift */; };
 		013BD1CD4B62EBCA2F28248F /* AppRootComponent.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA95E99F69593455DF85CA98 /* AppRootComponent.swift */; };
+		015F7D3367C2F685B4B20901 /* QuoteSeedCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = DAE1A2EF70BCF97615EB30A8 /* QuoteSeedCatalog.swift */; };
 		01D9ACC3C491CEBCFF48A22E /* LegacyCirthEncodingMigration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D4AB74F5FDD0776AAEAC8BB /* LegacyCirthEncodingMigration.swift */; };
 		026A7A4F6C030E8CDD47AC0B /* QuoteData.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6FAA2892A9002B0262EB598 /* QuoteData.swift */; };
+		029F427CFE726A97E4CA0419 /* Quote.swift in Sources */ = {isa = PBXBuildFile; fileRef = 824C528D8EA4F2613FB657E3 /* Quote.swift */; };
 		02C15FA33B7DEB589EFCB531 /* WidgetSharedLogicTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8D8389F524E5293E7389ABC /* WidgetSharedLogicTests.swift */; };
 		0417384EE552D2DD50CB0FA0 /* erebor_tables.json in Resources */ = {isa = PBXBuildFile; fileRef = FB402CDE6A9D2B1D79EAAD49 /* erebor_tables.json */; };
 		04BC25F8DAEBE20BAD7199D8 /* PhotoLibraryImageSaver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53F4347211000A72D3156A03 /* PhotoLibraryImageSaver.swift */; };
@@ -19,8 +22,13 @@
 		086FDA1E9927DBD46404558E /* source_manifest.json in Resources */ = {isa = PBXBuildFile; fileRef = 051D10FB26786E9F8A6E5096 /* source_manifest.json */; };
 		08E7C8D8B9D7FAD57BB73468 /* QuoteSearchResultsSectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C46530A831316B5DC7F21AEB /* QuoteSearchResultsSectionView.swift */; };
 		09E8E2AF21F800F94706D3CA /* CirthGraph.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84AFA3BA48ADFB447F4A0605 /* CirthGraph.swift */; };
+		09F25DC18F2DEDD8371BD043 /* QuotePack.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0772DDF200F344D99763EDE5 /* QuotePack.swift */; };
 		0A38C3D20E4A5E5DD642E1E6 /* proto_norse_lexicon.json in Resources */ = {isa = PBXBuildFile; fileRef = EA79F1EF076584C30A2E8F1A /* proto_norse_lexicon.json */; };
+		0A56CE54A619904330C466B0 /* WidgetProviderIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F11BCF0FAAC5B15931EFD22 /* WidgetProviderIntegrationTests.swift */; };
+		0B6236A25BB0C8887FB7D187 /* RunicQuoteEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3708C45340DFD63A8B0F4FBD /* RunicQuoteEntry.swift */; };
 		0B76614961E8C2A68C51FC03 /* UserPreferencesRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84E13AAAD7A9D226EC598ED7 /* UserPreferencesRepository.swift */; };
+		0BBEC7EDAC6AD12AD09A69FE /* PhraseMatchInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD9934BF70054F73F19E1238 /* PhraseMatchInput.swift */; };
+		0CE05B06EB79F2C1F7D9786C /* AssetTranslationDatasetProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 440CEEC8BF8D447EDB2E29DE /* AssetTranslationDatasetProvider.swift */; };
 		0D8642CD4E7E9D7C4428C385 /* RuneEditorialContext.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1621F6DFB4C7A96D3F7B60A /* RuneEditorialContext.swift */; };
 		0DB07669BCCA55CFC4A971BB /* SettingsWidgetSectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7F1CD1D66B098CB8391721C /* SettingsWidgetSectionView.swift */; };
 		0DC1B49BC7E554073442F90C /* SourceLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA65E63542E21D1270DF1CB3 /* SourceLink.swift */; };
@@ -29,11 +37,15 @@
 		0F5CCBE215D625F56CE5FF4C /* RunicTransliterationResult.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38980B4EAD1BBDBBCB4701A0 /* RunicTransliterationResult.swift */; };
 		0F9AB941539982F69DCCE7CF /* DailyReminderViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A524952BB1F2ECE93805F64 /* DailyReminderViewModelTests.swift */; };
 		10695CE75AA38F66515EBF5B /* CirthMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E501CC20F94D2F90B7A211D /* CirthMap.swift */; };
+		10A735C0748D0E43D47EFB26 /* RunicFont.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7717F484AC75C90A2D3B5A01 /* RunicFont.swift */; };
 		10BBCE73247AE674E321BD5C /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A12F8044DB7C3C929720833B /* OnboardingView.swift */; };
 		1117559BAE98E36E98248942 /* TranslationBackfillState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 655944F273A98C8FDC199AF3 /* TranslationBackfillState.swift */; };
 		11453EF00A6D1BD4774CE65D /* QuoteInputValidation.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5EB8165CD9ECBE63CCA19EB /* QuoteInputValidation.swift */; };
+		11A40A247C18B9B672DFA02F /* HistoricalGlyphInventory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72B5530EEC3C2846644B5287 /* HistoricalGlyphInventory.swift */; };
+		121FC0D61C5E0677D039D385 /* CirthGraph.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84AFA3BA48ADFB447F4A0605 /* CirthGraph.swift */; };
 		126B49736074AFEA39AEC455 /* AppConstants.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3923750024819D8496CAE6BD /* AppConstants.swift */; };
 		1288282C069492CF3B3759E3 /* DynamicTypeSupportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 434663C4325AC6EE65B74D17 /* DynamicTypeSupportTests.swift */; };
+		12C11F6F1578EF6265D7EC01 /* UserPreferencesRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84E13AAAD7A9D226EC598ED7 /* UserPreferencesRepository.swift */; };
 		13DCD4137E5BCE5A87BA0D1C /* QuoteInputValidationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 483FBF67B468118B34B2D671 /* QuoteInputValidationTests.swift */; };
 		13F089B43BF0C9CAE77274BB /* QuoteClipboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5501CFC5326CC56DEF9D1C3 /* QuoteClipboard.swift */; };
 		141F2F2192D738B66E839AB2 /* Color+Grayscale.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68374746B6819E453C693058 /* Color+Grayscale.swift */; };
@@ -43,12 +55,15 @@
 		15620636F712D7DF21043982 /* attested-quotes.json in Resources */ = {isa = PBXBuildFile; fileRef = 5F777F1DE186C172F4F0D819 /* attested-quotes.json */; };
 		15B2F28DB9FBB82E3D9005AE /* quotes.json in Resources */ = {isa = PBXBuildFile; fileRef = E74382339680BCDC248E90D2 /* quotes.json */; };
 		15E980D5B3A69EFD9577C2B7 /* QuoteReading.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6F4C6897C66A4C2E2BEB324 /* QuoteReading.swift */; };
+		18814552C44C37E00672AFBA /* WidgetConfigurationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CBAC10265FA20D8F449F117 /* WidgetConfigurationTests.swift */; };
 		191A6606A0D2077ECC1D8A81 /* OldNorseGrammarContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D381CFD9DA9B2A57F08D483B /* OldNorseGrammarContractTests.swift */; };
 		19F65364BB12089BD56F1900 /* legacy-quotes.json in Resources */ = {isa = PBXBuildFile; fileRef = 729406B9BE8B742600821A96 /* legacy-quotes.json */; };
+		1A652F8EA6F11DD202764BD4 /* DynamicTypeSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA92BAFC2E41A80A9CAFBC7B /* DynamicTypeSupport.swift */; };
 		1C088E7AC2C15936D79C820C /* Haptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8A760915913A7ACBEF831D3 /* Haptics.swift */; };
 		1C47444480A42FFAD53E049C /* TranslationRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = C376223F7739359825DF2503 /* TranslationRecord.swift */; };
 		1C62F63AD632088C49FC6BFD /* ReadingAppearanceControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11B3BDBD27F2BC959B853B9A /* ReadingAppearanceControllerTests.swift */; };
 		1C639A7EBCA5169E1270BC86 /* RunicPhraseTemplateResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81E796256FB6DDB838D78E25 /* RunicPhraseTemplateResolver.swift */; };
+		1CFED064EEE146252B6632F7 /* EnglishSyntaxParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2A926B2D1D6E0385CF2FBAC /* EnglishSyntaxParser.swift */; };
 		1F95CFB7FB7BF62AC3455905 /* paradigm_tables.json in Resources */ = {isa = PBXBuildFile; fileRef = B61E21E7B9A4101FEDBCED99 /* paradigm_tables.json */; };
 		2050B7102C2065AB8792FF09 /* RunicFont.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7717F484AC75C90A2D3B5A01 /* RunicFont.swift */; };
 		211DDC3DF4D6EA215738AF0A /* RunicQuotesUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5037407413A7D34EC185279E /* RunicQuotesUITests.swift */; };
@@ -62,19 +77,23 @@
 		23AF7AFAD137BC767E34A367 /* TranslationBackfillTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C296C464A14744D50BB370DC /* TranslationBackfillTests.swift */; };
 		25071A27E9B2F9D76C9D108E /* AppThemePalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D057DD4B6AA1E732D565F36 /* AppThemePalette.swift */; };
 		25D290090E22AA8D645C2A9A /* UserPreferencesMutation.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB5A81B02734C4B7F9068B1D /* UserPreferencesMutation.swift */; };
+		27CFE7BBC60A38E2DDA61308 /* QuoteTimelineProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED3995C194091E379986B7FA /* QuoteTimelineProvider.swift */; };
 		287F4379762A8AD68BE7D8A5 /* RunicTipsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34CF2AD2D89303B5902B017D /* RunicTipsTests.swift */; };
 		28BFD81192C0FCF7FF41EB08 /* NativeRunicFontTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04F014095440AC21956F4655 /* NativeRunicFontTests.swift */; };
 		29B9E9ADFD6E1AD3077E6053 /* RunicTextBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 319E8EBEC664357D97F6BBD2 /* RunicTextBundle.swift */; };
 		2A59105385340183C91A5D40 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = D66DF992AD1C9DB6BB78E142 /* LaunchScreen.storyboard */; };
 		2A695DE651B4B834619F0BC7 /* attested-quotes.json in Resources */ = {isa = PBXBuildFile; fileRef = 5F777F1DE186C172F4F0D819 /* attested-quotes.json */; };
+		2AA4AD43BEFCE6382AF041F3 /* AppTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 099C2344CCF7330441E5D5A5 /* AppTab.swift */; };
 		2B04537C532349F0AACA790E /* QuoteSeedReceipt.swift in Sources */ = {isa = PBXBuildFile; fileRef = D96927F8E28E008282576D37 /* QuoteSeedReceipt.swift */; };
 		2B548269E6367A5C8619ACCF /* DatabaseCoordinatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4379492DB16FEA7E0ABFB5C /* DatabaseCoordinatorTests.swift */; };
 		2B64BFAC73A3696D99C968BD /* RunatalCirth-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = 17C99FAFF512BE3F9CF18CE3 /* RunatalCirth-OFL.txt */; };
 		2B726218E57D082A3D6DA7F3 /* ArchiveFeatureComponent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 427F1607A68A0BA8D068B429 /* ArchiveFeatureComponent.swift */; };
 		2BBC9BE57BB18BC0882B6621 /* ShareRenderingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 93CD2F22FE89143717AB0712 /* ShareRenderingTests.swift */; };
+		2C24C504B3F5AE565EFF6D39 /* TranslationEvidenceSynthesizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19C8E1FD730983748E0B1FF6 /* TranslationEvidenceSynthesizer.swift */; };
 		2C5F2FA7A4357D95ECB849E9 /* QuotePackDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CB6A796B83587330B9AB2C0 /* QuotePackDetailView.swift */; };
 		2C66E92E3BBE29756A155BCF /* AppConstants.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3923750024819D8496CAE6BD /* AppConstants.swift */; };
 		2C7F2E1735E7B3C5D9DD5FD2 /* CreateEditQuoteViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36A6FD9924A5EC1F4091D017 /* CreateEditQuoteViewModel.swift */; };
+		2DCD6585C8850BC0BF7B133D /* ElderFutharkTranslationEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 525292EE1D9128609ABFD3B2 /* ElderFutharkTranslationEngine.swift */; };
 		2DEDA57AE81BEB74809E5E2B /* WidgetMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42EBB6B11964F6BFB456D402 /* WidgetMode.swift */; };
 		2DF641557C68889A9A6DE345 /* ReadingSearchField.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8AF6C118C3A39025060EBD6 /* ReadingSearchField.swift */; };
 		2E42BD2566940897321AE489 /* QuotePackInstallerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A49A947CDA00A5801EF9779F /* QuotePackInstallerTests.swift */; };
@@ -87,6 +106,7 @@
 		3103C56F8C3ECA08FA121C44 /* RunicTextBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 319E8EBEC664357D97F6BBD2 /* RunicTextBundle.swift */; };
 		317C5D435035A537B0CB87DE /* ReadingLibrarySnapshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E170095A07D2CCFB0B32FB59 /* ReadingLibrarySnapshotTests.swift */; };
 		31A0890B597116EE6FA80383 /* FeatureDiscoveryControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1CA06C8B192D4EE0294B86A /* FeatureDiscoveryControllerTests.swift */; };
+		327E6960ABE174CD639A2F05 /* DatabaseCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = F516A2CACE7DDDCB2CDFBE8A /* DatabaseCoordinator.swift */; };
 		3294DDD2E2901AABD9A7591A /* RunicTransliterationContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BDFBE5E2049265E7CE6F464 /* RunicTransliterationContractTests.swift */; };
 		332B7CAA55BEE86631F6859D /* TipKitUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C86B69FE3138573C3BADC6F /* TipKitUITests.swift */; };
 		3390DC464B9F027BA3D6CE9B /* SearchViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A21A6613E5DAD980260C7750 /* SearchViewModelTests.swift */; };
@@ -95,11 +115,13 @@
 		34363C10AA37E64A010147E3 /* SettingsViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 927908F9119D131D5B0AFA82 /* SettingsViewModelTests.swift */; };
 		3469E397AD3AD02541DEB6D0 /* QuoteRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = C086E6B5E1D77DDAAA16CD5B /* QuoteRepository.swift */; };
 		37C424FEFB32320C0C76733A /* TranslationProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDF889421625DED6C4D079F /* TranslationProvider.swift */; };
+		37D2DB448ACCB4520A0DB604 /* QuoteReading.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6F4C6897C66A4C2E2BEB324 /* QuoteReading.swift */; };
 		38B9C876638AB30653F8E765 /* SettingsLivePreviewSectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 905C08E9F45C0E02763F20FF /* SettingsLivePreviewSectionView.swift */; };
 		38D69BBFBCC2E7945E0BC684 /* RunicTransliterationResult.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38980B4EAD1BBDBBCB4701A0 /* RunicTransliterationResult.swift */; };
 		3913110DB044802AB60FCFB9 /* PreviewIsolationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52EC3D7DB7C41835D7F523E3 /* PreviewIsolationTests.swift */; };
 		396A3D47B9F051CE09A7471A /* PersistentStoreMigrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C00C2B061A2AA7E98F85E9B /* PersistentStoreMigrationTests.swift */; };
 		3A0DC1F17229491ADF1BF1FC /* DynamicTypeSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA92BAFC2E41A80A9CAFBC7B /* DynamicTypeSupport.swift */; };
+		3A2E8C7C2DD5D828186CC245 /* CirthMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E501CC20F94D2F90B7A211D /* CirthMap.swift */; };
 		3A47C82A0BD3381AF8134324 /* DeepLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8CA96F011684EEF607F274 /* DeepLink.swift */; };
 		3A6166397859F894E2975585 /* DailyReminderClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07DBFCAF77CEF8E3BD560BA2 /* DailyReminderClient.swift */; };
 		3B1D9522F1FA6D06C65684A9 /* ScenePrivacyCoverTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 901CABCD7D45059F19BFF55F /* ScenePrivacyCoverTests.swift */; };
@@ -114,12 +136,17 @@
 		4206CF10E41D67894E0EFB8D /* RunicTransliteratorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 254648007D90E0C204E80CCD /* RunicTransliteratorTests.swift */; };
 		432E25AED3CDFE4AA57C53BD /* SettingsAppearanceSectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8076C70E5718AF839EC2382 /* SettingsAppearanceSectionView.swift */; };
 		436D05A7A94E076E3D9FE27D /* TranslationAccuracyContextView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47E266BF28E0883FBD1DB5C4 /* TranslationAccuracyContextView.swift */; };
+		441AE92E0AC7E442D0FED36D /* WidgetAccessoryViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83B6E2981E9C96A734A5B390 /* WidgetAccessoryViews.swift */; };
 		446884509E0BD07BBA9329B6 /* QuotePacksView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 603D96BC013E882E70E437E2 /* QuotePacksView.swift */; };
+		4471F07B869B4C19CBAA6353 /* HistoricalTranslationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 735E032A4D79140DE918EB09 /* HistoricalTranslationService.swift */; };
+		460D74046F9B1BB5A8CE003C /* DailyReadingReminder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 255787EA60EEE2303FFA8BBA /* DailyReadingReminder.swift */; };
 		463F8F431DC9AB1760B5532F /* QuoteProviderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E08E04E07E7F3BE7D741792 /* QuoteProviderTests.swift */; };
+		46AF5F1819FEBE5C02D80E53 /* QuoteRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = C086E6B5E1D77DDAAA16CD5B /* QuoteRepository.swift */; };
 		46B0A4AAD899F99EF0303A1D /* WidgetMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42EBB6B11964F6BFB456D402 /* WidgetMode.swift */; };
 		46E53617063D01BD9178AB6B /* RunicQuoteWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12EDBBCEE515BC6A58EE61D7 /* RunicQuoteWidget.swift */; };
 		4718B077D321E7BE7379DD4C /* RunicFontConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84E5680C9E1529A0B6D900E4 /* RunicFontConfiguration.swift */; };
 		476D013F0A8FD29F3011E81B /* elder_attested_forms.json in Resources */ = {isa = PBXBuildFile; fileRef = 247674C8F3D61C2595BB626E /* elder_attested_forms.json */; };
+		486D44BEABAC454BA166178F /* WidgetConfigurationIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B25A571EA77DC7FC0F66F44 /* WidgetConfigurationIntent.swift */; };
 		494B330BF7247D6813847D19 /* grammar_rules.json in Resources */ = {isa = PBXBuildFile; fileRef = AC557E77DECE377392EBADFB /* grammar_rules.json */; };
 		4A8773F73E8E26D4F8A6DC99 /* SavedAssessmentSourcesButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5CA0A319719C54AAE41B999 /* SavedAssessmentSourcesButton.swift */; };
 		4A8A55AA4277C3366CC988FA /* ModelContainerHelperTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BCBEABE477A971974482F32 /* ModelContainerHelperTests.swift */; };
@@ -132,17 +159,20 @@
 		509084CA5A4A1C519EBF90B7 /* OldNorseSentenceGrammar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 878AC839321EC4AABC6FE407 /* OldNorseSentenceGrammar.swift */; };
 		50A9927028BEBA261290684D /* UserPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA53EDE9F12376E5252378D4 /* UserPreferences.swift */; };
 		50F26AB4FE8515945AD34FF0 /* RunicQuotesUITestCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8DA9E52064AF2BEEFEAB99C /* RunicQuotesUITestCase.swift */; };
+		51547C2867393922929B1533 /* CoastEngraving.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9AB4F9FF975E46A73F9E2844 /* CoastEngraving.swift */; };
 		5363ADAD1F44DCB98B94275C /* RunicTransliterator.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF4E39481FE5CC535021F03E /* RunicTransliterator.swift */; };
 		537E69EFC0E84597FCD9BA99 /* RunicPresentationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34B5953B4FF0272E52864667 /* RunicPresentationTests.swift */; };
 		53BC4BA77C4E5B76006CCBD8 /* EnglishSyntaxParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2A926B2D1D6E0385CF2FBAC /* EnglishSyntaxParser.swift */; };
 		53DF0C312998530712C48347 /* TranslationModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B74109942680D89807D1807 /* TranslationModels.swift */; };
 		54C43A3CF875C222426A03F1 /* QuoteProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2ED608F00B70B2BC378B5BF3 /* QuoteProvider.swift */; };
 		558E5D11FACA438B904E5AE9 /* AppTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78B218CD2F98CC6AC16F46E0 /* AppTheme.swift */; };
+		570F0275111EA6C284FF03E6 /* PhotoLibraryImageSaver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53F4347211000A72D3156A03 /* PhotoLibraryImageSaver.swift */; };
 		574C8D2B97FBB937C5A7FED7 /* MainTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C98C7A97DC8319C623A1F492 /* MainTabView.swift */; };
 		57EFFF0F1DB3ABC30864C045 /* gold_corpus.json in Resources */ = {isa = PBXBuildFile; fileRef = 3F2281E0B7AF872C12BF47D6 /* gold_corpus.json */; };
 		58ED532CC0A1C130875C53BB /* InputLengthBoundaryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F8CDC5AFBF90BED2A38ECF7 /* InputLengthBoundaryTests.swift */; };
 		59A1192416D1034623DAEFC3 /* ModelContainerHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DA227928089FE875FE01BDE /* ModelContainerHelper.swift */; };
 		59C39DC0FD287FD6272192DB /* DatabaseCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = F516A2CACE7DDDCB2CDFBE8A /* DatabaseCoordinator.swift */; };
+		59F394F20699E6656973EC74 /* QuoteQueries.swift in Sources */ = {isa = PBXBuildFile; fileRef = 392643A03974647648A5AF59 /* QuoteQueries.swift */; };
 		5A4A56624D286640BECC1719 /* TranslationRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A9FAFA1332C6B784029AC3A /* TranslationRepository.swift */; };
 		5A5F6272C576B4A932A2262E /* UserPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA53EDE9F12376E5252378D4 /* UserPreferences.swift */; };
 		5A99255C399744A04DF7F6CC /* TranslationDatasetValidation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D4AB4A3436F453B7D491EF3 /* TranslationDatasetValidation.swift */; };
@@ -152,12 +182,18 @@
 		5CB07DC81B326FEC9670D7A2 /* RuneInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B4DCA888BC282F783C9ABDD /* RuneInfo.swift */; };
 		5CBF6EA63D8D81A8E77FE8C4 /* UITestPersistentStoreConfigurator.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD5F0EEAF0B1A2B31C1EDDFD /* UITestPersistentStoreConfigurator.swift */; };
 		5ED8286AD3BBD23873DAA22A /* EnglishSyntaxParserTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A765296B47A035B500648041 /* EnglishSyntaxParserTests.swift */; };
+		5EE46DAC2C7DA78B497B0BD7 /* ModelContainerHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DA227928089FE875FE01BDE /* ModelContainerHelper.swift */; };
 		5FBFBA003087B8E018D6068A /* DailyReadingReminder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 255787EA60EEE2303FFA8BBA /* DailyReadingReminder.swift */; };
 		60A1DCF4ED512FF26F6144DE /* TranslationSupplementarySectionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E110C363B0E8CEF8B96E9320 /* TranslationSupplementarySectionsView.swift */; };
 		61CED65DDF1E345890F910B8 /* QuoteListRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7340ECEBC0AE69020E0C1F6B /* QuoteListRow.swift */; };
+		61FDF52F755F2D9DB7B8F886 /* RunicTransliterationResult.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38980B4EAD1BBDBBCB4701A0 /* RunicTransliterationResult.swift */; };
 		620D89602414F4C67CDE6ECC /* QuoteFeatureComponent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68A455E0B4BD20626D68ED5D /* QuoteFeatureComponent.swift */; };
 		63C3680FB7D6E17038385A71 /* DatabaseCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = F516A2CACE7DDDCB2CDFBE8A /* DatabaseCoordinator.swift */; };
 		6400E875C402A12BD919BEE0 /* runic_corpus_refs.json in Resources */ = {isa = PBXBuildFile; fileRef = B6CBFE370E4B6FB5AAAA5DF7 /* runic_corpus_refs.json */; };
+		645E9707C92F56032E0724FA /* WidgetReadingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CBC2A00DCF25D4152100672 /* WidgetReadingView.swift */; };
+		646E6EA63208894F594723C7 /* Haptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8A760915913A7ACBEF831D3 /* Haptics.swift */; };
+		64ED138C1724E3AB1AB5B1CF /* RunicFontConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84E5680C9E1529A0B6D900E4 /* RunicFontConfiguration.swift */; };
+		6579FF1D8C367CEBF925CADD /* TranslationModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B74109942680D89807D1807 /* TranslationModels.swift */; };
 		6682AC77AB0DE072D9144C52 /* grammar_rules.json in Resources */ = {isa = PBXBuildFile; fileRef = AC557E77DECE377392EBADFB /* grammar_rules.json */; };
 		673BF3A4CF53E0E612529135 /* WidgetLibraryService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C871A7121BE808675F20EA4 /* WidgetLibraryService.swift */; };
 		6835064256E0E551B76CEBFD /* HistoricalTranslationBoundaryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F7B0FD9BBEBDB32E9635C51 /* HistoricalTranslationBoundaryTests.swift */; };
@@ -169,27 +205,36 @@
 		6BD08B45794A429D3A16CFE0 /* BabelStoneRunic.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 97901C0182B80CACC32A10D7 /* BabelStoneRunic.ttf */; };
 		6C6B492202A9D5A42EE274A5 /* NotoSansRunic-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 32D3BA9B28CF8FB640C23F9F /* NotoSansRunic-Regular.ttf */; };
 		6E9E76F747D0C2560143CAD8 /* LegacyGeneratedRuneMigrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DC392C0757972C997DE3D25 /* LegacyGeneratedRuneMigrationTests.swift */; };
+		6EB7610DB44075A4E7F095DE /* RuneInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B4DCA888BC282F783C9ABDD /* RuneInfo.swift */; };
+		6EDEAD266C98C12F801C3984 /* LegacyCirthEncodingMigration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D4AB74F5FDD0776AAEAC8BB /* LegacyCirthEncodingMigration.swift */; };
 		6F1991AA8FDF3FED15561301 /* HistoricalTranslationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 735E032A4D79140DE918EB09 /* HistoricalTranslationService.swift */; };
 		6FBA537C07FD9903C884C206 /* NotoSansRunic-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 32D3BA9B28CF8FB640C23F9F /* NotoSansRunic-Regular.ttf */; };
 		708E2282EE3EB38594BE7D4B /* TranslationProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDF889421625DED6C4D079F /* TranslationProvider.swift */; };
 		71D017DA402FAAE26D6D1D5C /* HistoricalGlyphInventory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72B5530EEC3C2846644B5287 /* HistoricalGlyphInventory.swift */; };
 		71D15CA19762A6F0A92998BD /* gold_corpus.json in Resources */ = {isa = PBXBuildFile; fileRef = 3F2281E0B7AF872C12BF47D6 /* gold_corpus.json */; };
 		71E10173CBB7BC2C3B7D379E /* RunicTipViewStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 564AEFC9FA3505F84ED738E7 /* RunicTipViewStyle.swift */; };
+		7228BEE821BD23981116A61A /* TranslationDatasetValidation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D4AB4A3436F453B7D491EF3 /* TranslationDatasetValidation.swift */; };
 		724DA3EEC8AB06475E56DDAA /* LibraryFilterPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 334FE13816637BCDFDD5EF95 /* LibraryFilterPicker.swift */; };
 		730EB1B3FCAC91086FB7CE28 /* RunicQuotesApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FBEFFAC55FDA3C9150DBDF3 /* RunicQuotesApp.swift */; };
 		73955CEC8752D264A8CDADBB /* UserPreferencesMutation.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB5A81B02734C4B7F9068B1D /* UserPreferencesMutation.swift */; };
+		7492A9405677DF244FABDF5A /* QuoteCatalogUpgrade.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44432773198273AF5D770878 /* QuoteCatalogUpgrade.swift */; };
 		76C91D2971EDA806FA268594 /* ReadingAppearanceController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C844D241A189703EB0DEE0C /* ReadingAppearanceController.swift */; };
 		772E1BF996C74A38DD4873DF /* QuoteSeedCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = DAE1A2EF70BCF97615EB30A8 /* QuoteSeedCatalog.swift */; };
 		773561F4E9631603F60CDA2A /* TranslationDatasetValidationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 667D0D688E11DD0BE8E2C00D /* TranslationDatasetValidationTests.swift */; };
 		784AEE7E4F062A14985A6785 /* SearchViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 818A0D3DD3717E173D7F3879 /* SearchViewModel.swift */; };
 		787B4FDD3611E1B5931A0068 /* younger_phrase_templates.json in Resources */ = {isa = PBXBuildFile; fileRef = 8361DF9EB2E970107F3D328F /* younger_phrase_templates.json */; };
 		7908DF1D0CE5EEEF622595F4 /* ModelContainerHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DA227928089FE875FE01BDE /* ModelContainerHelper.swift */; };
+		7A4319CF52907C5C7BFD6067 /* OldNorseSentenceGrammar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 878AC839321EC4AABC6FE407 /* OldNorseSentenceGrammar.swift */; };
 		7A45931651C0FA816B13E696 /* Color+Grayscale.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68374746B6819E453C693058 /* Color+Grayscale.swift */; };
+		7AE9F07847264ECB572C6795 /* LegacyGeneratedRuneMigration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D5F833D37E6EBCBB4D49C75 /* LegacyGeneratedRuneMigration.swift */; };
 		7BA2CDCC116E5379C1F1CE11 /* AppSearchCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A806762B687FFB8DB3FCB63A /* AppSearchCoordinator.swift */; };
 		7BEA39CA07995B21E739BD68 /* WidgetViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = DCF06D889D3A3AC61D89E477 /* WidgetViews.swift */; };
+		7CB73642DEA21FA9B6898389 /* TranslationBackfillWorker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AAAFEA03CB24FCD2DDB641C /* TranslationBackfillWorker.swift */; };
+		7CF7B0E330120379EF8CF8E2 /* RunicThemeEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D65B56077DA6F8023641044 /* RunicThemeEnvironment.swift */; };
 		7D1A20FD7FE1F1637A4C30F1 /* RunatalCirth-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = 17C99FAFF512BE3F9CF18CE3 /* RunatalCirth-OFL.txt */; };
 		7D6B970F4392C31BE31A9AA7 /* quote-packs.json in Resources */ = {isa = PBXBuildFile; fileRef = 9EEC4B0F05DF5286795C8AAA /* quote-packs.json */; };
 		7DA58A681ABBCB7A684E8802 /* QuoteClipboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5501CFC5326CC56DEF9D1C3 /* QuoteClipboard.swift */; };
+		7E9B81D791D4E15222AFFD33 /* QuoteProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2ED608F00B70B2BC378B5BF3 /* QuoteProvider.swift */; };
 		7ECB9E52845F3A7A44C06792 /* CollectionShelfRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95DA5226EBC82E1F360D3919 /* CollectionShelfRow.swift */; };
 		800373DBAA992BA37EC09637 /* QuoteCatalogTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 618EFF4F43CEF6C744D1B9E5 /* QuoteCatalogTests.swift */; };
 		804EC8C73A8B78699841AEEA /* Quote.swift in Sources */ = {isa = PBXBuildFile; fileRef = 824C528D8EA4F2613FB657E3 /* Quote.swift */; };
@@ -197,24 +242,33 @@
 		80C5E2F18FB13FA107D1CC24 /* QuoteView+Previews.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB5A61C14BCE1566A67A6C91 /* QuoteView+Previews.swift */; };
 		80ED2EF82ADC7F0A5CD95E2F /* AppSearchCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A806762B687FFB8DB3FCB63A /* AppSearchCoordinator.swift */; };
 		811B564BE30434EC72C57133 /* QuoteSourceSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 089E0F4EDE62AA571B2CE092 /* QuoteSourceSheet.swift */; };
+		819610D36C644BAD20634D05 /* EreborCirthTranslationEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = C37C8A2EC5DA638A4E67B6C5 /* EreborCirthTranslationEngine.swift */; };
 		82C16CE93A91889F71DFF647 /* RunicScript.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01FEF97BAB04EAD97712BBC0 /* RunicScript.swift */; };
 		84C05D6A26DA4BBBF6018A73 /* WidgetTimelineGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1C901D68B1DE369B306CD39 /* WidgetTimelineGenerator.swift */; };
 		84C76C8EB42F87063AA36398 /* QuoteSeedReceipt.swift in Sources */ = {isa = PBXBuildFile; fileRef = D96927F8E28E008282576D37 /* QuoteSeedReceipt.swift */; };
 		84E7333A297E2A9FF1542636 /* NeedleFoundation in Frameworks */ = {isa = PBXBuildFile; productRef = 5FBD2CF4C3C02FECE7FE1001 /* NeedleFoundation */; };
 		84FCA4D0DDBE901E4B7A775F /* WidgetStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1B87B33A496BEDBE1CAF18D /* WidgetStyle.swift */; };
 		85190616AB849734A5D1AB40 /* SavedQuotesViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6ED7FE45AAA9DE2FFD47BFB1 /* SavedQuotesViewModel.swift */; };
+		8578D2E5A036CC55E2F16B3F /* UserPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA53EDE9F12376E5252378D4 /* UserPreferences.swift */; };
+		866B43B0D6F760869129F00C /* RunicPhraseTemplateResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81E796256FB6DDB838D78E25 /* RunicPhraseTemplateResolver.swift */; };
+		87478D6838F1F2D1BF697C34 /* TranslationBackfillState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 655944F273A98C8FDC199AF3 /* TranslationBackfillState.swift */; };
 		8846150BF69A5308DFB23E17 /* RunicPhraseTemplateResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81E796256FB6DDB838D78E25 /* RunicPhraseTemplateResolver.swift */; };
 		884BBCB6FAB4CA94523E3222 /* QuoteTimelineProviderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEBD19C931369BD601AE645E /* QuoteTimelineProviderTests.swift */; };
 		89D93EE2DFB364BA16D131D7 /* SourceLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA65E63542E21D1270DF1CB3 /* SourceLink.swift */; };
+		8A4DF79D2FC76A4EEEB0D7D2 /* RunicTransliterator.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF4E39481FE5CC535021F03E /* RunicTransliterator.swift */; };
+		8B7491D70470361CEE3954B8 /* DeepLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8CA96F011684EEF607F274 /* DeepLink.swift */; };
 		8CFC8C5E1929A8A2F656D12F /* RunicQuotesUISmokeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1025E6D342DEC7D474C2C61 /* RunicQuotesUISmokeTests.swift */; };
 		8D80C2B3919482D906777FBE /* paradigm_tables.json in Resources */ = {isa = PBXBuildFile; fileRef = B61E21E7B9A4101FEDBCED99 /* paradigm_tables.json */; };
 		8DDFB669ECC97B870DEB8F84 /* WidgetAccessoryViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83B6E2981E9C96A734A5B390 /* WidgetAccessoryViews.swift */; };
 		8DF6BA0CAFD94C19E4834064 /* HistoricalLexiconLookup.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE1A1026567AA74F2756D014 /* HistoricalLexiconLookup.swift */; };
 		8E6C177E6AF85DFDA37B58DD /* CoreUtilityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FF863F02FEC4F03142C0227 /* CoreUtilityTests.swift */; };
+		8F498E64162DC08D82A470F3 /* DailyReminderClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07DBFCAF77CEF8E3BD560BA2 /* DailyReminderClient.swift */; };
 		8F7B5043CDA9AEDD8DB0F391 /* QuoteRepositoryPerformanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61645924446BB1A7C083EE28 /* QuoteRepositoryPerformanceTests.swift */; };
+		8FC8D5CD8C7D1D317F11CF10 /* QuoteRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = 745FECC0DE71FF8A52539699 /* QuoteRecord.swift */; };
 		8FDD6ECAEEA4BFAD592DE216 /* RuneInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B4DCA888BC282F783C9ABDD /* RuneInfo.swift */; };
 		8FFD6FB1A298F74358674B92 /* WidgetRootComponent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61710702EAD8EBB58ADB6E2B /* WidgetRootComponent.swift */; };
 		9007035BA832DB526E322E4F /* RuneDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1CD62C65C9875381C9ED8440 /* RuneDetailView.swift */; };
+		903ACCC367617B2623C8311B /* QuoteClipboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5501CFC5326CC56DEF9D1C3 /* QuoteClipboard.swift */; };
 		90844CD1CB3A7A6534D60F81 /* CoreModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCCD7477D6F601FB79E68BBF /* CoreModelTests.swift */; };
 		90BE1FBC6EC509A80DAEE439 /* quotes.json in Resources */ = {isa = PBXBuildFile; fileRef = E74382339680BCDC248E90D2 /* quotes.json */; };
 		90C96E80B659D13E50CBB56E /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E144C9CE793AD73C6BC6040 /* SettingsView.swift */; };
@@ -224,6 +278,7 @@
 		93D7483DE21A717FBE49E43F /* AssetTranslationDatasetProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 440CEEC8BF8D447EDB2E29DE /* AssetTranslationDatasetProvider.swift */; };
 		94ED40B578CB689CDCBD1E79 /* TranslationComposerSectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A91E88DEBF8F0E645E31973E /* TranslationComposerSectionView.swift */; };
 		96135ADF02E80D7DF851652C /* QuoteData.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6FAA2892A9002B0262EB598 /* QuoteData.swift */; };
+		961B47236F857B1F14417F7F /* WidgetNeedleGenerated.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6482C4B72550E1786E52B3E9 /* WidgetNeedleGenerated.swift */; };
 		96BCC50C6C7DB07C38944C7F /* TranslationViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 218B6C640721AA541EAF002E /* TranslationViewModelTests.swift */; };
 		979B0013F4C60B2EB2CCA2EB /* WidgetAccessoryViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83B6E2981E9C96A734A5B390 /* WidgetAccessoryViews.swift */; };
 		98D57C93CA774A9100C31839 /* TranslationQualityRegressionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBD34CB30795DE91E7E227AF /* TranslationQualityRegressionTests.swift */; };
@@ -231,17 +286,21 @@
 		995B06203D1F75239DE2E54C /* HistoricalTranslationServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0185373B369090B54886138 /* HistoricalTranslationServiceTests.swift */; };
 		9990851D411B012084A4A92F /* ReadingAppearanceProgressTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 151F6408DEDC4DF98AF70D77 /* ReadingAppearanceProgressTests.swift */; };
 		99B35A1089034989233B4087 /* RunicFontConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84E5680C9E1529A0B6D900E4 /* RunicFontConfiguration.swift */; };
+		99CFF2946A3C9F6585A5436D /* WidgetLibraryService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C871A7121BE808675F20EA4 /* WidgetLibraryService.swift */; };
 		9AC0271A6F88DC878BAD2E5C /* SearchFeatureComponent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83DEE0FC812ECA09D5B4F64B /* SearchFeatureComponent.swift */; };
 		9AD8D3BC44EB394180B536F4 /* HistoricalLexiconLookup.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE1A1026567AA74F2756D014 /* HistoricalLexiconLookup.swift */; };
 		9B82FBA512CD488E0EF74887 /* QuoteNavigationCoordinatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BAE1EB29EA9A6EA21ADD00E /* QuoteNavigationCoordinatorTests.swift */; };
 		9C4FCE8B3A39D017CACFDA5B /* SettingsScriptSectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C091A7C2D3763C3B91CEABFD /* SettingsScriptSectionView.swift */; };
+		9C68EF4D707F6E24DE04FE91 /* UITestPersistentStoreConfigurator.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD5F0EEAF0B1A2B31C1EDDFD /* UITestPersistentStoreConfigurator.swift */; };
 		9D1D613C0055F1A800BCB1CA /* TranslationBackfillState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 655944F273A98C8FDC199AF3 /* TranslationBackfillState.swift */; };
 		9E7DCB6E38D65E70CD9E2AAB /* SavedQuotesViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9DAE19F8661871455C1DBB1 /* SavedQuotesViewModelTests.swift */; };
+		9EF09833DB1A91F407660C26 /* QuotePackInstaller.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BB7429440AC24120F509384 /* QuotePackInstaller.swift */; };
 		9F5588419BD21F54A47A774C /* ReadingPreset.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9ED52650A02D09999DFC1036 /* ReadingPreset.swift */; };
 		9F60459CCB5D8D72FF876E98 /* ArchiveView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D396CEDDBFC41F90A56FAC7B /* ArchiveView.swift */; };
 		9F641301E1707A50CCC98597 /* RunicTransliteratorPerformanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9223BDDB015089A96FF9F9F3 /* RunicTransliteratorPerformanceTests.swift */; };
 		9F6BEE946B24DC67F181CDCE /* RunicScript.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01FEF97BAB04EAD97712BBC0 /* RunicScript.swift */; };
 		9F9FB1D148A3363281B59CD6 /* dataset_manifest.json in Resources */ = {isa = PBXBuildFile; fileRef = E9FB92A723C4584BDE20B2D3 /* dataset_manifest.json */; };
+		A02D90457D27B0163AB28BE3 /* YoungerFutharkMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = 936E5F0180B59B59CC6F6882 /* YoungerFutharkMap.swift */; };
 		A088A32763F073C1700BECDC /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = F6B51B2127D3ED6FA3D88F08 /* Localizable.xcstrings */; };
 		A0D436DA7F21FE8B1D075CC1 /* UserPreferencesRepositoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1F6DCE87E4759F628AA52D7 /* UserPreferencesRepositoryTests.swift */; };
 		A214032AD13138EE854E2E4E /* CirthGraph.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84AFA3BA48ADFB447F4A0605 /* CirthGraph.swift */; };
@@ -249,15 +308,21 @@
 		A2CACB0E2A38CDE63C3A86BB /* fallback_templates.json in Resources */ = {isa = PBXBuildFile; fileRef = A6BC5C798B86BDC40880E7C1 /* fallback_templates.json */; };
 		A418BAAC19206F47791DF191 /* TranslationDataset.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E33E8BF19601454BA34EB60 /* TranslationDataset.swift */; };
 		A43B915CA98780F1A9BB2979 /* CirthEncodingContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AEAC0A870D5F1CA642276C5 /* CirthEncodingContractTests.swift */; };
+		A5479293B8FA911ABB1C36A8 /* ReadingPreset.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9ED52650A02D09999DFC1036 /* ReadingPreset.swift */; };
 		A5B753D73A1B9CE5A1087125 /* Quote.swift in Sources */ = {isa = PBXBuildFile; fileRef = 824C528D8EA4F2613FB657E3 /* Quote.swift */; };
 		A7CFEF718CDFCBAAE437D658 /* AppTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78B218CD2F98CC6AC16F46E0 /* AppTheme.swift */; };
 		A7FA44D3A3B54FEE9C2F2E41 /* WidgetEntryDataTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2212485B9EB1EF18CF3B697 /* WidgetEntryDataTests.swift */; };
+		A80687814DF8F35AFDFE94B1 /* UserFacingError.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B70F09476EA32CA35454C18 /* UserFacingError.swift */; };
+		A95E4708EB17CF57481A5011 /* DesignTokens.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB8EB935BDE8D15997738140 /* DesignTokens.swift */; };
+		AA0C20E26D72963D83F2A974 /* WidgetRefreshCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E6EF56A088A486CFE43D21E /* WidgetRefreshCoordinator.swift */; };
 		AA30B0911C14BB7F1901A249 /* SavedView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DE01F68F57434E5C9C33910 /* SavedView.swift */; };
 		AC863ED990CA226456D6CDEC /* fallback_templates.json in Resources */ = {isa = PBXBuildFile; fileRef = A6BC5C798B86BDC40880E7C1 /* fallback_templates.json */; };
 		ACC14BED6B5ADA9957EDC4C3 /* String+Search.swift in Sources */ = {isa = PBXBuildFile; fileRef = 104BD6E3309B48C7ABF739C4 /* String+Search.swift */; };
 		AD9D14A9C3E8ABB1978776D9 /* RunicThemeEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D65B56077DA6F8023641044 /* RunicThemeEnvironment.swift */; };
 		ADC9A4B1F7A17BD2517EE64E /* WidgetReadingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CBC2A00DCF25D4152100672 /* WidgetReadingView.swift */; };
 		ADE224CAB957EE2DDC38E387 /* SettingsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82E4001B0BFC0226B7679656 /* SettingsViewModel.swift */; };
+		AE26C04418DF5EE76900427D /* AppSearchCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A806762B687FFB8DB3FCB63A /* AppSearchCoordinator.swift */; };
+		AE4F823354E5E7FC14AF8FDB /* WidgetTimelineGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1C901D68B1DE369B306CD39 /* WidgetTimelineGenerator.swift */; };
 		AEA988626DD38241D6E152CA /* ScriptMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2469D71C46A5DBFB53087627 /* ScriptMenu.swift */; };
 		AECE3DE52B02A2CA5B749E6A /* EreborCirthTranslationEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = C37C8A2EC5DA638A4E67B6C5 /* EreborCirthTranslationEngine.swift */; };
 		AED3D2265B6E697390FF2B3B /* QuoteCollection.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF971F9C0D5DF5108CFC3A02 /* QuoteCollection.swift */; };
@@ -271,6 +336,8 @@
 		B153F93527B1493B2C56038D /* UserFacingError.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B70F09476EA32CA35454C18 /* UserFacingError.swift */; };
 		B19A3677BB8557D60D2EF285 /* UserPreferencesRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84E13AAAD7A9D226EC598ED7 /* UserPreferencesRepository.swift */; };
 		B1DB413116982D68D3B631BA /* DailyReminderRoutingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FE0E29E39746116F3B2814A /* DailyReminderRoutingTests.swift */; };
+		B1E5D6D8425D0B3FE9A9C01E /* TranslationProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDF889421625DED6C4D079F /* TranslationProvider.swift */; };
+		B278DBA9A544CA0C9515BB48 /* SourceLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA65E63542E21D1270DF1CB3 /* SourceLink.swift */; };
 		B45C0163ED26177B10220BF8 /* ArchiveViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E93A734C2BDE235186F4F711 /* ArchiveViewModelTests.swift */; };
 		B6A1B05386BB9F0DC118E51E /* QuoteProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2ED608F00B70B2BC378B5BF3 /* QuoteProvider.swift */; };
 		B71C7195F14E9C820CFF251A /* TranslationModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B74109942680D89807D1807 /* TranslationModels.swift */; };
@@ -280,14 +347,17 @@
 		B88170D75C198FD82715F519 /* TranslationAssetMetadata.swift in Sources */ = {isa = PBXBuildFile; fileRef = F06533559E0AC832927BEDC9 /* TranslationAssetMetadata.swift */; };
 		B88418D7ACAF99503734883B /* SettingsAccessibilitySectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BB545E6CAB4D307AB915969 /* SettingsAccessibilitySectionView.swift */; };
 		B8BAFE2579BED2D9B9055DAE /* FeatureBuilders.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01AD94C514F1E7B6C1729594 /* FeatureBuilders.swift */; };
+		B8C7D629BD2B21D4849FD906 /* RunicPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09BBC4B00E928AD3B864627D /* RunicPresentation.swift */; };
 		B9E2756B868ACCFD2952A4DC /* legacy-quotes.json in Resources */ = {isa = PBXBuildFile; fileRef = 729406B9BE8B742600821A96 /* legacy-quotes.json */; };
 		BA1356A3523154948955E9B9 /* TranslationDatasetValidation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D4AB4A3436F453B7D491EF3 /* TranslationDatasetValidation.swift */; };
 		BA67058E31B74300E5599144 /* CirthMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E501CC20F94D2F90B7A211D /* CirthMap.swift */; };
 		BB31C80F295D3F8B07B2D8AD /* WidgetRefreshCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E6EF56A088A486CFE43D21E /* WidgetRefreshCoordinator.swift */; };
 		BB65E4F0F2DA85E4DEA7DABF /* RunicTips.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92D16C456AAA0FFAC10CFBEF /* RunicTips.swift */; };
 		BB6CDC92F4D7A8FACABFDAC1 /* younger_phrase_templates.json in Resources */ = {isa = PBXBuildFile; fileRef = 8361DF9EB2E970107F3D328F /* younger_phrase_templates.json */; };
+		BC253EDC4224BABFD066644E /* AppTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78B218CD2F98CC6AC16F46E0 /* AppTheme.swift */; };
 		BC52D010671155B5E6C29045 /* YoungerFutharkTranslationEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83A6E3B0BC6638BFFA5B9B0F /* YoungerFutharkTranslationEngine.swift */; };
 		BC70B929F284050E12D43C3C /* WidgetPreviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26B0B4EFEDC1C9BA03CAE033 /* WidgetPreviewView.swift */; };
+		BD2BF47D93884CDEF7CBE399 /* QuoteInputValidation.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5EB8165CD9ECBE63CCA19EB /* QuoteInputValidation.swift */; };
 		BD52D28C8EE02E4C7843962A /* UserFacingError.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B70F09476EA32CA35454C18 /* UserFacingError.swift */; };
 		BD87D40AD69DD4D99AD8F64D /* RunicInlineTip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 301012A14BA0437BE188B048 /* RunicInlineTip.swift */; };
 		BEAA590B865B927CBFBDA170 /* UITestPersistentStoreConfigurator.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD5F0EEAF0B1A2B31C1EDDFD /* UITestPersistentStoreConfigurator.swift */; };
@@ -300,6 +370,7 @@
 		C1D5481ADF8890A64DE9814C /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = B17C5A115A183F4FAF4CADF8 /* PrivacyInfo.xcprivacy */; };
 		C2627DFEEEEE506F9D3D9A34 /* AppThemePalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D057DD4B6AA1E732D565F36 /* AppThemePalette.swift */; };
 		C31F2FF88A380C28D63E54DC /* HistoricalRuneContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 298F22C07F27A2A380014AF3 /* HistoricalRuneContractTests.swift */; };
+		C3EF990E0944ECDAA52EA7A5 /* QuoteData.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6FAA2892A9002B0262EB598 /* QuoteData.swift */; };
 		C40CA8AFB1DCE3271435CA97 /* ArchiveViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE5D2237F9A54CEB21360101 /* ArchiveViewModel.swift */; };
 		C4A9D4CA9E966E6F45AA42DE /* QuoteReading.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6F4C6897C66A4C2E2BEB324 /* QuoteReading.swift */; };
 		C4DF2F3E55725716E0E172BE /* TranslationDatasetIntegrityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1B5813B4315C63E53D584C7 /* TranslationDatasetIntegrityTests.swift */; };
@@ -310,42 +381,56 @@
 		C84DE645FB3A1055BDB9AC57 /* TranslationProvenanceDetailSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 475C3A20A9545115980B95F5 /* TranslationProvenanceDetailSheet.swift */; };
 		C909439083D8E3C938D1044F /* RunicFont.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7717F484AC75C90A2D3B5A01 /* RunicFont.swift */; };
 		C9545218280B70FFAB31AB4C /* LibraryInteractionUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5826C4E1CBF493DCE3A6E18 /* LibraryInteractionUITests.swift */; };
+		C999A2A1B51960191626DC71 /* TranslationRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = C376223F7739359825DF2503 /* TranslationRecord.swift */; };
 		C9D795C7D670DD7D92110E1D /* gold_examples.json in Resources */ = {isa = PBXBuildFile; fileRef = 37A2A006B5A63D52873219FC /* gold_examples.json */; };
 		CA3FF83FBE903B1B6FBFDB17 /* ReadingPreset.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9ED52650A02D09999DFC1036 /* ReadingPreset.swift */; };
 		CA633824CF7132B6B3C33287 /* TranslationAssetMetadata.swift in Sources */ = {isa = PBXBuildFile; fileRef = F06533559E0AC832927BEDC9 /* TranslationAssetMetadata.swift */; };
 		CA6DC566FBF027F7ECE6468A /* AppTabTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E477BE1F638D34B176D5CA9 /* AppTabTests.swift */; };
 		CB4377BE135D29304EB02D8D /* WidgetLibraryService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C871A7121BE808675F20EA4 /* WidgetLibraryService.swift */; };
 		CBC56A42ECA5A67AE559E02B /* QuoteRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = C086E6B5E1D77DDAAA16CD5B /* QuoteRepository.swift */; };
+		CE7B11882ED74E0396D7BBF0 /* WidgetRootComponent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61710702EAD8EBB58ADB6E2B /* WidgetRootComponent.swift */; };
 		D0405B678E90E09F1684C9E3 /* SettingsAboutSectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6BB898C37938DB34900B1F84 /* SettingsAboutSectionView.swift */; };
 		D0539195B2ED299275FA2B09 /* YoungerFutharkMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = 936E5F0180B59B59CC6F6882 /* YoungerFutharkMap.swift */; };
 		D0C7A4C13207FC3EA8BE3C27 /* BabelStoneRunic.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 97901C0182B80CACC32A10D7 /* BabelStoneRunic.ttf */; };
 		D19AA62480C1D5DA29C5C000 /* TranslationBackfillBatchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29272DD790785C7A54F3BE97 /* TranslationBackfillBatchTests.swift */; };
 		D1A8D4FC6CFAC09F9BADFE56 /* DailyReminderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6FF4660077FFFBB37CC5008 /* DailyReminderView.swift */; };
+		D3AB64EC82E0AEC5AD33E797 /* QuoteSeedReceipt.swift in Sources */ = {isa = PBXBuildFile; fileRef = D96927F8E28E008282576D37 /* QuoteSeedReceipt.swift */; };
+		D3EB6EC18D708AA7C80344EC /* WidgetMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42EBB6B11964F6BFB456D402 /* WidgetMode.swift */; };
 		D444A1E35CBE2987E8288664 /* SettingsTypographySectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0E61E0F369C75C40DB778C1 /* SettingsTypographySectionView.swift */; };
+		D4A020C943D0D4FB69A7195E /* TranslationAssetMetadata.swift in Sources */ = {isa = PBXBuildFile; fileRef = F06533559E0AC832927BEDC9 /* TranslationAssetMetadata.swift */; };
 		D4F0291867195E0A728E80D3 /* old_norse_lexicon.json in Resources */ = {isa = PBXBuildFile; fileRef = E51CC4F3CCD165695EB7E483 /* old_norse_lexicon.json */; };
 		D6049C13D90F761F115C96D8 /* CreateEditQuoteFeatureComponent.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6D03EF7D4EABE0B70AC7828 /* CreateEditQuoteFeatureComponent.swift */; };
 		D633B8263716DCE8FC2129E5 /* HistoricalGlyphInventory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72B5530EEC3C2846644B5287 /* HistoricalGlyphInventory.swift */; };
+		D6F050DCEC2A0C3222AECC7C /* String+Search.swift in Sources */ = {isa = PBXBuildFile; fileRef = 104BD6E3309B48C7ABF739C4 /* String+Search.swift */; };
 		D75EF3A80D504A4F63868F37 /* QuoteInputValidation.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5EB8165CD9ECBE63CCA19EB /* QuoteInputValidation.swift */; };
 		D764DE51930A043E392F8A39 /* source_manifest.json in Resources */ = {isa = PBXBuildFile; fileRef = 051D10FB26786E9F8A6E5096 /* source_manifest.json */; };
 		D7AC853C8FB1F72E2A5D1C57 /* erebor_tables.json in Resources */ = {isa = PBXBuildFile; fileRef = FB402CDE6A9D2B1D79EAAD49 /* erebor_tables.json */; };
 		D7BCFAE31F052C09CC9A2ACE /* TranslationModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 821A5A79BDA7AC1DBE2FEA4D /* TranslationModelTests.swift */; };
+		D869D3DA4374AB893FAFF25B /* TranslationDataset.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E33E8BF19601454BA34EB60 /* TranslationDataset.swift */; };
 		D8A367196567D18038288521 /* name_adaptations.json in Resources */ = {isa = PBXBuildFile; fileRef = 6C5D93583BF6F5F03F3DC330 /* name_adaptations.json */; };
+		DB316CCAE87974E8FD8BB2EC /* RunicScript.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01FEF97BAB04EAD97712BBC0 /* RunicScript.swift */; };
+		DBCB225A5F7064BD374B8092 /* QuoteCollection.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF971F9C0D5DF5108CFC3A02 /* QuoteCollection.swift */; };
 		DBE92637B7A470DDB1EB1D35 /* TerminalPhrasePunctuationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D611DB8D4AE3C8083CE51B4C /* TerminalPhrasePunctuationTests.swift */; };
 		DD456E3F879ED3B154D3E62B /* PassageActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 924D666E201FEE3A57062DAA /* PassageActions.swift */; };
 		DE19FB8EE2017881B7F61BA6 /* StrictTranslationDatasetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 557716B388AE984734086250 /* StrictTranslationDatasetTests.swift */; };
 		DE35756F327D50E365A56687 /* WidgetNeedleGenerated.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6482C4B72550E1786E52B3E9 /* WidgetNeedleGenerated.swift */; };
 		DEEDBB7267C79B1A369A59ED /* RuneEditorialContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C822E7029B429922DF30A22D /* RuneEditorialContractTests.swift */; };
 		DEEE78123E308FF2F4A19B10 /* TranslationEvidenceSynthesizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19C8E1FD730983748E0B1FF6 /* TranslationEvidenceSynthesizer.swift */; };
+		DF49C5A7547396DB760289C2 /* RunicQuoteWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12EDBBCEE515BC6A58EE61D7 /* RunicQuoteWidget.swift */; };
 		DFBB8BDE44EA5EF4E043A006 /* WidgetTimelineGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1C901D68B1DE369B306CD39 /* WidgetTimelineGenerator.swift */; };
+		E05333BB78A754071BB43F82 /* UserPreferencesMutation.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB5A81B02734C4B7F9068B1D /* UserPreferencesMutation.swift */; };
 		E0A747F0AF10087A275DC660 /* ReaderSettingsButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 724A726DF3ED18EADCA90CE8 /* ReaderSettingsButton.swift */; };
+		E0BCF742AE7CF0FC8AEF3C3D /* NeedleFoundation in Frameworks */ = {isa = PBXBuildFile; productRef = 37FC195E38B10DC0B66AAF66 /* NeedleFoundation */; };
 		E2501462A4DEDB257B0D0F37 /* AppBootstrapViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A2914EF5A68D3F307D96060 /* AppBootstrapViewModel.swift */; };
 		E28E8573000B3D1EC67E67F7 /* LegacyGeneratedRuneMigration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D5F833D37E6EBCBB4D49C75 /* LegacyGeneratedRuneMigration.swift */; };
 		E2D1F130EF3626BC88DF029A /* QuoteQueryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F64B11996A162AE53AD615AC /* QuoteQueryTests.swift */; };
 		E2FAAE531DDA8D5E38D58D31 /* OldNorseSentenceGrammar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 878AC839321EC4AABC6FE407 /* OldNorseSentenceGrammar.swift */; };
+		E362D326764C1DCF8DE7D5EA /* RuneEditorialContext.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1621F6DFB4C7A96D3F7B60A /* RuneEditorialContext.swift */; };
 		E36845E7256D890C42CF182A /* String+Search.swift in Sources */ = {isa = PBXBuildFile; fileRef = 104BD6E3309B48C7ABF739C4 /* String+Search.swift */; };
 		E36CB40FE90651BF5D6FD3FF /* WidgetLibraryServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 222CCC44E39C797ED74732FF /* WidgetLibraryServiceTests.swift */; };
 		E40D555D35E555DC3BBEB38D /* TestTags.swift in Sources */ = {isa = PBXBuildFile; fileRef = 693EE6EFE068120B10E87D62 /* TestTags.swift */; };
 		E4DF8A8B5FCEC256B82279B0 /* DailyReadingReminder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 255787EA60EEE2303FFA8BBA /* DailyReadingReminder.swift */; };
+		E516702346FE178A7D50EE12 /* AppThemePalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D057DD4B6AA1E732D565F36 /* AppThemePalette.swift */; };
 		E5483BFDC37F86981F8FAE99 /* QuoteCatalogUpgrade.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44432773198273AF5D770878 /* QuoteCatalogUpgrade.swift */; };
 		E9002ED47A3965A4C4445863 /* ElderFutharkMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = D46452B8F56C21A463E70BD0 /* ElderFutharkMap.swift */; };
 		E90E0949B71CA237F652FEE0 /* WidgetRefreshCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E6EF56A088A486CFE43D21E /* WidgetRefreshCoordinator.swift */; };
@@ -355,13 +440,16 @@
 		E9DF49156CB4E5629F6120B6 /* QuoteQueries.swift in Sources */ = {isa = PBXBuildFile; fileRef = 392643A03974647648A5AF59 /* QuoteQueries.swift */; };
 		EA70C108944C8C37F6604B26 /* ShareCardContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 674C11E93F151050A8B38C42 /* ShareCardContent.swift */; };
 		ECC4DC604E13225F20B2C990 /* TransliterationWarningTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 619785521AF60A5D4308CCED /* TransliterationWarningTests.swift */; };
+		ECD7A485C4C8B1AE2A3A2C20 /* TranslationRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A9FAFA1332C6B784029AC3A /* TranslationRepository.swift */; };
 		ED4F1CF9C0ADF27F3FF02ECE /* AppTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 099C2344CCF7330441E5D5A5 /* AppTab.swift */; };
 		ED6B8D54E3BF4CBE45C8B9DF /* PhraseMatchInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD9934BF70054F73F19E1238 /* PhraseMatchInput.swift */; };
+		EDE4B7AFC316D3664A8BD3EA /* HistoricalLexiconLookup.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE1A1026567AA74F2756D014 /* HistoricalLexiconLookup.swift */; };
 		EF44426D8BF9164F30FE0F7E /* RunicQuoteEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3708C45340DFD63A8B0F4FBD /* RunicQuoteEntry.swift */; };
 		EFE3130052CE61B0B6C2089E /* TranslationBatchLookupTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58A6A5EB1FD30FDCB425E49F /* TranslationBatchLookupTests.swift */; };
 		F0AF87AAB73DC698E88F930D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 4C42400DDAC27061BF67A62E /* Assets.xcassets */; };
 		F0F9FA6A0279128481025A4A /* TranslationViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F5004752BD44EF50356B845 /* TranslationViewModel.swift */; };
 		F11EA334F1776A772BB6764D /* YoungerFutharkTranslationEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83A6E3B0BC6638BFFA5B9B0F /* YoungerFutharkTranslationEngine.swift */; };
+		F14BA2505279B0D325F5D3AC /* Color+Grayscale.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68374746B6819E453C693058 /* Color+Grayscale.swift */; };
 		F1826305B015DBF2BC185095 /* ElderFutharkTranslationEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 525292EE1D9128609ABFD3B2 /* ElderFutharkTranslationEngine.swift */; };
 		F1972BC1D8FE70B9B5D8A567 /* QuoteViewModelTranslationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2076247B5EBFE04E8F09FD9B /* QuoteViewModelTranslationTests.swift */; };
 		F1B645D9B0F037FD23392EC4 /* EnglishSyntaxParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2A926B2D1D6E0385CF2FBAC /* EnglishSyntaxParser.swift */; };
@@ -375,15 +463,20 @@
 		F527A1196C8D9C4B5F3D484A /* WidgetConfigurationIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B25A571EA77DC7FC0F66F44 /* WidgetConfigurationIntent.swift */; };
 		F52BE218FE5FBE048A29C161 /* PassageRunesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21C99C73E8CDC15D40813197 /* PassageRunesView.swift */; };
 		F560D4146E1747C3AAB58881 /* SearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 639AA74A3B09264F168B2D7A /* SearchView.swift */; };
+		F6195EC92205F46F1C26879E /* YoungerFutharkTranslationEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83A6E3B0BC6638BFFA5B9B0F /* YoungerFutharkTranslationEngine.swift */; };
 		F6AC4547EEF57C500CEB0FC0 /* TranslationBackfillWorker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AAAFEA03CB24FCD2DDB641C /* TranslationBackfillWorker.swift */; };
 		F6BBB5FEF0539F6FED87AB87 /* QuoteCatalogUpgrade.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44432773198273AF5D770878 /* QuoteCatalogUpgrade.swift */; };
 		F6F22B9048076143978966CB /* DynamicTypeSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA92BAFC2E41A80A9CAFBC7B /* DynamicTypeSupport.swift */; };
 		F726AEC03C9DEC3561428775 /* old_norse_lexicon.json in Resources */ = {isa = PBXBuildFile; fileRef = E51CC4F3CCD165695EB7E483 /* old_norse_lexicon.json */; };
 		F754644541EF32E5D99F6510 /* RunicPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09BBC4B00E928AD3B864627D /* RunicPresentation.swift */; };
+		F7D7DA0B61B0708A3D972171 /* WidgetViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = DCF06D889D3A3AC61D89E477 /* WidgetViews.swift */; };
+		F804E6B7C98DC04767077674 /* WidgetStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1B87B33A496BEDBE1CAF18D /* WidgetStyle.swift */; };
 		F96C81B3F699418596E40B0B /* QuoteView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 992911E8E077D3D32D46855A /* QuoteView.swift */; };
 		F9A658D0BEC463911F823FD7 /* UserPreferencesRepository+Environment.swift in Sources */ = {isa = PBXBuildFile; fileRef = F21A681D3B4E8B11052A80AF /* UserPreferencesRepository+Environment.swift */; };
 		F9C76F57ACE6A4674131DD16 /* DeepLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA8CA96F011684EEF607F274 /* DeepLink.swift */; };
+		F9C9F5D13729B6B691A1DBA4 /* ElderFutharkMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = D46452B8F56C21A463E70BD0 /* ElderFutharkMap.swift */; };
 		FB2FA4349C5CA58E4B03B192 /* TranslationRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A9FAFA1332C6B784029AC3A /* TranslationRepository.swift */; };
+		FC716045F98D8D3A69ADFD30 /* RunicTextBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 319E8EBEC664357D97F6BBD2 /* RunicTextBundle.swift */; };
 		FCD41C785F8F54B0DA3D5DD6 /* ShareQuoteView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0812F898293C58524827CB58 /* ShareQuoteView.swift */; };
 		FCFA6C8D17AD4B114023EB82 /* PhraseMatchInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD9934BF70054F73F19E1238 /* PhraseMatchInput.swift */; };
 		FE2002A8780BE10D5DC555C8 /* WidgetStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1B87B33A496BEDBE1CAF18D /* WidgetStyle.swift */; };
@@ -485,6 +578,7 @@
 		2C844D241A189703EB0DEE0C /* ReadingAppearanceController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadingAppearanceController.swift; sourceTree = "<group>"; };
 		2E144C9CE793AD73C6BC6040 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		2ED608F00B70B2BC378B5BF3 /* QuoteProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuoteProvider.swift; sourceTree = "<group>"; };
+		2F11BCF0FAAC5B15931EFD22 /* WidgetProviderIntegrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetProviderIntegrationTests.swift; sourceTree = "<group>"; };
 		301012A14BA0437BE188B048 /* RunicInlineTip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunicInlineTip.swift; sourceTree = "<group>"; };
 		319E8EBEC664357D97F6BBD2 /* RunicTextBundle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunicTextBundle.swift; sourceTree = "<group>"; };
 		32D3BA9B28CF8FB640C23F9F /* NotoSansRunic-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "NotoSansRunic-Regular.ttf"; sourceTree = "<group>"; };
@@ -598,6 +692,7 @@
 		8A9FAFA1332C6B784029AC3A /* TranslationRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranslationRepository.swift; sourceTree = "<group>"; };
 		8AA5681AD3F1B8B3F322A451 /* WidgetReadingViewTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetReadingViewTests.swift; sourceTree = "<group>"; };
 		8B74109942680D89807D1807 /* TranslationModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranslationModels.swift; sourceTree = "<group>"; };
+		8CBAC10265FA20D8F449F117 /* WidgetConfigurationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetConfigurationTests.swift; sourceTree = "<group>"; };
 		8D07A67D98CB2F2A9A484B65 /* QuoteViewModel+Translation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "QuoteViewModel+Translation.swift"; sourceTree = "<group>"; };
 		8D4AB74F5FDD0776AAEAC8BB /* LegacyCirthEncodingMigration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LegacyCirthEncodingMigration.swift; sourceTree = "<group>"; };
 		8FA745A0E2317E3366765144 /* CirthReferenceContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CirthReferenceContractTests.swift; sourceTree = "<group>"; };
@@ -732,6 +827,14 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		B4A30E4B13C002C0B82722C5 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E0BCF742AE7CF0FC8AEF3C3D /* NeedleFoundation in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		DE5EE38AACBD60F8EFC8131A /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -962,6 +1065,8 @@
 			children = (
 				BEBD19C931369BD601AE645E /* QuoteTimelineProviderTests.swift */,
 				693EE6EFE068120B10E87D62 /* TestTags.swift */,
+				8CBAC10265FA20D8F449F117 /* WidgetConfigurationTests.swift */,
+				2F11BCF0FAAC5B15931EFD22 /* WidgetProviderIntegrationTests.swift */,
 			);
 			path = RunicQuotesWidgetTests;
 			sourceTree = "<group>";
@@ -1506,6 +1611,7 @@
 			buildConfigurationList = 3F9B46057EF15CBE499B510D /* Build configuration list for PBXNativeTarget "RunicQuotesWidgetTests" */;
 			buildPhases = (
 				F0C8BFFBCC7E37BCED511663 /* Sources */,
+				B4A30E4B13C002C0B82722C5 /* Frameworks */,
 			);
 			buildRules = (
 			);
@@ -1514,6 +1620,7 @@
 			);
 			name = RunicQuotesWidgetTests;
 			packageProductDependencies = (
+				37FC195E38B10DC0B66AAF66 /* NeedleFoundation */,
 			);
 			productName = RunicQuotesWidgetTests;
 			productReference = D4E2F0891AE1C3036B6C3BFF /* RunicQuotesWidgetTests.xctest */;
@@ -2041,8 +2148,100 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				006CEFB41A709CFF2C9B83BB /* AppConstants.swift in Sources */,
+				AE26C04418DF5EE76900427D /* AppSearchCoordinator.swift in Sources */,
+				2AA4AD43BEFCE6382AF041F3 /* AppTab.swift in Sources */,
+				BC253EDC4224BABFD066644E /* AppTheme.swift in Sources */,
+				E516702346FE178A7D50EE12 /* AppThemePalette.swift in Sources */,
+				0CE05B06EB79F2C1F7D9786C /* AssetTranslationDatasetProvider.swift in Sources */,
+				121FC0D61C5E0677D039D385 /* CirthGraph.swift in Sources */,
+				3A2E8C7C2DD5D828186CC245 /* CirthMap.swift in Sources */,
+				51547C2867393922929B1533 /* CoastEngraving.swift in Sources */,
+				F14BA2505279B0D325F5D3AC /* Color+Grayscale.swift in Sources */,
+				460D74046F9B1BB5A8CE003C /* DailyReadingReminder.swift in Sources */,
+				8F498E64162DC08D82A470F3 /* DailyReminderClient.swift in Sources */,
+				327E6960ABE174CD639A2F05 /* DatabaseCoordinator.swift in Sources */,
+				8B7491D70470361CEE3954B8 /* DeepLink.swift in Sources */,
+				A95E4708EB17CF57481A5011 /* DesignTokens.swift in Sources */,
+				1A652F8EA6F11DD202764BD4 /* DynamicTypeSupport.swift in Sources */,
+				F9C9F5D13729B6B691A1DBA4 /* ElderFutharkMap.swift in Sources */,
+				2DCD6585C8850BC0BF7B133D /* ElderFutharkTranslationEngine.swift in Sources */,
+				1CFED064EEE146252B6632F7 /* EnglishSyntaxParser.swift in Sources */,
+				819610D36C644BAD20634D05 /* EreborCirthTranslationEngine.swift in Sources */,
+				646E6EA63208894F594723C7 /* Haptics.swift in Sources */,
+				11A40A247C18B9B672DFA02F /* HistoricalGlyphInventory.swift in Sources */,
+				EDE4B7AFC316D3664A8BD3EA /* HistoricalLexiconLookup.swift in Sources */,
+				4471F07B869B4C19CBAA6353 /* HistoricalTranslationService.swift in Sources */,
+				6EDEAD266C98C12F801C3984 /* LegacyCirthEncodingMigration.swift in Sources */,
+				7AE9F07847264ECB572C6795 /* LegacyGeneratedRuneMigration.swift in Sources */,
+				5EE46DAC2C7DA78B497B0BD7 /* ModelContainerHelper.swift in Sources */,
+				7A4319CF52907C5C7BFD6067 /* OldNorseSentenceGrammar.swift in Sources */,
+				570F0275111EA6C284FF03E6 /* PhotoLibraryImageSaver.swift in Sources */,
+				0BBEC7EDAC6AD12AD09A69FE /* PhraseMatchInput.swift in Sources */,
+				029F427CFE726A97E4CA0419 /* Quote.swift in Sources */,
+				7492A9405677DF244FABDF5A /* QuoteCatalogUpgrade.swift in Sources */,
+				903ACCC367617B2623C8311B /* QuoteClipboard.swift in Sources */,
+				DBCB225A5F7064BD374B8092 /* QuoteCollection.swift in Sources */,
+				C3EF990E0944ECDAA52EA7A5 /* QuoteData.swift in Sources */,
+				BD2BF47D93884CDEF7CBE399 /* QuoteInputValidation.swift in Sources */,
+				09F25DC18F2DEDD8371BD043 /* QuotePack.swift in Sources */,
+				9EF09833DB1A91F407660C26 /* QuotePackInstaller.swift in Sources */,
+				7E9B81D791D4E15222AFFD33 /* QuoteProvider.swift in Sources */,
+				59F394F20699E6656973EC74 /* QuoteQueries.swift in Sources */,
+				37D2DB448ACCB4520A0DB604 /* QuoteReading.swift in Sources */,
+				8FC8D5CD8C7D1D317F11CF10 /* QuoteRecord.swift in Sources */,
+				46AF5F1819FEBE5C02D80E53 /* QuoteRepository.swift in Sources */,
+				015F7D3367C2F685B4B20901 /* QuoteSeedCatalog.swift in Sources */,
+				D3AB64EC82E0AEC5AD33E797 /* QuoteSeedReceipt.swift in Sources */,
+				27CFE7BBC60A38E2DDA61308 /* QuoteTimelineProvider.swift in Sources */,
 				884BBCB6FAB4CA94523E3222 /* QuoteTimelineProviderTests.swift in Sources */,
+				A5479293B8FA911ABB1C36A8 /* ReadingPreset.swift in Sources */,
+				E362D326764C1DCF8DE7D5EA /* RuneEditorialContext.swift in Sources */,
+				6EB7610DB44075A4E7F095DE /* RuneInfo.swift in Sources */,
+				10A735C0748D0E43D47EFB26 /* RunicFont.swift in Sources */,
+				64ED138C1724E3AB1AB5B1CF /* RunicFontConfiguration.swift in Sources */,
+				866B43B0D6F760869129F00C /* RunicPhraseTemplateResolver.swift in Sources */,
+				B8C7D629BD2B21D4849FD906 /* RunicPresentation.swift in Sources */,
+				0B6236A25BB0C8887FB7D187 /* RunicQuoteEntry.swift in Sources */,
+				DF49C5A7547396DB760289C2 /* RunicQuoteWidget.swift in Sources */,
+				DB316CCAE87974E8FD8BB2EC /* RunicScript.swift in Sources */,
+				FC716045F98D8D3A69ADFD30 /* RunicTextBundle.swift in Sources */,
+				7CF7B0E330120379EF8CF8E2 /* RunicThemeEnvironment.swift in Sources */,
+				61FDF52F755F2D9DB7B8F886 /* RunicTransliterationResult.swift in Sources */,
+				8A4DF79D2FC76A4EEEB0D7D2 /* RunicTransliterator.swift in Sources */,
+				B278DBA9A544CA0C9515BB48 /* SourceLink.swift in Sources */,
+				D6F050DCEC2A0C3222AECC7C /* String+Search.swift in Sources */,
 				E40D555D35E555DC3BBEB38D /* TestTags.swift in Sources */,
+				D4A020C943D0D4FB69A7195E /* TranslationAssetMetadata.swift in Sources */,
+				87478D6838F1F2D1BF697C34 /* TranslationBackfillState.swift in Sources */,
+				7CB73642DEA21FA9B6898389 /* TranslationBackfillWorker.swift in Sources */,
+				D869D3DA4374AB893FAFF25B /* TranslationDataset.swift in Sources */,
+				7228BEE821BD23981116A61A /* TranslationDatasetValidation.swift in Sources */,
+				2C24C504B3F5AE565EFF6D39 /* TranslationEvidenceSynthesizer.swift in Sources */,
+				6579FF1D8C367CEBF925CADD /* TranslationModels.swift in Sources */,
+				B1E5D6D8425D0B3FE9A9C01E /* TranslationProvider.swift in Sources */,
+				C999A2A1B51960191626DC71 /* TranslationRecord.swift in Sources */,
+				ECD7A485C4C8B1AE2A3A2C20 /* TranslationRepository.swift in Sources */,
+				9C68EF4D707F6E24DE04FE91 /* UITestPersistentStoreConfigurator.swift in Sources */,
+				A80687814DF8F35AFDFE94B1 /* UserFacingError.swift in Sources */,
+				8578D2E5A036CC55E2F16B3F /* UserPreferences.swift in Sources */,
+				E05333BB78A754071BB43F82 /* UserPreferencesMutation.swift in Sources */,
+				12C11F6F1578EF6265D7EC01 /* UserPreferencesRepository.swift in Sources */,
+				441AE92E0AC7E442D0FED36D /* WidgetAccessoryViews.swift in Sources */,
+				486D44BEABAC454BA166178F /* WidgetConfigurationIntent.swift in Sources */,
+				18814552C44C37E00672AFBA /* WidgetConfigurationTests.swift in Sources */,
+				99CFF2946A3C9F6585A5436D /* WidgetLibraryService.swift in Sources */,
+				D3EB6EC18D708AA7C80344EC /* WidgetMode.swift in Sources */,
+				961B47236F857B1F14417F7F /* WidgetNeedleGenerated.swift in Sources */,
+				0A56CE54A619904330C466B0 /* WidgetProviderIntegrationTests.swift in Sources */,
+				645E9707C92F56032E0724FA /* WidgetReadingView.swift in Sources */,
+				AA0C20E26D72963D83F2A974 /* WidgetRefreshCoordinator.swift in Sources */,
+				CE7B11882ED74E0396D7BBF0 /* WidgetRootComponent.swift in Sources */,
+				F804E6B7C98DC04767077674 /* WidgetStyle.swift in Sources */,
+				AE4F823354E5E7FC14AF8FDB /* WidgetTimelineGenerator.swift in Sources */,
+				F7D7DA0B61B0708A3D972171 /* WidgetViews.swift in Sources */,
+				A02D90457D27B0163AB28BE3 /* YoungerFutharkMap.swift in Sources */,
+				F6195EC92205F46F1C26879E /* YoungerFutharkTranslationEngine.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -2244,6 +2443,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.po4yka.runicquotes.widgettests;
 				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) WIDGET_TESTING";
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/RunicQuotes.app/RunicQuotes";
 			};
@@ -2314,6 +2514,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.po4yka.runicquotes.widgettests;
 				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) WIDGET_TESTING";
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/RunicQuotes.app/RunicQuotes";
 			};
@@ -2445,6 +2646,11 @@
 
 /* Begin XCSwiftPackageProductDependency section */
 		35622FFEAD46B2191A965888 /* NeedleFoundation */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 41FD098F683A25CAFCCBFE68 /* XCRemoteSwiftPackageReference "needle" */;
+			productName = NeedleFoundation;
+		};
+		37FC195E38B10DC0B66AAF66 /* NeedleFoundation */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 41FD098F683A25CAFCCBFE68 /* XCRemoteSwiftPackageReference "needle" */;
 			productName = NeedleFoundation;

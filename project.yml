@@ -20,6 +20,20 @@ packages:
     url: https://github.com/uber/needle.git
     exactVersion: 0.25.1
 
+targetTemplates:
+  WidgetSources:
+    sources:
+      - path: RunicQuotes/Models
+        excludes:
+          - "**/*.md"
+      - path: RunicQuotes/Data
+        excludes:
+          - "**/*.md"
+      - path: RunicQuotes/Views/Widget
+      - path: RunicQuotes/Utilities
+        excludes:
+          - "**/*.md"
+
 targets:
   RunicQuotes:
     type: application
@@ -78,20 +92,11 @@ targets:
         CODE_SIGN_ENTITLEMENTS: RunicQuotes/RunicQuotes.entitlements
 
   RunicQuotesWidget:
+    templates: [WidgetSources]
     type: app-extension
     platform: iOS
     sources:
       - path: RunicQuotesWidget
-        excludes:
-          - "**/*.md"
-      - path: RunicQuotes/Models
-        excludes:
-          - "**/*.md"
-      - path: RunicQuotes/Data
-        excludes:
-          - "**/*.md"
-      - path: RunicQuotes/Views/Widget
-      - path: RunicQuotes/Utilities
         excludes:
           - "**/*.md"
       - path: RunicQuotes/Resources/Fonts
@@ -168,18 +173,26 @@ targets:
         GENERATE_INFOPLIST_FILE: true
 
   RunicQuotesWidgetTests:
+    templates: [WidgetSources]
     type: bundle.unit-test
     platform: iOS
     sources:
+      - path: RunicQuotesWidget
+        includes:
+          - "**/*.swift"
       - path: RunicQuotesWidgetTests
         excludes:
           - "**/*.md"
           - "**/Info.plist"
     dependencies:
       - target: RunicQuotes
+      - package: Needle
+        product: NeedleFoundation
     settings:
       base:
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) WIDGET_TESTING"
         PRODUCT_BUNDLE_IDENTIFIER: com.po4yka.runicquotes.widgettests
+        INFOPLIST_FILE: RunicQuotesWidgetTests/Info.plist
         GENERATE_INFOPLIST_FILE: true
         BUNDLE_LOADER: "$(TEST_HOST)"
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/RunicQuotes.app/RunicQuotes"

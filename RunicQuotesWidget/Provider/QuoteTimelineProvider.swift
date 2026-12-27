@@ -46,7 +46,7 @@ struct QuoteTimelineProvider: AppIntentTimelineProvider {
         await self.loadTimeline(for: configuration, includeNextEntry: true)
     }
 
-    private func loadTimeline(for configuration: RunicQuoteConfigurationIntent, includeNextEntry: Bool) async -> Timeline<RunicQuoteEntry> {
+    func loadTimeline(for configuration: RunicQuoteConfigurationIntent, includeNextEntry: Bool) async -> Timeline<RunicQuoteEntry> {
         let displayConfiguration = WidgetDisplayConfiguration(
             collection: configuration.collection.value,
             script: configuration.script.toRunicScript,
