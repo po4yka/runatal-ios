@@ -397,3 +397,57 @@ extension QuoteRepositoryTests {
     }
 
 }
+
+extension QuoteRepositoryTests {
+    @Test(arguments: RunicScript.allCases)
+    func loadingAnIncompleteReadingPersistsOnlyTheRequestedScript(script: RunicScript) throws {
+        let (repository, context) = try self.makeRepository()
+        let quote = Quote(textLatin: "Wolf", author: "Reader", isUserGenerated: true)
+        quote.cirthEncodingRaw = nil
+        for other in RunicScript.allCases where other != script {
+            quote.setRunicText("Custom \(other.rawValue)", for: other)
+        }
+        context.insert(quote)
+        try context.save()
+
+        let expected = RunicTransliterator.transliterate(quote.textLatin, to: script).glyphOutput
+        let loaded = try repository.quoteOfTheDay(for: script)
+        #expect(loaded.runicText(for: script) == expected)
+        let verification = ModelContext(context.container)
+        let row = try #require(verification.fetch(FetchDescriptor<Quote>()).first)
+        #expect(row.runicText(for: script) == expected)
+        for other in RunicScript.allCases where other != script {
+            #expect(row.runicText(for: other) == "Custom \(other.rawValue)")
+        }
+        if script == .cirth {
+            #expect(row.cirthEncodingRaw == LegacyCirthEncodingMigration.encoding)
+        } else {
+            #expect(row.cirthEncodingRaw == nil)
+        }
+        let readOnly = SwiftDataQuoteRepository(modelContext: context, commit: { _ in throw TestError(message: "Unexpected write") })
+        #expect(try readOnly.randomQuote(for: script) == loaded)
+    }
+
+    @Test
+    func purgeKeepsQuotesAtTheCutoffAndRowsWithoutDeletionTimes() throws {
+        let (repository, context) = try self.makeRepository()
+        let cutoff = Date(timeIntervalSince1970: 100)
+        let expired = try repository.createQuote(textLatin: "Expired", author: "Reader", source: nil, collection: .stoic)
+        let retained = try repository.createQuote(textLatin: "Retained", author: "Reader", source: nil, collection: .stoic)
+        let undated = Quote(textLatin: "Undated", author: "Reader")
+        undated.isSoftDeleted = true
+        context.insert(undated)
+        try context.save()
+        _ = try repository.softDeleteQuote(id: expired.id, deletedAt: cutoff.addingTimeInterval(-1))
+        _ = try repository.softDeleteQuote(id: retained.id, deletedAt: cutoff)
+        let preferences = SwiftDataUserPreferencesRepository(modelContext: context)
+        try preferences.apply([.toggleSavedQuote(undated.id), .toggleSavedQuote(expired.id), .toggleSavedQuote(retained.id)])
+
+        #expect(try repository.purgeDeletedQuotes(before: cutoff) == 1)
+        #expect(try repository.purgeDeletedQuotes(before: cutoff) == 0)
+        #expect(try repository.quote(id: expired.id) == nil)
+        #expect(try repository.quote(id: retained.id)?.deletedAt == cutoff)
+        #expect(try repository.quote(id: undated.id)?.isDeleted == true)
+        #expect(try preferences.snapshot().savedQuoteIDs == [retained.id, undated.id])
+    }
+}
