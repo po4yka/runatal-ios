@@ -233,3 +233,97 @@ extension CreateEditQuoteViewModelTests {
         #expect(try repository.quote(id: original.id) == original)
     }
 }
+
+extension CreateEditQuoteViewModelTests {
+    @Test
+    func invalidCollectionAndOversizedAttributionBlockWritesUntilCorrected() throws {
+        let repository = TestQuoteRepository()
+        let model = CreateEditQuoteViewModel(quoteRepository: repository)
+        let oversized = String(repeating: "x", count: AppConstants.maxQuoteLength + 1)
+        model.updateQuoteText("  Wolf  ")
+        model.updateAuthor(" Reader ")
+        model.updateCollection(.all)
+        model.save()
+        #expect(model.validation.collectionError != nil)
+        model.updateCollection(.stoic)
+        #expect(model.validation.collectionError == nil)
+        model.updateAuthor(oversized)
+        model.save()
+        #expect(model.validation.authorError == QuoteInputError.authorTooLong.userMessage)
+        model.updateAuthor(" Reader ")
+        model.updateSource(oversized)
+        model.save()
+        #expect(model.state.errorMessage == QuoteInputError.sourceTooLong.userMessage)
+        #expect(!model.state.showSuccess)
+        #expect(repository.createdQuotes.isEmpty)
+        model.updateSource(" Book ")
+        model.save()
+        #expect(model.state.showSuccess)
+        #expect(model.state.errorMessage == nil)
+        #expect(model.validation.isValid)
+        let stored = try #require(repository.createdQuotes.first)
+        #expect(stored.author == "Reader")
+        #expect(stored.source == "Book")
+        #expect(stored.collection == .stoic)
+        #expect(stored.textLatin == "Wolf")
+    }
+
+    @Test
+    func revertingAnEditRestoresTheExactStudioReadingAndClearsTheReplacementWarning() {
+        let quote = Quote(textLatin: "Wolf", author: "Reader", isUserGenerated: true)
+        quote.savedScriptRaw = RunicScript.younger.rawValue
+        quote.runicYounger = "ᚢᛚᚠᛦ"
+        let model = CreateEditQuoteViewModel(quoteRepository: TestQuoteRepository(), mode: .edit(QuoteRecord(from: quote)))
+        #expect(model.state.previewScript == .younger)
+        #expect(model.state.showsSavedReading)
+        #expect(!model.replacesReading)
+        model.updateQuoteText("Road")
+        #expect(model.replacesReading)
+        #expect(!model.state.showsSavedReading)
+        #expect(model.state.runicPreview == RunicTransliterator.transliterate("Road", to: .younger).glyphOutput)
+        model.updateQuoteText("  Wolf\n")
+        #expect(model.state.runicPreview == quote.runicYounger)
+        #expect(model.state.showsSavedReading)
+        #expect(!model.replacesReading)
+        #expect(model.state.transliterationWarnings.isEmpty)
+    }
+
+    @Test
+    func missingOriginalCanBeRecoveredAsAnIndependentCopy() throws {
+        let repository = TestQuoteRepository()
+        let original = TestSupport.makeQuoteRecord(isUserGenerated: true)
+        let editor = CreateEditQuoteViewModel(quoteRepository: repository, mode: .edit(original))
+        editor.updateQuoteText("Revised passage")
+        repository.updateError = QuoteRepositoryError.quoteNotFound
+        editor.save()
+        #expect(editor.state.hasConflict)
+        #expect(editor.state.savedQuoteID == nil)
+        #expect(!editor.state.isSaving)
+        #expect(editor.state.errorMessage == QuoteRepositoryError.quoteNotFound.userMessage)
+        editor.save(asCopy: true)
+        let copy = try #require(repository.createdQuotes.first)
+        #expect(copy.id != original.id)
+        #expect(copy.textLatin == "Revised passage")
+        #expect(editor.state.savedQuoteID == copy.id)
+        #expect(editor.state.showSuccess)
+        #expect(editor.state.errorMessage == nil)
+        #expect(repository.updatedQuotes.isEmpty)
+    }
+}
+
+extension CreateEditQuoteViewModelTests {
+    @Test
+    func legacyTranslationMetadataSelectsPreviewScriptAndBuiltInsOfferOnlyCopies() throws {
+        let quote = Quote(textLatin: "Wolf", author: "Reader")
+        quote.storedTranslationMetadataData = try JSONEncoder().encode([TestSupport.makeTranslationResult(sourceText: "Wolf", script: .younger)])
+        quote.runicYounger = "ᚢᛚᚠᛦ"
+        let editor = CreateEditQuoteViewModel(quoteRepository: TestQuoteRepository(), mode: .edit(QuoteRecord(from: quote)))
+        #expect(editor.state.previewScript == .younger)
+        #expect(editor.state.runicPreview == quote.runicYounger)
+        #expect(editor.mode.saveButtonTitle == "Done")
+        quote.builtInID = "catalog-entry"
+        let adaptation = CreateEditMode.edit(QuoteRecord(from: quote))
+        #expect(adaptation.saveButtonTitle == "Save copy")
+        #expect(CreateEditMode.create.saveButtonTitle == "Save")
+    }
+}
