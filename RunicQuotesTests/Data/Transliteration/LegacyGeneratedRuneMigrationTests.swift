@@ -90,6 +90,28 @@ final class LegacyGeneratedRuneMigrationTests: XCTestCase {
     }
 
     @MainActor
+    func testNormalizationUpgradesOnlyExactLegacyCirthAndIsIdempotent() {
+        let generated = Quote(textLatin: "thing", author: "Owner")
+        let custom = Quote(textLatin: "thing", author: "Owner")
+        generated.runicCirth = "þiñ"
+        custom.runicCirth = "þin"
+        for quote in [generated, custom] {
+            quote.runicTransliterationVersion = 2
+            LegacyGeneratedRuneMigration.upgradeNormalization(quote) {
+                RunicTransliterator.transliterate($0, to: $1)
+            }
+            XCTAssertEqual(quote.runicTransliterationVersion, 3)
+        }
+        XCTAssertEqual(generated.runicCirth, "\u{E089}\u{E0A7}\u{E0A4}")
+        XCTAssertEqual(custom.runicCirth, "þin")
+        generated.runicCirth = "þiñ"
+        LegacyGeneratedRuneMigration.upgradeNormalization(generated) {
+            RunicTransliterator.transliterate($0, to: $1)
+        }
+        XCTAssertEqual(generated.runicCirth, "þiñ")
+    }
+
+    @MainActor
     private func makeRepository() throws -> (SwiftDataQuoteRepository, ModelContext) {
         let context = try TestSupport.makeModelContext()
         return (SwiftDataQuoteRepository(modelContext: context), context)
