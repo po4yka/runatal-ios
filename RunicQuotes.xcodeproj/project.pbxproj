@@ -296,6 +296,7 @@
 		C31F2FF88A380C28D63E54DC /* HistoricalRuneContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 298F22C07F27A2A380014AF3 /* HistoricalRuneContractTests.swift */; };
 		C40CA8AFB1DCE3271435CA97 /* ArchiveViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE5D2237F9A54CEB21360101 /* ArchiveViewModel.swift */; };
 		C4A9D4CA9E966E6F45AA42DE /* QuoteReading.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6F4C6897C66A4C2E2BEB324 /* QuoteReading.swift */; };
+		C4DF2F3E55725716E0E172BE /* TranslationDatasetIntegrityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1B5813B4315C63E53D584C7 /* TranslationDatasetIntegrityTests.swift */; };
 		C57FA0FE58B955FE314482D7 /* TranslationResultSectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8F09BA7EB1691227D723C5C /* TranslationResultSectionView.swift */; };
 		C62E741B21EFE0B002211A73 /* Haptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8A760915913A7ACBEF831D3 /* Haptics.swift */; };
 		C63B820E9FB194419641AACC /* QuoteViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45C8010AE508ED00AC4CC115 /* QuoteViewModel.swift */; };
@@ -640,6 +641,7 @@
 		BEE3336A41C871722480B486 /* RunatalCirth-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "RunatalCirth-Regular.ttf"; sourceTree = "<group>"; };
 		C086E6B5E1D77DDAAA16CD5B /* QuoteRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuoteRepository.swift; sourceTree = "<group>"; };
 		C091A7C2D3763C3B91CEABFD /* SettingsScriptSectionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsScriptSectionView.swift; sourceTree = "<group>"; };
+		C1B5813B4315C63E53D584C7 /* TranslationDatasetIntegrityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranslationDatasetIntegrityTests.swift; sourceTree = "<group>"; };
 		C296C464A14744D50BB370DC /* TranslationBackfillTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranslationBackfillTests.swift; sourceTree = "<group>"; };
 		C376223F7739359825DF2503 /* TranslationRecord.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranslationRecord.swift; sourceTree = "<group>"; };
 		C37C8A2EC5DA638A4E67B6C5 /* EreborCirthTranslationEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EreborCirthTranslationEngine.swift; sourceTree = "<group>"; };
@@ -1083,6 +1085,7 @@
 				0F7B0FD9BBEBDB32E9635C51 /* HistoricalTranslationBoundaryTests.swift */,
 				D381CFD9DA9B2A57F08D483B /* OldNorseGrammarContractTests.swift */,
 				557716B388AE984734086250 /* StrictTranslationDatasetTests.swift */,
+				C1B5813B4315C63E53D584C7 /* TranslationDatasetIntegrityTests.swift */,
 			);
 			path = Translation;
 			sourceTree = "<group>";
@@ -1995,6 +1998,7 @@
 				23AF7AFAD137BC767E34A367 /* TranslationBackfillTests.swift in Sources */,
 				EFE3130052CE61B0B6C2089E /* TranslationBatchLookupTests.swift in Sources */,
 				BFA3440146957A813BF2AD28 /* TranslationCacheFreshnessTests.swift in Sources */,
+				C4DF2F3E55725716E0E172BE /* TranslationDatasetIntegrityTests.swift in Sources */,
 				773561F4E9631603F60CDA2A /* TranslationDatasetValidationTests.swift in Sources */,
 				D7BCFAE31F052C09CC9A2ACE /* TranslationModelTests.swift in Sources */,
 				AF1FB5E258C5AEBAF5248BA2 /* TranslationProviderTests.swift in Sources */,
