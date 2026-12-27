@@ -20,8 +20,8 @@ struct TranslationSupplementarySectionsView: View {
                     self.details
                 } label: {
                     self.disclosureLabel("Reading details")
+                        .accessibilityIdentifier("translation_reading_details")
                 }
-                .accessibilityIdentifier("translation_reading_details")
             }
             if self.state.hasWordBreakdown {
                 Divider()
@@ -29,8 +29,8 @@ struct TranslationSupplementarySectionsView: View {
                     self.breakdown
                 } label: {
                     self.disclosureLabel("Word by word")
+                        .accessibilityIdentifier("translation_word_by_word_button")
                 }
-                .accessibilityIdentifier("translation_word_by_word_button")
             }
         }
         .foregroundStyle(self.palette.textPrimary)

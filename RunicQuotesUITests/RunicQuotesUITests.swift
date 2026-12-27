@@ -311,7 +311,7 @@ final class RunicQuotesUITests: RunicQuotesUITestCase {
         self.add(attachment)
     }
 
-    private func enterRealYoungerTranslation(in app: XCUIApplication) {
+    func enterRealYoungerTranslation(in app: XCUIApplication) {
         self.openStudio(in: app)
         self.selectYoungerTranslationScript(in: app)
         let mode = app.buttons["translation_mode_TRANSLATE"]
