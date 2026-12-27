@@ -147,6 +147,7 @@
 		5CA28041ED61E86AFCBFB918 /* QuoteNavigationCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF506C3FB98899BD3DF16FA2 /* QuoteNavigationCoordinator.swift */; };
 		5CB07DC81B326FEC9670D7A2 /* RuneInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B4DCA888BC282F783C9ABDD /* RuneInfo.swift */; };
 		5CBF6EA63D8D81A8E77FE8C4 /* UITestPersistentStoreConfigurator.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD5F0EEAF0B1A2B31C1EDDFD /* UITestPersistentStoreConfigurator.swift */; };
+		5ED8286AD3BBD23873DAA22A /* EnglishSyntaxParserTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A765296B47A035B500648041 /* EnglishSyntaxParserTests.swift */; };
 		5FBFBA003087B8E018D6068A /* DailyReadingReminder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 255787EA60EEE2303FFA8BBA /* DailyReadingReminder.swift */; };
 		60A1DCF4ED512FF26F6144DE /* TranslationSupplementarySectionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E110C363B0E8CEF8B96E9320 /* TranslationSupplementarySectionsView.swift */; };
 		61CED65DDF1E345890F910B8 /* QuoteListRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7340ECEBC0AE69020E0C1F6B /* QuoteListRow.swift */; };
@@ -155,6 +156,7 @@
 		6400E875C402A12BD919BEE0 /* runic_corpus_refs.json in Resources */ = {isa = PBXBuildFile; fileRef = B6CBFE370E4B6FB5AAAA5DF7 /* runic_corpus_refs.json */; };
 		6682AC77AB0DE072D9144C52 /* grammar_rules.json in Resources */ = {isa = PBXBuildFile; fileRef = AC557E77DECE377392EBADFB /* grammar_rules.json */; };
 		673BF3A4CF53E0E612529135 /* WidgetLibraryService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C871A7121BE808675F20EA4 /* WidgetLibraryService.swift */; };
+		6835064256E0E551B76CEBFD /* HistoricalTranslationBoundaryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F7B0FD9BBEBDB32E9635C51 /* HistoricalTranslationBoundaryTests.swift */; };
 		6A262E5F6A04E5B6A0A91A47 /* QuoteRepositoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 800A14271C3DC6CA765C4888 /* QuoteRepositoryTests.swift */; };
 		6A4C8E1ACAB4FC2147232F0D /* NeedleFoundation in Frameworks */ = {isa = PBXBuildFile; productRef = 35622FFEAD46B2191A965888 /* NeedleFoundation */; };
 		6A680CF7E663F46CCF1D1DF3 /* ElderFutharkMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = D46452B8F56C21A463E70BD0 /* ElderFutharkMap.swift */; };
@@ -443,6 +445,7 @@
 		0D4AB4A3436F453B7D491EF3 /* TranslationDatasetValidation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranslationDatasetValidation.swift; sourceTree = "<group>"; };
 		0D65B56077DA6F8023641044 /* RunicThemeEnvironment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunicThemeEnvironment.swift; sourceTree = "<group>"; };
 		0E501CC20F94D2F90B7A211D /* CirthMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CirthMap.swift; sourceTree = "<group>"; };
+		0F7B0FD9BBEBDB32E9635C51 /* HistoricalTranslationBoundaryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoricalTranslationBoundaryTests.swift; sourceTree = "<group>"; };
 		104BD6E3309B48C7ABF739C4 /* String+Search.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "String+Search.swift"; sourceTree = "<group>"; };
 		11B3BDBD27F2BC959B853B9A /* ReadingAppearanceControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadingAppearanceControllerTests.swift; sourceTree = "<group>"; };
 		12545240AA234DE1580376A0 /* CreateEditQuoteViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CreateEditQuoteViewModelTests.swift; sourceTree = "<group>"; };
@@ -614,6 +617,7 @@
 		A5CA0A319719C54AAE41B999 /* SavedAssessmentSourcesButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SavedAssessmentSourcesButton.swift; sourceTree = "<group>"; };
 		A6BC5C798B86BDC40880E7C1 /* fallback_templates.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = fallback_templates.json; sourceTree = "<group>"; };
 		A6FF4660077FFFBB37CC5008 /* DailyReminderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyReminderView.swift; sourceTree = "<group>"; };
+		A765296B47A035B500648041 /* EnglishSyntaxParserTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnglishSyntaxParserTests.swift; sourceTree = "<group>"; };
 		A806762B687FFB8DB3FCB63A /* AppSearchCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSearchCoordinator.swift; sourceTree = "<group>"; };
 		A8076C70E5718AF839EC2382 /* SettingsAppearanceSectionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsAppearanceSectionView.swift; sourceTree = "<group>"; };
 		A91E88DEBF8F0E645E31973E /* TranslationComposerSectionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranslationComposerSectionView.swift; sourceTree = "<group>"; };
@@ -1074,7 +1078,9 @@
 		7F57FF743C76D637F5E18FC5 /* Translation */ = {
 			isa = PBXGroup;
 			children = (
+				A765296B47A035B500648041 /* EnglishSyntaxParserTests.swift */,
 				298F22C07F27A2A380014AF3 /* HistoricalRuneContractTests.swift */,
+				0F7B0FD9BBEBDB32E9635C51 /* HistoricalTranslationBoundaryTests.swift */,
 				D381CFD9DA9B2A57F08D483B /* OldNorseGrammarContractTests.swift */,
 				557716B388AE984734086250 /* StrictTranslationDatasetTests.swift */,
 			);
@@ -1941,8 +1947,10 @@
 				0F9AB941539982F69DCCE7CF /* DailyReminderViewModelTests.swift in Sources */,
 				2B548269E6367A5C8619ACCF /* DatabaseCoordinatorTests.swift in Sources */,
 				1288282C069492CF3B3759E3 /* DynamicTypeSupportTests.swift in Sources */,
+				5ED8286AD3BBD23873DAA22A /* EnglishSyntaxParserTests.swift in Sources */,
 				31A0890B597116EE6FA80383 /* FeatureDiscoveryControllerTests.swift in Sources */,
 				C31F2FF88A380C28D63E54DC /* HistoricalRuneContractTests.swift in Sources */,
+				6835064256E0E551B76CEBFD /* HistoricalTranslationBoundaryTests.swift in Sources */,
 				995B06203D1F75239DE2E54C /* HistoricalTranslationServiceTests.swift in Sources */,
 				58ED532CC0A1C130875C53BB /* InputLengthBoundaryTests.swift in Sources */,
 				6E9E76F747D0C2560143CAD8 /* LegacyGeneratedRuneMigrationTests.swift in Sources */,
