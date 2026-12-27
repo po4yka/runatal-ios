@@ -52,15 +52,20 @@ struct MainTabView: View {
         .environment(\.readerActions, self.features)
     }
 
+    func undoArchive(_ record: QuoteRecord) -> String? {
+        do {
+            _ = try self.root.quoteRepository.restoreQuote(id: record.id, original: record)
+            self.navigation.recentlyArchived = nil
+            return nil
+        } catch {
+            return error.userMessage
+        }
+    }
+
     private func archiveAccessory(_ record: QuoteRecord) -> some View {
         let status = record.isDeleted ? "Moved to Archive" : "Passage hidden"
         return Button {
-            do {
-                _ = try self.root.quoteRepository.restoreQuote(id: record.id, original: record)
-                self.navigation.recentlyArchived = nil
-            } catch {
-                self.undoError = error.userMessage
-            }
+            self.undoError = self.undoArchive(record)
         } label: {
             ViewThatFits {
                 HStack {

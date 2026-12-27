@@ -92,10 +92,11 @@ private struct LibraryOpenErrorView: View {
 
 /// Keep launch routes while the persistent store is unavailable. Only a real store can mount the library.
 @MainActor
-private final class AppLibrary: ObservableObject {
+final class AppLibrary: ObservableObject {
     @Published private(set) var root: AppRootComponent?
     @Published private(set) var isOpening = false
     private var pendingURLs: [URL] = []
+    private let loadStore: @MainActor () async throws -> LibraryStore
     private lazy var notificationDelegate = DailyReminderNotificationDelegate { [weak self] in
         self?.enqueue(DeepLink.openDailyQuote(script: nil).url)
     }
@@ -105,8 +106,12 @@ private final class AppLibrary: ObservableObject {
             && ProcessInfo.processInfo.environment["UI_TEST_FAIL_FIRST_OPEN"] == "1"
     #endif
 
-    init() {
-        UNUserNotificationCenter.current().delegate = self.notificationDelegate
+    init(
+        loadStore: @escaping @MainActor () async throws -> LibraryStore = { try await LibraryStore.open() },
+        installDelegate: (DailyReminderNotificationDelegate) -> Void = { UNUserNotificationCenter.current().delegate = $0 },
+    ) {
+        self.loadStore = loadStore
+        installDelegate(self.notificationDelegate)
         self.open()
     }
 
@@ -125,7 +130,7 @@ private final class AppLibrary: ObservableObject {
                     throw ModelContainerError.containerNotAvailable
                 }
             #endif
-            let store = try await LibraryStore.open()
+            let store = try await self.loadStore()
             let root = AppRootComponent(store: store)
             _ = root.widgetRefreshCoordinator
             for url in self.pendingURLs { root.bootstrapViewModel.enqueue(url) }
@@ -141,7 +146,7 @@ private final class AppLibrary: ObservableObject {
     }
 }
 
-private struct LibraryView: View {
+struct LibraryView: View {
     private static let logger = Logger(subsystem: AppConstants.loggingSubsystem, category: "App")
     let rootComponent: AppRootComponent
     let featureDiscoveryController: FeatureDiscoveryController
@@ -177,7 +182,10 @@ private struct LibraryView: View {
             }
         }
         .onChange(of: self.scenePhase) { _, _ in self.openQueuedURLsIfReady() }
-        .onChange(of: self.bootstrapViewModel.pendingURLs) { _, _ in self.openQueuedURLsIfReady() }
+        // Drain after publication. Consuming the queue publishes another value.
+        .onReceive(self.bootstrapViewModel.$pendingURLs.filter { !$0.isEmpty }.receive(on: RunLoop.main)) { _ in
+            self.openQueuedURLsIfReady()
+        }
         .modelContainer(self.rootComponent.modelContainer)
         .environment(\.userPreferencesRepository, self.rootComponent.preferencesRepository)
         .environment(\.runicTheme, self.selectedTheme)
@@ -197,19 +205,18 @@ private struct LibraryView: View {
             self.hasCompletedOnboarding = true
         }
         self.featureDiscoveryController.updateOnboardingCompleted(true)
-        await self.syncThemeFromPreferences()
+        if let storedTheme = Self.storedTheme(in: self.rootComponent.preferencesRepository), self.selectedThemeRaw != storedTheme {
+            self.selectedThemeRaw = storedTheme
+        }
         await self.rootComponent.dailyReminderViewModel.onAppear()
     }
 
-    @MainActor
-    private func syncThemeFromPreferences() async {
+    static func storedTheme(in preferences: any UserPreferencesRepository) -> String? {
         do {
-            let storedTheme = try rootComponent.preferencesRepository.snapshot().selectedTheme.rawValue
-            if self.selectedThemeRaw != storedTheme {
-                self.selectedThemeRaw = storedTheme
-            }
+            return try preferences.snapshot().selectedTheme.rawValue
         } catch {
-            Self.logger.error("Failed to sync selected theme: \(error.localizedDescription, privacy: .private)")
+            self.logger.error("Failed to sync selected theme: \(error.localizedDescription, privacy: .private)")
+            return nil
         }
     }
 
