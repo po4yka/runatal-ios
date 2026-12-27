@@ -264,6 +264,10 @@ private final class DatabaseQuoteRepositorySpy: DatabaseQuoteRepository, @unchec
         self.lock.unlock()
     }
 
+    func allowSeeding() {
+        self.lock.withLock { self.remainingSeedFailures = 0 }
+    }
+
     func seedIfNeeded() throws {
         self.lock.lock()
         self.seedCallCount += 1
@@ -348,5 +352,81 @@ private final class DatabaseTranslationRepositorySpy: DatabaseTranslationReposit
             context.insert(Quote(textLatin: "Uncommitted failed backfill", author: "Runatal", collection: .motivation))
             throw DatabaseMaintenanceError.failed
         }
+    }
+}
+
+extension DatabaseCoordinatorTests {
+    @Test
+    func concurrentSeedFailuresRollBackBeforeTheNextSuccessfulRequest() async throws {
+        let repository = DatabaseQuoteRepositorySpy(seedFailures: 2)
+        let coordinator = try DatabaseCoordinator(
+            modelContainer: self.makeContainer(),
+            quoteRepositoryFactory: { context, _ in
+                repository.recordFactoryUse(in: context)
+                return repository
+            },
+        )
+        let first = Task { try await coordinator.seedIfNeeded() }
+        let second = Task { try await coordinator.seedIfNeeded() }
+        await #expect(throws: DatabaseSeedError.failed) { try await first.value }
+        await #expect(throws: DatabaseSeedError.failed) { try await second.value }
+
+        // Synchronous seed work can finish before the other caller enters the actor.
+        let attempts = repository.seedCallCount
+        repository.allowSeeding()
+        try await coordinator.seedIfNeeded()
+        try await coordinator.seedIfNeeded()
+        #expect(repository.seedCallCount == attempts + 1)
+        #expect(repository.quoteCountAtSuccessfulSeed == 0)
+    }
+
+    @Test(arguments: [false, true])
+    func concurrentBackfillsShareTheResultAndAllowAnotherRunAfterCompletion(firstFails: Bool) async throws {
+        let (gate, release) = AsyncStream<Void>.makeStream()
+        let repository = CountingTranslationBackfill(firstFails: firstFails, gate: gate)
+        let coordinator = try DatabaseCoordinator(
+            modelContainer: self.makeContainer(),
+            translationRepositoryFactory: { _, _ in repository },
+        )
+        let (first, second) = await coordinator.startBackfillPair()
+        release.finish()
+        await first.value
+        await second.value
+        #expect(await repository.attempts == 1)
+        let expected = firstFails ? 0 : 1
+        #expect(await repository.completed == expected)
+        await coordinator.backfillTranslations()
+        #expect(await repository.attempts == 2)
+        #expect(await repository.completed == expected + 1)
+    }
+}
+
+private extension DatabaseCoordinator {
+    /// Both calls enter the actor before the test releases the repository.
+    func startBackfillPair() -> (Task<Void, Never>, Task<Void, Never>) {
+        let first = Task.immediate { await self.backfillTranslations() }
+        let second = Task.immediate { await self.backfillTranslations() }
+        return (first, second)
+    }
+}
+
+private actor CountingTranslationBackfill: DatabaseTranslationRepository {
+    private let firstFails: Bool
+    private let gate: AsyncStream<Void>
+    private(set) var attempts = 0
+    private(set) var completed = 0
+
+    init(firstFails: Bool, gate: AsyncStream<Void>) {
+        self.firstFails = firstFails
+        self.gate = gate
+    }
+
+    func backfillAllQuotes() async throws {
+        self.attempts += 1
+        if self.attempts == 1 {
+            for await _ in self.gate {}
+            if self.firstFails { throw DatabaseMaintenanceError.failed }
+        }
+        self.completed += 1
     }
 }
