@@ -139,3 +139,19 @@ struct QuoteNavigationCoordinatorTests {
         #expect(request?.mode == .daily)
     }
 }
+
+extension QuoteNavigationCoordinatorTests {
+    @Test
+    func dailyAndNextLinksReplaceStaleReaderContextAndDismissSettings() {
+        let coordinator = QuoteNavigationCoordinator(selectedTab: .studio)
+        coordinator.openQuote(id: UUID(), script: .cirth, mode: .random, collection: .tolkien)
+        coordinator.showsSettings = true
+        coordinator.open(DeepLink.openDailyQuote(script: .younger).url)
+        #expect(!coordinator.showsSettings)
+        #expect(coordinator.selectedTab == .home)
+        #expect(coordinator.consumePendingRequest() == QuoteNavigationRequest(id: nil, script: .younger, mode: .daily, collection: nil))
+        coordinator.open(DeepLink.nextQuote.url)
+        #expect(coordinator.consumePendingRequest() == QuoteNavigationRequest(id: nil, script: nil, mode: .random, collection: nil))
+        #expect(coordinator.consumePendingRequest() == nil)
+    }
+}

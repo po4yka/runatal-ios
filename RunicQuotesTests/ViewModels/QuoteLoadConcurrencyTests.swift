@@ -315,3 +315,106 @@ extension QuoteLoadConcurrencyTests {
         #expect(try repository.restoreQuote(id: first.id, original: deleted) == first)
     }
 }
+
+extension QuoteLoadConcurrencyTests {
+    @Test
+    func moveRetryUpdatesTheSamePassageAndRetainsTheDestinationOnRefresh() async throws {
+        let container = try TestSupport.makeModelContainer()
+        let repository = TestQuoteRepository()
+        let record = TestSupport.makeQuoteRecord(collection: .stoic)
+        repository.quoteByID = [record.id: record]
+        let preferences = TestPreferencesRepository()
+        _ = try preferences.apply([.collection(.stoic)])
+        let model = QuoteViewModel(
+            quoteProvider: QuoteProvider(modelContainer: container, repositoryFactory: { _ in repository }),
+            translationProvider: TranslationProvider(modelContainer: container),
+            preferencesRepository: preferences,
+        )
+        model.showQuote(withID: record.id)
+        try await #require(TestSupport.eventually { model.state.currentQuoteID == record.id })
+        repository.updateError = TestError(message: "Private detail")
+        model.moveCurrentQuote(to: .tolkien)
+        try await #require(TestSupport.eventually { model.canRetry })
+        #expect(model.state.actionErrorMessage?.contains("Private detail") == false)
+        #expect(model.currentQuoteRecord()?.collection == .stoic)
+        #expect(repository.updatedQuotes.isEmpty)
+        repository.updateError = nil
+        model.retryLastAction()
+        try await #require(TestSupport.eventually { model.state.currentCollection == .tolkien && !model.state.isLoading })
+        #expect(model.state.actionErrorMessage == nil)
+        #expect(!model.canRetry)
+        #expect(repository.updatedQuotes.map(\.id) == [record.id])
+        model.onLibraryChanged()
+        try await #require(TestSupport.eventually { !model.state.isLoading })
+        #expect(model.state.currentQuoteID == record.id)
+        #expect(model.currentQuoteRecord()?.collection == .tolkien)
+        #expect(try preferences.snapshot().selectedCollection == .stoic)
+    }
+
+    @Test(arguments: [true, false])
+    func failedArchiveActionsCanRetryOnceWithoutLosingThePassage(deleting: Bool) async throws {
+        let container = try TestSupport.makeModelContainer()
+        let repository = TestQuoteRepository()
+        let record = TestSupport.makeQuoteRecord()
+        repository.quoteByID = [record.id: record]
+        let model = QuoteViewModel(
+            quoteProvider: QuoteProvider(modelContainer: container, repositoryFactory: { _ in repository }),
+            translationProvider: TranslationProvider(modelContainer: container),
+            preferencesRepository: TestPreferencesRepository(),
+        )
+        model.onAppear(isLibraryDetail: true, initialPassageID: record.id)
+        try await #require(TestSupport.eventually { model.state.currentQuoteID == record.id })
+        repository.hideError = TestError(message: "Private detail")
+        repository.softDeleteError = TestError(message: "Private detail")
+        if deleting {
+            await model.deleteQuote(ifCurrent: record.id)
+        } else {
+            model.hideCurrentQuote()
+        }
+        try await #require(TestSupport.eventually { model.canRetry })
+        #expect(model.state.archived == nil)
+        #expect(model.state.actionErrorMessage?.contains("Private detail") == false)
+        #expect(model.currentQuoteRecord() == record)
+        repository.hideError = nil
+        repository.softDeleteError = nil
+        model.retryLastAction()
+        try await #require(TestSupport.eventually { model.state.archived?.id == record.id })
+        #expect(model.state.archived?.isDeleted == deleting)
+        #expect(model.state.archived?.isHidden == !deleting)
+        #expect(model.state.actionErrorMessage == nil)
+        #expect(!model.canRetry)
+        model.clearArchiveFeedback()
+        model.retryLastAction()
+        #expect(model.state.archived == nil)
+        #expect(repository.hiddenQuoteIDs == (deleting ? [] : [record.id]))
+        #expect(repository.softDeletedQuoteIDs == (deleting ? [record.id] : []))
+    }
+
+    @Test
+    func normalizedWidgetParametersAreTemporaryAndReturningToDefaultsKeepsThePassage() async throws {
+        let context = try TestSupport.makeModelContext()
+        let quote = try SwiftDataQuoteRepository(modelContext: context).createQuote(
+            textLatin: "Wolf", author: "Reader", source: nil, collection: .stoic,
+        )
+        let preferences = TestPreferencesRepository()
+        let model = QuoteViewModel(
+            quoteProvider: QuoteProvider(modelContainer: context.container),
+            translationProvider: TranslationProvider(modelContainer: context.container),
+            preferencesRepository: preferences,
+        )
+        model.onOpenQuoteDeepLink(
+            quoteID: quote.id, scriptRaw: " younger futhark ", modeRaw: "\nRANDOM ", collectionRaw: nil,
+        )
+        try await #require(TestSupport.eventually { !model.state.isLoading })
+        #expect(model.state.currentScript == .younger)
+        #expect(model.state.isTemporaryScript)
+        #expect(model.state.currentReadingMode == .random)
+        #expect(await model.preferredRunicText(for: quote) == model.state.runicText)
+        model.useDefaultScript()
+        try await #require(TestSupport.eventually { !model.state.isLoading })
+        #expect(model.state.currentQuoteID == quote.id)
+        #expect(model.state.currentScript == .elder)
+        #expect(!model.state.isTemporaryScript)
+        #expect(preferences.saveCalls.isEmpty)
+    }
+}
