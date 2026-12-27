@@ -275,6 +275,7 @@
 		90BE1FBC6EC509A80DAEE439 /* quotes.json in Resources */ = {isa = PBXBuildFile; fileRef = E74382339680BCDC248E90D2 /* quotes.json */; };
 		90C96E80B659D13E50CBB56E /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E144C9CE793AD73C6BC6040 /* SettingsView.swift */; };
 		91077A5FD4533334644D76E7 /* PhotoLibraryImageSaver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53F4347211000A72D3156A03 /* PhotoLibraryImageSaver.swift */; };
+		911B746060AA8F49CCBB766B /* ReadingPresentationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C314B76899ACBE13AFCC871 /* ReadingPresentationTests.swift */; };
 		92B6801D06C6815D7278197F /* gold_examples.json in Resources */ = {isa = PBXBuildFile; fileRef = 37A2A006B5A63D52873219FC /* gold_examples.json */; };
 		93B175A8A631C5ACAE888712 /* name_adaptations.json in Resources */ = {isa = PBXBuildFile; fileRef = 6C5D93583BF6F5F03F3DC330 /* name_adaptations.json */; };
 		93D7483DE21A717FBE49E43F /* AssetTranslationDatasetProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 440CEEC8BF8D447EDB2E29DE /* AssetTranslationDatasetProvider.swift */; };
@@ -564,6 +565,7 @@
 		1B4DCA888BC282F783C9ABDD /* RuneInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RuneInfo.swift; sourceTree = "<group>"; };
 		1B70F09476EA32CA35454C18 /* UserFacingError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserFacingError.swift; sourceTree = "<group>"; };
 		1C00C2B061A2AA7E98F85E9B /* PersistentStoreMigrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersistentStoreMigrationTests.swift; sourceTree = "<group>"; };
+		1C314B76899ACBE13AFCC871 /* ReadingPresentationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadingPresentationTests.swift; sourceTree = "<group>"; };
 		1C97E1A6ABA1FC67150EC1CF /* TranslationProviderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranslationProviderTests.swift; sourceTree = "<group>"; };
 		1CD62C65C9875381C9ED8440 /* RuneDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RuneDetailView.swift; sourceTree = "<group>"; };
 		1F8CDC5AFBF90BED2A38ECF7 /* InputLengthBoundaryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InputLengthBoundaryTests.swift; sourceTree = "<group>"; };
@@ -1038,6 +1040,7 @@
 			children = (
 				1A4ACF8B4790866AB511D4B8 /* OnboardingViewTests.swift */,
 				2D38966B060D90E70E332555 /* ReaderRecoveryTests.swift */,
+				1C314B76899ACBE13AFCC871 /* ReadingPresentationTests.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -2127,6 +2130,7 @@
 				1C62F63AD632088C49FC6BFD /* ReadingAppearanceControllerTests.swift in Sources */,
 				9990851D411B012084A4A92F /* ReadingAppearanceProgressTests.swift in Sources */,
 				317C5D435035A537B0CB87DE /* ReadingLibrarySnapshotTests.swift in Sources */,
+				911B746060AA8F49CCBB766B /* ReadingPresentationTests.swift in Sources */,
 				DEEDBB7267C79B1A369A59ED /* RuneEditorialContractTests.swift in Sources */,
 				537E69EFC0E84597FCD9BA99 /* RunicPresentationTests.swift in Sources */,
 				287F4379762A8AD68BE7D8A5 /* RunicTipsTests.swift in Sources */,

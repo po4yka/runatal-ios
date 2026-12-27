@@ -66,10 +66,11 @@ struct TranslationComposerSectionView: View {
                             in: RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.sm),
                         )
                         .overlay {
-                            if selected, self.differentiateWithoutColor {
-                                RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.sm)
-                                    .strokeBorder(self.palette.textPrimary, lineWidth: 2)
-                            }
+                            TranslationModeOutline(
+                                selected: selected,
+                                differentiateWithoutColor: self.differentiateWithoutColor,
+                                color: self.palette.textPrimary,
+                            )
                         }
                         .contentShape(Rectangle())
                 }
@@ -234,5 +235,18 @@ struct TranslationComposerSectionView: View {
         self.state.selectedScript == .younger
             ? "\(self.state.selectedFidelity.displayName) · \(self.state.selectedYoungerVariant.displayName)"
             : self.state.selectedFidelity.displayName
+    }
+}
+
+struct TranslationModeOutline: View {
+    let selected: Bool
+    let differentiateWithoutColor: Bool
+    let color: Color
+
+    var body: some View {
+        if self.selected, self.differentiateWithoutColor {
+            RoundedRectangle(cornerRadius: DesignTokens.CornerRadius.sm)
+                .strokeBorder(self.color, lineWidth: 2)
+        }
     }
 }

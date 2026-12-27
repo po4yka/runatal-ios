@@ -19,25 +19,10 @@ struct TranslationProvenanceDetailSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
-                    if let assessmentDisclosure {
-                        Text(assessmentDisclosure)
-                            .font(.callout)
-                            .accessibilityIdentifier("saved_assessment_disclosure")
-                        Divider()
-                    }
-                    if self.provenance.isEmpty {
-                        Text("No sources were recorded for this result.")
-                            .foregroundStyle(self.palette.textSecondary)
-                    }
-                    ForEach(self.provenance.enumerated(), id: \.offset) { index, entry in
-                        if index > 0 { Divider() }
-                        self.source(entry)
-                    }
-                }
-                .padding(DesignTokens.Spacing.lg)
-                .frame(maxWidth: 600, alignment: .leading)
-                .frame(maxWidth: .infinity)
+                TranslationSourceList(provenance: self.provenance, assessmentDisclosure: self.assessmentDisclosure)
+                    .padding(DesignTokens.Spacing.lg)
+                    .frame(maxWidth: 600, alignment: .leading)
+                    .frame(maxWidth: .infinity)
             }
             .foregroundStyle(self.palette.textPrimary)
             .background(self.palette.background.ignoresSafeArea())
@@ -55,6 +40,36 @@ struct TranslationProvenanceDetailSheet: View {
         #if os(iOS)
             .presentationDetents(self.dynamicTypeSize.isAccessibilitySize ? [.large] : [.medium, .large])
         #endif
+    }
+
+    private var palette: AppThemePalette {
+        .themed(self.runicTheme, for: self.colorScheme)
+    }
+}
+
+struct TranslationSourceList: View {
+    let provenance: [TranslationProvenanceEntry]
+    var assessmentDisclosure: String?
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.runicTheme) private var runicTheme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
+            if let assessmentDisclosure {
+                Text(assessmentDisclosure)
+                    .font(.callout)
+                    .accessibilityIdentifier("saved_assessment_disclosure")
+                Divider()
+            }
+            if self.provenance.isEmpty {
+                Text("No sources were recorded for this result.")
+                    .foregroundStyle(self.palette.textSecondary)
+            }
+            ForEach(self.provenance.enumerated(), id: \.offset) { index, entry in
+                if index > 0 { Divider() }
+                self.source(entry)
+            }
+        }
     }
 
     private func source(_ entry: TranslationProvenanceEntry) -> some View {

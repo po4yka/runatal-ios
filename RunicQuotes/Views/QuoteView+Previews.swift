@@ -10,7 +10,7 @@ import SwiftUI
 
 // MARK: - Preview
 
-private enum QuoteViewPreviewFactory {
+enum QuoteViewPreviewFactory {
     @MainActor
     static func sampleContainer() -> ModelContainer {
         let container = ModelContainerHelper.createPlaceholderContainer()
