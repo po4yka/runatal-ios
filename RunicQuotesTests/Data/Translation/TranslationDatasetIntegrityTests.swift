@@ -11,6 +11,44 @@ import Testing
 
 @Suite(.tags(.dataset))
 struct TranslationDatasetIntegrityTests {
+    #if os(iOS)
+        @Test(arguments: ["Translation", "Resources/Translation", ""])
+        func appBundleFindsAllSupportedDatasetLayoutsAndRejectsAnIncompleteCopy(layout: String) throws {
+            let files = FileManager.default
+            let source = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+                .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("TranslationCuration/source/translation")
+            let url = files.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathExtension("bundle")
+            let destination = layout.isEmpty ? url : url.appendingPathComponent(layout, isDirectory: true)
+            try files.createDirectory(at: destination, withIntermediateDirectories: true)
+            defer { try? files.removeItem(at: url) }
+            let manifest = "dataset_manifest.json"
+            try files.copyItem(at: source.appendingPathComponent(manifest), to: destination.appendingPathComponent(manifest))
+            let bundle = try #require(Bundle(url: url))
+            do {
+                _ = try AssetTranslationDatasetProvider(bundle: bundle)
+                Issue.record("Accepted an incomplete dataset")
+            } catch TranslationDatasetError.missingResource(let missing) {
+                #expect(missing == "old_norse_lexicon.json")
+            }
+        }
+    #endif
+
+    @Test(arguments: ["evidenceTier", "supportLevel"])
+    func goldExamplesRequireExplicitValidEvidenceAndSupport(field: String) throws {
+        for value in [NSNull(), "UNVERIFIED"] as [Any] {
+            try self.withAsset("gold_examples", path: "0.results.0.\(field)", value: value) { directory in
+                #expect(throws: DecodingError.self) {
+                    _ = try AssetTranslationDatasetProvider(resourceDirectory: directory)
+                }
+                let service = HistoricalTranslationService(resourceDirectory: directory)
+                let result = service.translate(text: "The wolf hunts at night", script: .younger)
+                #expect(result.resolutionStatus == .unavailable)
+                #expect(result.glyphOutput.isEmpty)
+                #expect(result.datasetVersion == "dataset-unavailable")
+            }
+        }
+    }
+
     @Test
     func missingManifestIdentifiesTheMissingAsset() throws {
         let missing = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

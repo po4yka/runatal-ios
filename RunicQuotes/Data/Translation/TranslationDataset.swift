@@ -620,8 +620,8 @@ struct TranslationGoldExampleResult: Codable, Sendable {
     let unresolvedTokens: [String]
     let provenance: [TranslationProvenanceEntry]
     let tokenBreakdown: [TranslationTokenBreakdown]
-    let supportLevelRaw: String?
-    let evidenceTierRaw: String?
+    let supportLevel: TranslationSupportLevel
+    let evidenceTier: TranslationEvidenceTier
     let attestationRefs: [String]
     let inputLanguageRaw: String?
     let userFacingWarnings: [String]
@@ -643,8 +643,8 @@ struct TranslationGoldExampleResult: Codable, Sendable {
         self.unresolvedTokens = try container.decode([String].self, forKey: .unresolvedTokens)
         self.provenance = try container.decode([TranslationProvenanceEntry].self, forKey: .provenance)
         self.tokenBreakdown = try container.decode([TranslationTokenBreakdown].self, forKey: .tokenBreakdown)
-        self.supportLevelRaw = try container.decodeRaw(TranslationSupportLevel.self, forKey: .supportLevelRaw)
-        self.evidenceTierRaw = try container.decodeRaw(TranslationEvidenceTier.self, forKey: .evidenceTierRaw)
+        self.supportLevel = try container.decode(TranslationSupportLevel.self, forKey: .supportLevel)
+        self.evidenceTier = try container.decode(TranslationEvidenceTier.self, forKey: .evidenceTier)
         self.attestationRefs = try container.decode([String].self, forKey: .attestationRefs)
         self.inputLanguageRaw = try container.decodeRaw(TranslationSourceLanguage.self, forKey: .inputLanguageRaw)
         self.userFacingWarnings = try container.decode([String].self, forKey: .userFacingWarnings)
@@ -666,8 +666,8 @@ struct TranslationGoldExampleResult: Codable, Sendable {
         case unresolvedTokens
         case provenance
         case tokenBreakdown
-        case supportLevelRaw = "supportLevel"
-        case evidenceTierRaw = "evidenceTier"
+        case supportLevel
+        case evidenceTier
         case attestationRefs
         case inputLanguageRaw = "inputLanguage"
         case userFacingWarnings

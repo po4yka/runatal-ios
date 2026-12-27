@@ -33,11 +33,7 @@ struct TranslationGoldExampleResolver {
         if request.fidelity == .strict || request.evidenceCap == .attestedOnly, !result.inventory.isStrictEligible {
             return nil
         }
-        let resolvedEvidenceTier = TranslationEvidenceTier(rawValue: result.evidenceTierRaw ?? "")
-            ?? TranslationResult.defaultEvidenceTier(
-                for: TranslationResolutionStatus(rawValue: result.resolutionStatus) ?? .unavailable,
-            )
-        if request.evidenceCap == .attestedOnly, resolvedEvidenceTier != .attested {
+        if request.evidenceCap == .attestedOnly, result.evidenceTier != .attested {
             return nil
         }
 
@@ -60,11 +56,8 @@ struct TranslationGoldExampleResolver {
             glyphOutput: glyphOutput,
             requestedVariant: request.script == .younger ? request.youngerVariant.rawValue : result.requestedVariant,
             resolutionStatus: TranslationResolutionStatus(rawValue: result.resolutionStatus) ?? .unavailable,
-            supportLevel: TranslationSupportLevel(rawValue: result.supportLevelRaw ?? "")
-                ?? TranslationResult.defaultSupportLevel(
-                    for: TranslationResolutionStatus(rawValue: result.resolutionStatus) ?? .unavailable,
-                ),
-            evidenceTier: resolvedEvidenceTier,
+            supportLevel: result.supportLevel,
+            evidenceTier: result.evidenceTier,
             confidence: result.confidence,
             notes: result.notes,
             unresolvedTokens: result.unresolvedTokens,

@@ -29,14 +29,16 @@ private enum TranslationSourceLanguageDetector {
 /// Structured offline historical translation and Erebor transcription service.
 final class HistoricalTranslationService: Sendable {
     /// Swift initializes this snapshot once, on the first lookup. Creating a service does no I/O.
-    private static let bundledFactory: TranslationEngineFactory? = {
+    private static let bundledFactory = loadFactory(resourceDirectory: nil)
+
+    private static func loadFactory(resourceDirectory: URL?) -> TranslationEngineFactory? {
         do {
-            return try TranslationEngineFactory(provider: AssetTranslationDatasetProvider())
+            return try TranslationEngineFactory(provider: AssetTranslationDatasetProvider(resourceDirectory: resourceDirectory))
         } catch {
             Logger(subsystem: AppConstants.loggingSubsystem, category: "TranslationDataset").error("Historical dataset unavailable: \(error.localizedDescription, privacy: .private)")
             return nil
         }
-    }()
+    }
 
     private enum Source: Sendable {
         case bundled
@@ -69,7 +71,7 @@ final class HistoricalTranslationService: Sendable {
     }
 
     init(resourceDirectory: URL) {
-        self.source = .custom(try? TranslationEngineFactory(provider: AssetTranslationDatasetProvider(resourceDirectory: resourceDirectory)))
+        self.source = .custom(Self.loadFactory(resourceDirectory: resourceDirectory))
     }
 
     var versionSignature: String {

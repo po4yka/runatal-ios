@@ -122,14 +122,10 @@ final class AssetTranslationDatasetProvider: HistoricalLexiconStore, RunicCorpus
                 return url
             }
         #endif
-        if let url = bundle.url(forResource: name, withExtension: ext, subdirectory: "Translation") {
-            return url
-        }
-        if let url = bundle.url(forResource: name, withExtension: ext, subdirectory: "Resources/Translation") {
-            return url
-        }
-        if let url = bundle.url(forResource: name, withExtension: ext) {
-            return url
+        for subdirectory in ["Translation", "Resources/Translation", nil] as [String?] {
+            if let url = bundle.url(forResource: name, withExtension: ext, subdirectory: subdirectory) {
+                return url
+            }
         }
         return nil
     }
