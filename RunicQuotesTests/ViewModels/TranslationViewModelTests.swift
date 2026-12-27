@@ -247,3 +247,102 @@ extension TranslationViewModelTests {
         #expect(try repository.quote(id: record.id) == record)
     }
 }
+
+extension TranslationViewModelTests {
+    @Test
+    func guidanceAndAttributionFollowTheCurrentReading() throws {
+        let (model, _) = try self.makeViewModel()
+        model.updateInputText("Wolf")
+        #expect(model.state.sourceLanguageBanner == nil)
+        #expect(model.state.fallbackSuggestion == nil)
+        model.selectMode(.translate)
+        model.selectScript(.younger)
+        #expect(model.state.sourceLanguageBanner == "Historical translation currently supports English input only.")
+        let source = try #require(model.state.provenance.first)
+        #expect(model.state.primarySourceLabel == source.label)
+        #expect(model.state.primarySourceDetail == source.detail)
+        #expect(model.state.fallbackSuggestion == nil)
+        model.updateInputText("волк")
+        #expect(model.state.primarySourceLabel == nil)
+        #expect(model.state.primarySourceDetail == nil)
+        #expect(model.state.fallbackSuggestion == "Try Readable or Decorative to allow approximated output.")
+        model.selectFidelity(.readable)
+        #expect(model.state.fallbackSuggestion == "This phrase has gaps in the curated dataset for the selected script.")
+        model.selectMode(.transliterate)
+        #expect(model.state.fallbackSuggestion == nil)
+        #expect(model.state.sourceLanguageBanner == nil)
+    }
+
+    @Test
+    func appearanceLoadsCompatibleFontAndRecomputesChangedScript() {
+        let preferences = TestPreferencesRepository()
+        let model = TranslationViewModel(quoteRepository: TestQuoteRepository(), preferencesRepository: preferences)
+        model.updateInputText("thing")
+        let elder = model.state.outputText
+        var snapshot = UserPreferencesSnapshot()
+        snapshot.selectedFont = .babelstone
+        preferences.snapshotResult = .success(snapshot)
+        model.onAppear()
+        #expect(model.state.selectedFont == .babelstone)
+        #expect(model.state.outputText == elder)
+        snapshot.selectedScript = .cirth
+        preferences.snapshotResult = .success(snapshot)
+        model.onAppear()
+        #expect(model.state.selectedFont == .cirth)
+        #expect(model.state.selectedScript == .cirth)
+        #expect(model.state.outputText == "\u{E089}\u{E0A7}\u{E0A4}")
+        preferences.snapshotResult = .failure(TestError(message: "private detail"))
+        model.onAppear()
+        #expect(model.state.errorMessage == "Failed to load preferences: The operation could not be completed. Please try again.")
+        #expect(model.state.selectedScript == .cirth)
+        #expect(model.state.outputText == "\u{E089}\u{E0A7}\u{E0A4}")
+    }
+
+    @Test
+    func failedSavedQuoteLookupDoesNotInvalidateSaveOrDuplicateIt() throws {
+        let repository = TestQuoteRepository()
+        let model = TranslationViewModel(quoteRepository: repository, preferencesRepository: TestPreferencesRepository())
+        model.updateInputText("Wolf")
+        model.saveToLibrary()
+        let savedID = try #require(model.state.savedQuoteID)
+        repository.quoteError = TestError(message: "private detail")
+        model.refreshSavedQuote()
+        #expect(model.state.errorMessage == "The operation could not be completed. Please try again.")
+        #expect(model.state.savedQuoteID == savedID)
+        model.saveToLibrary()
+        #expect(repository.createdQuotes.map(\.id) == [savedID])
+    }
+
+    @Test
+    func togglingWordDetailsKeepsTheReadingIntact() throws {
+        let (model, _) = try self.makeViewModel()
+        model.updateInputText("Wolf hunts")
+        let reading = model.state.outputText
+        model.toggleWordByWordMode()
+        #expect(model.state.isWordByWordEnabled)
+        #expect(model.state.tokenBreakdown.map(\.sourceToken) == ["Wolf", "hunts"])
+        model.toggleWordByWordMode()
+        #expect(!model.state.isWordByWordEnabled)
+        #expect(model.state.tokenBreakdown.isEmpty)
+        #expect(model.state.outputText == reading)
+    }
+
+    @Test
+    func blankPhraseAndOversizedAuthorCannotCreateLibraryEntries() {
+        let repository = TestQuoteRepository()
+        let model = TranslationViewModel(quoteRepository: repository, preferencesRepository: TestPreferencesRepository())
+        model.updateInputText("  \n\t")
+        model.saveToLibrary()
+        #expect(model.state.errorMessage == "Enter a phrase to save.")
+        model.updateInputText("Wolf")
+        model.updateAuthor(String(repeating: "a", count: AppConstants.maxQuoteLength + 1))
+        model.saveToLibrary()
+        #expect(model.state.errorMessage == QuoteInputError.authorTooLong.userMessage)
+        #expect(!model.state.isSaving && !model.state.didSave)
+        #expect(repository.createdQuotes.isEmpty)
+        model.updateAuthor("Ada")
+        model.saveToLibrary()
+        #expect(model.state.errorMessage == nil)
+        #expect(repository.createdQuotes.map(\.author) == ["Ada"])
+    }
+}
