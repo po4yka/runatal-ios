@@ -112,6 +112,7 @@ struct ShareQuoteView: View {
 
     let passageSource: String?
     let isPersonal: Bool
+    private let imageSaver: PhotoLibraryImageSaver
 
     @State private var chosenStyle: ShareCardStyle?
     @Environment(\.colorScheme) private var colorScheme
@@ -123,7 +124,7 @@ struct ShareQuoteView: View {
     #if canImport(UIKit)
         @State private var exportImage: UIImage?
         @State private var renderedCard: ShareCardContent?
-        @State private var shareSheet: ShareSheet?
+        @State private var shareSheet: SheetPresentation<[Any]>?
         @State private var isSavingImage = false
         @State private var savedCard: ShareCardContent?
         @State private var saveErrorMessage: String?
@@ -142,6 +143,7 @@ struct ShareQuoteView: View {
         isRunicRenderingAvailable: Bool = true,
         passageSource: String? = nil,
         isPersonal: Bool = true,
+        imageSaver: PhotoLibraryImageSaver = PhotoLibraryImageSaver(),
     ) {
         self.runicText = runicText
         self.latinText = latinText
@@ -155,6 +157,7 @@ struct ShareQuoteView: View {
         self.isRunicRenderingAvailable = isRunicRenderingAvailable
         self.passageSource = passageSource
         self.isPersonal = isPersonal
+        self.imageSaver = imageSaver
     }
 
     private var palette: AppThemePalette {
@@ -203,7 +206,7 @@ struct ShareQuoteView: View {
                 self.renderedCard = self.card
             }
             .sheet(item: self.$shareSheet) { sheet in
-                ActivityViewControllerWrapper(activityItems: sheet.items)
+                ActivityViewControllerWrapper(activityItems: sheet.value)
             }
             .alert("Could not save the image", item: self.$saveErrorMessage) { _ in
                 Button("OK", role: .cancel) {}
@@ -307,9 +310,9 @@ struct ShareQuoteView: View {
                 }
                 Button {
                     if let exportImage {
-                        self.shareSheet = ShareSheet(items: [exportImage])
+                        self.shareSheet = SheetPresentation([exportImage])
                     } else {
-                        self.shareSheet = ShareSheet(items: [self.copyMenu.textSharePayload])
+                        self.shareSheet = SheetPresentation([self.copyMenu.textSharePayload])
                     }
                 } label: {
                     Label(self.exportImage == nil ? "Share text" : "Share", systemImage: "square.and.arrow.up")
@@ -335,7 +338,7 @@ struct ShareQuoteView: View {
                 defer { self.isSavingImage = false }
                 do {
                     let imageData = try await PhotoLibraryImageSaver.encodePNG(image)
-                    try await PhotoLibraryImageSaver().save(imageData)
+                    try await self.imageSaver.save(imageData)
                     Haptics.trigger(.saveOrShare)
                     self.savedCard = saved
                     UIAccessibility.post(notification: .announcement, argument: "Saved to Photos")
@@ -348,11 +351,6 @@ struct ShareQuoteView: View {
 }
 
 #if canImport(UIKit)
-    private struct ShareSheet: Identifiable {
-        let id = UUID()
-        let items: [Any]
-    }
-
     private struct ActivityViewControllerWrapper: UIViewControllerRepresentable {
         let activityItems: [Any]
 

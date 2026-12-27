@@ -39,7 +39,9 @@ struct SettingsView: View {
                 Divider()
                 SettingsAccessibilitySectionView(palette: self.palette)
                 Divider()
-                SettingsAboutSectionView(palette: self.palette, showTipsAgain: self.replayTips)
+                SettingsAboutSectionView(palette: self.palette, showTipsAgain: {
+                    self.replayAlertMessage = Self.replayTips(using: self.featureDiscoveryController)
+                })
             }
             .frame(maxWidth: 600, alignment: .leading)
             .padding(DesignTokens.Spacing.xl)
@@ -93,12 +95,12 @@ struct SettingsView: View {
         SettingsAppearanceSectionView(viewModel: self.viewModel, palette: self.palette)
     }
 
-    private func replayTips() {
+    static func replayTips(using discovery: FeatureDiscoveryController) -> String {
         do {
-            try self.featureDiscoveryController.replayTips()
-            self.replayAlertMessage = "Tips will appear again as you read."
+            try discovery.replayTips()
+            return "Tips will appear again as you read."
         } catch {
-            self.replayAlertMessage = "Could not reset tips. Try again later."
+            return "Could not reset tips. Try again later."
         }
     }
 }

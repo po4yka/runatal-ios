@@ -14,17 +14,12 @@ import SwiftUI
 struct TranslationView: View {
     @StateObject private var viewModel: TranslationViewModel
     @State private var showAccuracyContext = false
-    @State private var selectedSources: Sources?
+    @State private var selectedSources: SheetPresentation<[TranslationProvenanceEntry]>?
     @FocusState private var isInputFocused: Bool
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.runicTheme) private var runicTheme
     @EnvironmentObject private var navigation: QuoteNavigationCoordinator
     @EnvironmentObject private var featureDiscoveryController: FeatureDiscoveryController
-
-    private struct Sources: Identifiable {
-        let id = UUID()
-        let entries: [TranslationProvenanceEntry]
-    }
 
     init(viewModel: @autoclosure @escaping () -> TranslationViewModel) {
         _viewModel = StateObject(wrappedValue: viewModel())
@@ -53,7 +48,7 @@ struct TranslationView: View {
                     saveAction: self.viewModel.saveToLibrary,
                     openSourcesAction: {
                         self.isInputFocused = false
-                        self.selectedSources = Sources(entries: self.viewModel.state.provenance)
+                        self.selectedSources = SheetPresentation(self.viewModel.state.provenance)
                     },
                     transliterateAction: { self.modeBinding.wrappedValue = .transliterate },
                 )
@@ -109,7 +104,7 @@ struct TranslationView: View {
                 self.viewModel.refreshSavedQuote()
             }
             .sheet(item: self.$selectedSources) { sources in
-                TranslationProvenanceDetailSheet(provenance: sources.entries)
+                TranslationProvenanceDetailSheet(provenance: sources.value)
             }
             .navigationDestination(isPresented: self.$showAccuracyContext) {
                 TranslationAccuracyContextView(script: self.viewModel.state.selectedScript)
