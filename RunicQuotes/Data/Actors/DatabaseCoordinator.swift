@@ -10,7 +10,7 @@ import os
 import SwiftData
 
 protocol DatabaseQuoteRepository: Sendable {
-    func seedIfNeeded() throws
+    nonisolated(nonsending) func seedIfNeeded() async throws
     func purgeDeletedQuotes(before cutoffDate: Date) throws -> Int
 }
 
@@ -76,7 +76,7 @@ actor DatabaseCoordinator {
         let task = Task {
             do {
                 let repository = self.quoteRepositoryFactory(self.modelContext, self.translationService)
-                try repository.seedIfNeeded()
+                try await repository.seedIfNeeded()
                 self.hasSeeded = true
                 Self.logger.info("Database seeding completed successfully")
             } catch {

@@ -8,6 +8,7 @@
 import Foundation
 @testable import RunicQuotes
 import SwiftData
+import Synchronization
 import Testing
 
 @Suite(.serialized, .tags(.actors))
@@ -356,6 +357,28 @@ private final class DatabaseTranslationRepositorySpy: DatabaseTranslationReposit
 }
 
 extension DatabaseCoordinatorTests {
+    @Test(arguments: [true, false])
+    func overlappingSeedRequestsShareTheResultAndOnlyFailuresRetry(firstFails: Bool) async throws {
+        let (gate, release) = AsyncStream<Void>.makeStream()
+        let repository = SuspendedSeed(gate: gate, firstFails: firstFails)
+        let coordinator = try DatabaseCoordinator(
+            modelContainer: self.makeContainer(),
+            quoteRepositoryFactory: { _, _ in repository },
+        )
+        let (first, second) = await coordinator.startSeedPair()
+        release.finish()
+        if firstFails {
+            await #expect(throws: DatabaseSeedError.failed) { try await first.value }
+            await #expect(throws: DatabaseSeedError.failed) { try await second.value }
+        } else {
+            try await first.value
+            try await second.value
+        }
+        #expect(repository.seedCallCount == 1)
+        try await coordinator.seedIfNeeded()
+        #expect(repository.seedCallCount == (firstFails ? 2 : 1))
+    }
+
     @Test
     func concurrentSeedFailuresRollBackBeforeTheNextSuccessfulRequest() async throws {
         let repository = DatabaseQuoteRepositorySpy(seedFailures: 2)
@@ -402,6 +425,13 @@ extension DatabaseCoordinatorTests {
 }
 
 private extension DatabaseCoordinator {
+    /// Hold the seed until both requests have joined the same operation.
+    func startSeedPair() -> (Task<Void, Error>, Task<Void, Error>) {
+        let first = Task.immediate { try await self.seedIfNeeded() }
+        let second = Task.immediate { try await self.seedIfNeeded() }
+        return (first, second)
+    }
+
     /// Both calls enter the actor before the test releases the repository.
     func startBackfillPair() -> (Task<Void, Never>, Task<Void, Never>) {
         let first = Task.immediate { await self.backfillTranslations() }
@@ -428,5 +458,34 @@ private actor CountingTranslationBackfill: DatabaseTranslationRepository {
             if self.firstFails { throw DatabaseMaintenanceError.failed }
         }
         self.completed += 1
+    }
+}
+
+private final class SuspendedSeed: DatabaseQuoteRepository {
+    private let gate: AsyncStream<Void>
+    private let firstFails: Bool
+    private let attempts = Mutex(0)
+
+    init(gate: AsyncStream<Void>, firstFails: Bool) {
+        self.gate = gate
+        self.firstFails = firstFails
+    }
+
+    var seedCallCount: Int { self.attempts.withLock { $0 } }
+
+    nonisolated(nonsending) func seedIfNeeded() async throws {
+        let attempt = self.attempts.withLock { count in
+            count += 1
+            return count
+        }
+        if attempt == 1 {
+            for await _ in self.gate {}
+            if self.firstFails { throw DatabaseSeedError.failed }
+        }
+    }
+
+    func purgeDeletedQuotes(before cutoffDate: Date) throws -> Int {
+        Issue.record("Seeding must not purge archived quotes.")
+        return 0
     }
 }
