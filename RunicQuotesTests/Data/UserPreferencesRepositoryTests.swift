@@ -105,3 +105,69 @@ struct UserPreferencesRepositoryTests {
     }
 
 }
+
+extension UserPreferencesRepositoryTests {
+    @Test(arguments: [true, false])
+    func legacyDuplicateRowsMergeMembershipAndResolveTiesByIdentity(equalTimestamps: Bool) throws {
+        let context = try TestSupport.makeModelContext()
+        let first = UserPreferences()
+        let second = UserPreferences()
+        first.id = try #require(UUID(uuidString: "00000000-0000-0000-0000-000000000001"))
+        second.id = try #require(UUID(uuidString: "00000000-0000-0000-0000-000000000002"))
+        first.singletonKey = nil
+        second.singletonKey = nil
+        first.selectedTheme = .parchment
+        second.selectedTheme = .nordicDawn
+        let saved = UUID()
+        let other = UUID()
+        first.savedQuoteIDs = [saved]
+        second.savedQuoteIDs = [other]
+        first.installedPackIDs = ["sagas"]
+        second.installedPackIDs = ["poems"]
+        first.lastUpdated = Date(timeIntervalSince1970: 20)
+        second.lastUpdated = Date(timeIntervalSince1970: equalTimestamps ? 20 : 30)
+        context.insert(second)
+        context.insert(first)
+        try context.save()
+        #expect(try context.fetchCount(FetchDescriptor<UserPreferences>()) == 2)
+
+        let repository = SwiftDataUserPreferencesRepository(modelContext: context)
+        let merged = try repository.snapshot()
+        #expect(merged.selectedTheme == (equalTimestamps ? .parchment : .nordicDawn))
+        #expect(merged.savedQuoteIDs == [saved, other])
+        #expect(merged.installedPackIDs == ["poems", "sagas"])
+        let verification = ModelContext(context.container)
+        let rows = try verification.fetch(FetchDescriptor<UserPreferences>())
+        #expect(rows.count == 1)
+        let survivor = try #require(rows.first)
+        #expect(survivor.id == (equalTimestamps ? first.id : second.id))
+        #expect(survivor.singletonKey == "user-preferences")
+        #expect(survivor.installedPackIDsRaw == "poems,sagas")
+        #expect(try repository.snapshot() == merged)
+    }
+
+    @Test
+    func readingResetRevokesWidgetConsentButKeepsLibraryReminderAndLastPreset() throws {
+        let context = try TestSupport.makeModelContext()
+        let repository = SwiftDataUserPreferencesRepository(modelContext: context)
+        let id = UUID()
+        let time = try DailyReminderTime(hour: 23, minute: 59)
+        try repository.apply([
+            .preset(.cirthLore), .theme(.parchment), .collection(.tolkien), .widgetMode(.random),
+            .widgetStyle(.translationFirst), .widgetIncludesPersonal(true), .decorativeGlyphs(false),
+            .toggleSavedQuote(id), .dailyReminder(enabled: true, time: time),
+        ])
+        let before = try repository.snapshot()
+        #expect(before.widgetIncludesPersonal)
+        #expect(before.dailyReminderTime == time)
+        #expect(before.dailyReminderEnabled)
+        var expected = UserPreferencesSnapshot()
+        expected.selectedCollection = .tolkien
+        expected.lastUsedPreset = .cirthLore
+        expected.savedQuoteIDs = [id]
+        expected.dailyReminderEnabled = true
+        expected.dailyReminderTime = time
+        #expect(try repository.apply([.resetReadingSettings]) == expected)
+        #expect(try repository.snapshot() == expected)
+    }
+}
