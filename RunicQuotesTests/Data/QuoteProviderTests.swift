@@ -185,3 +185,69 @@ struct QuoteProviderTests {
         #expect(try persistedRepository.allQuotes().isEmpty)
     }
 }
+
+@MainActor
+extension QuoteProviderTests {
+    @Test
+    func cancelledLibraryFetchDoesNotEnterTheRepositoryAndTheNextRequestCanLoad() async throws {
+        let repository = TestQuoteRepository()
+        let record = TestSupport.makeQuoteRecord()
+        repository.allQuotesValue = [record]
+        let provider = try QuoteProvider(modelContainer: TestSupport.makeModelContainer(), repositoryFactory: { _ in repository })
+        let cancelled = Task { @MainActor in try await provider.libraryQuotes() }
+        cancelled.cancel()
+        await #expect(throws: CancellationError.self) { try await cancelled.value }
+        #expect(repository.allQuotesCallCount == 0)
+        let rows = try await provider.libraryQuotes()
+        #expect(rows.map(\.id) == [record.id])
+        #expect(repository.allQuotesCallCount == 1)
+    }
+
+    @Test
+    func randomReadingNeverRepeatsOrCrossesTheVisibleCollectionBoundary() async throws {
+        let context = try TestSupport.makeModelContext()
+        let quotes = (0 ..< 5).map { Quote(textLatin: "Passage \($0)", author: "Reader", collection: .stoic) }
+        quotes[2].isHidden = true
+        quotes[3].isSoftDeleted = true
+        quotes[3].deletedAt = .now
+        quotes[4].catalogAlias = quotes[0].id
+        for quote in quotes { context.insert(quote) }
+        context.insert(Quote(textLatin: "Other collection", author: "Reader", collection: .tolkien))
+        try context.save()
+
+        let provider = QuoteProvider(modelContainer: context.container)
+        var current = quotes[0].id
+        for _ in 0 ..< 16 {
+            let expected = current == quotes[0].id ? quotes[1].id : quotes[0].id
+            let next = try await provider.readingQuote(in: .stoic, mode: .random, date: .now, avoiding: current)
+            #expect(next?.id == expected)
+            current = expected
+        }
+    }
+
+    @Test
+    func dailyTimelineKeepsInputOrderAndMatchesHomeForTheSameVisibleLibrary() async throws {
+        let context = try TestSupport.makeModelContext()
+        for index in 0 ..< 3 {
+            let quote = Quote(textLatin: "Entry \(index)", author: "Reader", collection: .stoic)
+            quote.builtInID = "entry-\(index)"
+            quote.createdAt = Date(timeIntervalSince1970: TimeInterval(index))
+            context.insert(quote)
+        }
+        try context.save()
+        let provider = QuoteProvider(modelContainer: context.container)
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        let next = start.addingTimeInterval(86400)
+        let dates = [next, start, next]
+        let rows = try await provider.widgetQuotes(in: .stoic, includesPersonal: false, mode: .daily, dates: dates)
+        let first = try await provider.readingQuote(in: .stoic, mode: .daily, date: start, avoiding: nil)
+        let second = try await provider.readingQuote(in: .stoic, mode: .daily, date: next, avoiding: nil)
+        let firstID = try #require(first?.id)
+        let secondID = try #require(second?.id)
+        #expect(firstID != secondID)
+        #expect(rows.map(\.id) == [secondID, firstID, secondID])
+        let empty = try await provider.widgetQuotes(in: .stoic, includesPersonal: false, mode: .daily, dates: [])
+        #expect(empty.isEmpty)
+        #expect(try await provider.readingQuote(in: .tolkien, mode: .daily, date: start, avoiding: nil) == nil)
+    }
+}
