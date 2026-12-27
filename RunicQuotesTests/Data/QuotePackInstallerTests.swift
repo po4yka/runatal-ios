@@ -146,3 +146,26 @@ extension QuotePackInstallerTests {
         #expect(try repository.allQuotes().filter { $0.textLatin == old.textLatin }.count == 1)
     }
 }
+
+extension QuotePackInstallerTests {
+    @Test
+    func erasingSharedPassageRemovesLegacyAliasAndItsTranslationCache() throws {
+        let context = try TestSupport.makeModelContext()
+        try QuotePackInstaller(modelContext: context).install(packID: "havamal")
+        let repository = SwiftDataQuoteRepository(modelContext: context)
+        let old = try #require(repository.allQuotes().first { $0.builtInID?.hasSuffix("stanza-007") == true })
+        try repository.seedIfNeeded()
+        let shared = try #require(try repository.quote(id: old.id))
+        #expect(shared.id != old.id)
+        let cache = SwiftDataTranslationRepository(modelContext: context)
+        let result = TestSupport.makeTranslationResult(sourceText: old.textLatin)
+        try cache.cache(result: result, for: old.id, sourceText: old.textLatin)
+        let before = ModelContext(context.container)
+        #expect(try before.fetch(FetchDescriptor<TranslationRecord>()).contains { $0.quoteID == old.id })
+        try repository.eraseQuote(repository.softDeleteQuote(id: shared.id))
+        let after = ModelContext(context.container)
+        #expect(try !after.fetch(FetchDescriptor<TranslationRecord>()).contains { $0.quoteID == old.id })
+        #expect(try !after.fetch(FetchDescriptor<Quote>()).contains { $0.id == old.id || $0.id == shared.id })
+        #expect(try repository.quote(id: old.id) == nil)
+    }
+}

@@ -150,3 +150,53 @@ struct QuoteCatalogTests {
     }
 
 }
+
+extension QuoteCatalogTests {
+    @Test
+    func malformedCatalogIdentitiesAreRejectedBeforeWritesAndCanBeRetried() throws {
+        let context = try TestSupport.makeModelContext()
+        let entry = QuoteCatalogEntry(id: "valid", textLatin: "Wolf", author: "Reader", collection: .stoic)
+        let missingID = QuoteCatalogEntry(id: "", textLatin: "Road", author: "Reader", collection: .stoic)
+        for catalog in [[entry, entry], [entry, missingID]] {
+            let repository = SwiftDataQuoteRepository(modelContext: context, catalogLoader: { catalog })
+            #expect(throws: QuoteRepositoryError.invalidSeedData) { try repository.seedIfNeeded() }
+            #expect(try repository.allQuotes().isEmpty)
+            #expect(try context.fetchCount(FetchDescriptor<QuoteSeedReceipt>()) == 0)
+        }
+        let repository = SwiftDataQuoteRepository(modelContext: context, catalogLoader: { [entry] })
+        try repository.seedIfNeeded()
+        #expect(try repository.allQuotes().map(\.builtInID) == [entry.id])
+    }
+
+    @Test
+    func missingAndIncompatibleBundledResourcesExposeDifferentErrors() {
+        #expect(throws: QuoteRepositoryError.seedDataNotFound) {
+            let _: [QuoteCatalogEntry] = try QuoteSeedCatalog.loadResource("nonexistent-catalog")
+        }
+        #expect(throws: QuoteRepositoryError.invalidSeedData) {
+            let _: [QuotePack] = try QuoteSeedCatalog.loadResource("quotes")
+        }
+        let errors: [QuoteRepositoryError] = [.invalidSeedData, .seedDataNotFound, .noQuotesAvailable]
+        #expect(Set(errors.map(\.userMessage)).count == errors.count)
+    }
+
+    @Test
+    func legacyAdoptionRepairsUnknownCollectionsButKeepsExplicitMoves() throws {
+        let context = try TestSupport.makeModelContext()
+        let entries = try QuoteSeedCatalog.legacyIdentities()
+        let first = try #require(entries.first { $0.collection == .stoic })
+        let second = try #require(entries.first { $0.collection == .tolkien })
+        let unclassified = Quote(textLatin: first.textLatin, author: first.author)
+        unclassified.collectionRaw = "retired"
+        let moved = Quote(textLatin: second.textLatin, author: second.author, collection: .motivation)
+        context.insert(unclassified)
+        context.insert(moved)
+        var ids = Set<String>()
+        try QuoteCatalogUpgrade.adoptLegacyLibrary(quotes: [unclassified, moved], knownIDs: &ids, in: context)
+        #expect(unclassified.builtInID == first.id)
+        #expect(unclassified.collection == first.collection)
+        #expect(moved.builtInID == second.id)
+        #expect(moved.collection == .motivation)
+        #expect(ids == Set(entries.map(\.id)))
+    }
+}
