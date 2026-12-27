@@ -211,3 +211,28 @@ struct SearchViewModelTests {
         #expect(viewModel.state.errorMessage == "The operation could not be completed. Please try again.")
     }
 }
+
+extension SearchViewModelTests {
+    @Test
+    func reopeningAfterCancelledSearchFindsOnlyOneCopyOfAnInstalledPack() async throws {
+        let context = try TestSupport.makeModelContext()
+        let model = SearchViewModel(quoteProvider: QuoteProvider(modelContainer: context.container))
+        let pack = try #require(QuotePack.loadCatalog().first { $0.id == "havamal" })
+        let passage = try #require(pack.quotes.first)
+        model.onAppear()
+        model.updateSearchText(passage.textLatin)
+        model.updateSelectedCollection(passage.collection)
+        model.onDisappear()
+        await #expect(throws: QuoteRepositoryError.self) { try await model.installPack("unknown") }
+        let imported = try await model.installPack(pack.id)
+        #expect(imported == pack.quoteCount)
+        #expect(try await model.installPack(pack.id) == 0)
+        model.onAppear()
+        defer { model.onDisappear() }
+        try await #require(TestSupport.eventually { !model.state.isLoading && model.state.isSearchActive })
+        #expect(model.state.selectedCollection == passage.collection)
+        #expect(model.state.searchText == passage.textLatin)
+        #expect(model.state.filteredQuotes.filter { $0.textLatin == passage.textLatin }.count == 1)
+        #expect(model.state.errorMessage == nil)
+    }
+}

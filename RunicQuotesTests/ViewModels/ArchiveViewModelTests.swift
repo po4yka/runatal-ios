@@ -133,3 +133,54 @@ extension ArchiveViewModelTests {
         #expect(try repository.quote(id: quote.id)?.textLatin == "Restored and edited")
     }
 }
+
+extension ArchiveViewModelTests {
+    @Test
+    func failedRefreshKeepsTheSelectionAndEraseCanRetryOnlyForDeletedRows() async throws {
+        let hidden = TestSupport.makeQuoteRecord(isHidden: true)
+        let older = TestSupport.makeQuoteRecord(isDeleted: true, deletedAt: Date(timeIntervalSince1970: 10))
+        let newer = TestSupport.makeQuoteRecord(isDeleted: true, deletedAt: Date(timeIntervalSince1970: 20))
+        let repository = TestQuoteRepository()
+        repository.archivedQuotesValue = [hidden, newer, older]
+        let provider = try QuoteProvider(modelContainer: TestSupport.makeModelContainer(), repositoryFactory: { _ in repository })
+        let model = ArchiveViewModel(quoteProvider: provider)
+        model.onAppear()
+        try await #require(TestSupport.eventually { !model.state.isLoading })
+        model.updateFilter(.deleted)
+        #expect(model.filteredQuotes == [older, newer])
+        repository.archivedQuotesError = TestError(message: "Private detail")
+        model.onAppear()
+        try await #require(TestSupport.eventually { !model.state.isLoading })
+        #expect(model.filteredQuotes == [older, newer])
+        let message = try #require(model.state.errorMessage)
+        #expect(!message.contains("Private detail"))
+        repository.archivedQuotesError = nil
+        model.onAppear()
+        try await #require(TestSupport.eventually { !model.state.isLoading })
+        #expect(model.state.errorMessage == nil)
+        #expect(await !model.eraseQuote(hidden))
+        #expect(await !model.restoreQuote(UUID()))
+        #expect(repository.restoredQuoteIDs.isEmpty)
+        #expect(repository.erasedQuoteIDs.isEmpty)
+        repository.eraseError = TestError(message: "Store unavailable")
+        #expect(await !model.eraseQuote(older))
+        #expect(model.state.errorMessage != nil)
+        #expect(model.state.pendingActionIDs.isEmpty)
+        #expect(model.filteredQuotes == [older, newer])
+        repository.eraseError = nil
+        #expect(await model.eraseQuote(older))
+        #expect(await !model.eraseQuote(older))
+        #expect(model.state.errorMessage == nil)
+        #expect(model.state.pendingActionIDs.isEmpty)
+        #expect(model.filteredQuotes == [newer])
+        #expect(repository.erasedQuoteIDs == [older.id])
+    }
+}
+
+extension ArchiveViewModelTests {
+    @Test
+    func archiveFiltersKeepDistinctLabelsAndIdentifiers() {
+        #expect(ArchiveFilter.allCases.map(\.id) == ["all", "hidden", "deleted"])
+        #expect(ArchiveFilter.allCases.map(\.displayName) == ["All", "Hidden", "Deleted"])
+    }
+}
