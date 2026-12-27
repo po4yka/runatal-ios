@@ -154,3 +154,43 @@ struct TranslationRepositoryTests {
     }
 
 }
+
+extension TranslationRepositoryTests {
+    @Test
+    func batchReadRepairsUnknownMetadataWithoutReplacingHealthyTranslations() throws {
+        let context = try TestSupport.makeModelContext()
+        let quotes = SwiftDataQuoteRepository(modelContext: context)
+        let translations = SwiftDataTranslationRepository(modelContext: context)
+        let service = HistoricalTranslationService()
+        let damaged = try quotes.createQuote(textLatin: "wolf", author: "Ada", source: nil, collection: .stoic)
+        let healthy = try quotes.createQuote(textLatin: "king", author: "Ada", source: nil, collection: .stoic)
+        for quote in [damaged, healthy] {
+            let result = service.translate(text: quote.textLatin, script: .younger)
+            try translations.cache(result: result, for: quote.id, sourceText: quote.textLatin)
+        }
+        let writer = ModelContext(context.container)
+        let records = try writer.fetch(FetchDescriptor<TranslationRecord>())
+        let broken = try #require(records.first { $0.quoteID == damaged.id })
+        let untouched = try #require(records.first { $0.quoteID == healthy.id })
+        let originalTimestamp = untouched.updatedAt
+        broken.evidenceTierRaw = "OBSOLETE"
+        try writer.save()
+
+        let ids = [healthy.id, damaged.id, damaged.id]
+        let reader = SwiftDataTranslationRepository(modelContext: context, persistsRepairs: false)
+        let transient = try reader.latestTranslations(for: ids, script: .younger)
+        #expect(transient[damaged.id]?.glyphOutput == "ᚢᛚᚠᚱ")
+        let prior = try ModelContext(context.container).fetch(FetchDescriptor<TranslationRecord>())
+        #expect(prior.first { $0.quoteID == damaged.id }?.evidenceTierRaw == "OBSOLETE")
+
+        let recovered = try translations.latestTranslations(for: ids, script: .younger)
+        #expect(recovered.count == 2)
+        #expect(recovered[damaged.id]?.evidenceTier == .reconstructed)
+        #expect(recovered[healthy.id]?.glyphOutput == "ᚴᚢᚾᚢᚾᚴᚱ")
+        let persisted = try ModelContext(context.container).fetch(FetchDescriptor<TranslationRecord>())
+        #expect(persisted.count == 2)
+        let repaired = try #require(persisted.first { $0.quoteID == damaged.id })
+        #expect(try repaired.decodedResult().glyphOutput == "ᚢᛚᚠᚱ")
+        #expect(persisted.first { $0.quoteID == healthy.id }?.updatedAt == originalTimestamp)
+    }
+}
