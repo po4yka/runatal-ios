@@ -146,3 +146,169 @@ struct QuoteDataTests {
         #expect(QuoteData.samples.count >= 3)
     }
 }
+
+extension RunicFontAndPresetTests {
+    @Test(arguments: [
+        (ReadingPreset.elderScholar, RunicScript.elder, RunicFont.noto, "NotoSansRunic-Regular.ttf"),
+        (.youngerCarved, .younger, .babelstone, "BabelStoneRunic.ttf"),
+        (.cirthLore, .cirth, .cirth, "RunatalCirth-Regular.ttf"),
+    ])
+    func readingPresetsSelectCompatibleFontsAndRenderableSamples(
+        preset: ReadingPreset, script: RunicScript, font: RunicFont, fileName: String,
+    ) {
+        #expect(preset.script == script)
+        #expect(preset.font == font)
+        #expect(font.fileName == fileName)
+        #expect(font.isCompatible(with: script))
+        #expect(!RunicTransliterator.transliterate(preset.previewLatinText, to: script).glyphOutput.isEmpty)
+    }
+
+    @Test(arguments: RunicScript.allCases)
+    func privateUseAndUnicodeFontsAreNeverInterchanged(script: RunicScript) {
+        let compatible = RunicFont.allCases.filter { $0.isCompatible(with: script) }
+        let expected: [RunicFont] = script == .cirth ? [.cirth] : [.noto, .babelstone]
+        #expect(compatible == expected)
+        #expect(compatible.contains(RunicFontConfiguration.recommendedFont(for: script)))
+        #expect((script.unicodeRange == nil) == (script == .cirth))
+    }
+}
+
+extension QuoteRecordTests {
+    @Test
+    func onlyUneditedQuotesWithCatalogProvenanceArePublic() {
+        let quote = Quote(textLatin: "A passage", author: "Reader")
+        #expect(quote.isPersonal)
+        quote.builtInID = "catalog-entry"
+        #expect(!quote.isPersonal)
+        quote.isUserGenerated = true
+        #expect(quote.isPersonal)
+        quote.builtInID = nil
+        #expect(quote.isPersonal)
+    }
+
+    @Test
+    func repairingUnknownCollectionPreservesEachStoredReading() {
+        let quote = Quote(textLatin: "A passage", author: "Reader")
+        quote.collectionRaw = "obsolete"
+        #expect(quote.collection == .motivation)
+        for script in RunicScript.allCases {
+            #expect(quote.runicText(for: script) == nil)
+            quote.setRunicText(script.rawValue, for: script)
+        }
+        quote.collection = .tolkien
+        let record = QuoteRecord(from: quote)
+        for script in RunicScript.allCases {
+            #expect(quote.runicText(for: script) == script.rawValue)
+            #expect(record.runicText(for: script) == script.rawValue)
+        }
+        #expect(QuoteCollection.allCases.filter { $0.contains(record) } == [.all, .tolkien])
+    }
+}
+
+extension UserPreferencesSnapshotTests {
+    @Test
+    func malformedLegacyValuesUsePrivateDefaultsAndKeepValidLibraryEntries() {
+        let preferences = UserPreferences()
+        preferences.selectedScriptRaw = "unknown"
+        preferences.selectedFontRaw = "unknown"
+        preferences.selectedThemeRaw = "unknown"
+        preferences.selectedCollectionRaw = "unknown"
+        preferences.widgetModeRaw = "unknown"
+        preferences.widgetStyleRaw = "unknown"
+        preferences.widgetDecorativeGlyphsEnabledRaw = nil
+        preferences.lastUsedPresetRaw = "retired"
+        preferences.dailyReminderHourRaw = 24
+        preferences.dailyReminderMinuteRaw = -1
+        let saved = UUID()
+        preferences.savedQuoteIDsRaw = "broken,\(saved),,\(saved)"
+        preferences.installedPackIDsRaw = "sagas,,sagas,poems"
+        var expected = UserPreferencesSnapshot()
+        expected.savedQuoteIDs = [saved]
+        expected.installedPackIDs = ["sagas", "poems"]
+        #expect(UserPreferencesSnapshot(from: preferences) == expected)
+        #expect(preferences.isPackInstalled("sagas"))
+        #expect(preferences.isQuoteSaved(saved))
+        #expect(!preferences.toggleSavedQuote(saved))
+        #expect(preferences.savedQuoteIDsRaw == "")
+        #expect(preferences.toggleSavedQuote(saved))
+        #expect(preferences.savedQuoteIDsRaw == saved.uuidString)
+    }
+
+    @Test(arguments: [(-1, 0), (24, 0), (0, -1), (23, 60)])
+    func invalidReminderTimeRejectsInsteadOfWrapping(hour: Int, minute: Int) {
+        #expect(throws: DailyReminderError.invalidTime) {
+            try DailyReminderTime(hour: hour, minute: minute)
+        }
+    }
+}
+
+@Suite(.tags(.model))
+struct ReadingMetadataTests {
+    @Test
+    func settingsOptionsHaveDistinctIdentitiesAndExplanations() {
+        let themes = AppTheme.allCases
+        #expect(themes.map(\.id) == themes.map(\.rawValue))
+        let styles = WidgetStyle.allCases
+        #expect(styles.map(\.id) == styles.map(\.displayName))
+        #expect(Set(styles.map(\.description)).count == styles.count)
+        #expect(WidgetMode.random.description.contains("refresh"))
+        let fonts = RunicFont.allCases
+        #expect(fonts.map(\.id) == fonts.map(\.rawValue))
+        #expect(Set(fonts.map(\.displayName)).count == fonts.count)
+        #expect(Set(fonts.map(\.description)).count == fonts.count)
+        let presets = ReadingPreset.allCases
+        #expect(presets.map(\.id) == presets.map(\.displayName))
+        #expect(Set(presets.map(\.description)).count == presets.count)
+        #expect(Set(RunicScript.allCases.map(\.description)).count == RunicScript.allCases.count)
+    }
+
+    @Test
+    func collectionCardsDistinguishEachFilterAndUseRunicGlyphs() {
+        let collections = QuoteCollection.allCases
+        #expect(Set(collections.map(\.subtitle)).count == collections.count)
+        #expect(Set(collections.map(\.systemImage)).count == collections.count)
+        #expect(Set(collections.map(\.heroLatinText)).count == collections.count)
+        #expect(Set(collections.map(\.heroRunicText)).count == collections.count)
+        for collection in collections {
+            #expect(!collection.heroRunicText.isEmpty)
+            #expect(collection.heroRunicText.unicodeScalars.allSatisfy { (0x16A0 ... 0x16FF).contains($0.value) })
+        }
+    }
+
+    @Test
+    func referenceHeadersMatchActualCountsAndMarkFictionalNames() throws {
+        let evidence = RuneNameEvidence.allCases
+        #expect(evidence.map(\.id) == evidence.map(\.rawValue))
+        #expect(Set(evidence.map(\.displayName)).count == evidence.count)
+        for script in RunicScript.allCases {
+            let runes = RuneInfo.runes(for: script)
+            let title = RuneInfo.subtitle(for: script)
+            #expect(title.hasPrefix("\(runes.count) "))
+            #expect(title.contains("fictional") == (script == .cirth))
+            let rune = try #require(runes.first)
+            #expect(Set(rune.referenceSources.map(\.id)).count == rune.referenceSources.count)
+        }
+        #expect(RuneInfo.sample.script == .elder)
+    }
+
+    @Test
+    func previewContentCoversTheRealCollectionsAndUsesPrivateDefaults() {
+        #expect(Set(Quote.samples.map(\.collection)) == Set(QuoteCollection.allCases.filter { $0 != .all }))
+        #expect(Quote.samples.contains { $0.textLatin == Quote.sample.textLatin })
+        #expect(UserPreferencesSnapshot(from: .sample) == UserPreferencesSnapshot())
+        let pack = QuotePack.sample
+        let renamed = QuotePack(id: pack.id, title: "New title", subtitle: "", description: "", runicGlyph: pack.runicGlyph, quotes: pack.quotes)
+        #expect(pack == renamed)
+        #expect(Set([pack, renamed]).count == 1)
+    }
+
+    @Test
+    func presentationsKeepDistinctDisclosureLabelsWhenShared() {
+        let sources = RunicPresentationSource.allCases
+        #expect(sources.map(\.id) == sources.map(\.rawValue))
+        #expect(Set(sources.map(\.disclosureTitle)).count == sources.count)
+        #expect(Set(sources.map(\.shareDisclosureTitle)).count == sources.count)
+        #expect(RunicPresentationSource.liveTransliteration.shareDisclosureTitle.contains("fallback"))
+        #expect(RunicPresentationSource.mixedAdaptation.shareDisclosureTitle.contains("Partial"))
+    }
+}
