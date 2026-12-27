@@ -142,3 +142,63 @@ struct SettingsViewModelTests {
         )
     }
 }
+
+extension SettingsViewModelTests {
+    @Test
+    func retryAfterReadFailureLoadsConsentedWidgetStateAndResetRevokesIt() throws {
+        let repository = TestPreferencesRepository()
+        let model = SettingsViewModel(preferencesRepository: repository)
+        repository.snapshotResult = .failure(TestError(message: "Private detail"))
+        model.onAppear()
+        #expect(!model.state.isLoading)
+        let message = try #require(model.state.errorMessage)
+        #expect(!message.contains("Private detail"))
+        #expect(!model.state.widgetIncludesPersonal)
+        var snapshot = UserPreferencesSnapshot()
+        snapshot.widgetIncludesPersonal = true
+        repository.snapshotResult = .success(snapshot)
+        model.onAppear()
+        #expect(model.state.errorMessage == nil)
+        #expect(!model.isAtDefaults)
+        #expect(model.state.widgetIncludesPersonal)
+        model.resetToDefaults()
+        #expect(model.isAtDefaults)
+        #expect(try !repository.snapshot().widgetIncludesPersonal)
+        repository.saveResult = .failure(TestError(message: "Store offline"))
+        model.updateWidgetIncludesPersonal(true)
+        #expect(!model.state.widgetIncludesPersonal)
+        #expect(model.state.errorMessage != nil)
+        repository.saveResult = .success(())
+        model.updateWidgetIncludesPersonal(true)
+        #expect(model.state.widgetIncludesPersonal)
+        #expect(model.state.errorMessage == nil)
+    }
+
+    @Test
+    func switchingScriptsRecomputesPreviewAndRejectsIncompatibleFontsBeforeSaving() {
+        let repository = TestPreferencesRepository()
+        let model = SettingsViewModel(preferencesRepository: repository)
+        model.onAppear()
+        model.restoreLastUsedPreset()
+        #expect(repository.saveCalls.isEmpty)
+        #expect(model.availableFonts == [.noto, .babelstone])
+        let elder = model.livePreviewRunicText
+        model.updateScript(.cirth)
+        #expect(model.availableFonts == [.cirth])
+        #expect(model.currentFontName == "RunatalCirth-Regular")
+        #expect(model.state.selectedFont == .cirth)
+        #expect(model.livePreviewRunicText != elder)
+        model.updateFont(.noto)
+        #expect(repository.saveCalls.count == 1)
+        #expect(model.state.selectedFont == .cirth)
+        #expect(model.state.errorMessage?.contains(RunicFont.noto.displayName) == true)
+        model.updateScript(.younger)
+        #expect(model.state.errorMessage == nil)
+        #expect(model.availableFonts.contains(model.state.selectedFont))
+        #expect(model.recommendedPresets == ReadingPreset.allCases)
+        for preset in model.recommendedPresets {
+            let glyphs = RunicTransliterator.transliterate(preset.previewLatinText, to: preset.script).glyphOutput
+            #expect(model.presetPreviewRunicText(for: preset) == glyphs)
+        }
+    }
+}

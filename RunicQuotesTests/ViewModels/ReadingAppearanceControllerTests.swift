@@ -106,3 +106,35 @@ struct ReadingAppearanceControllerTests {
         #expect(QuoteSourceSheet.webURL(in: "Original work without a link") == nil)
     }
 }
+
+extension ReadingAppearanceControllerTests {
+    @Test
+    func previewReadFailureWarnsWithoutExposingAnExampleAndReopeningRecovers() async throws {
+        let context = try TestSupport.makeModelContext()
+        let record = try SwiftDataQuoteRepository(modelContext: context).createQuote(
+            textLatin: "Wolf", author: "Reader", source: nil, collection: .stoic,
+        )
+        let preferences = TestPreferencesRepository()
+        preferences.snapshotResult = .failure(TestError(message: "Private detail"))
+        let model = ReadingAppearanceController(
+            repository: preferences,
+            quotes: QuoteProvider(modelContainer: context.container),
+            translations: TranslationProvider(modelContainer: context.container),
+        )
+        let id = UUID()
+        model.showPreview(id)
+        let warning = "Current translation evidence could not be loaded."
+        try await #require(TestSupport.eventually { model.presentation(for: record).warnings.contains(warning) })
+        #expect(model.example(in: .all, includesPersonal: true) == nil)
+        #expect(model.presentation(for: record).text == record.runicElder)
+        model.hidePreview(id)
+        var saved = UserPreferencesSnapshot()
+        saved.widgetIncludesPersonal = true
+        preferences.snapshotResult = .success(saved)
+        model.showPreview(id)
+        defer { model.hidePreview(id) }
+        try await #require(TestSupport.eventually { model.example(in: .all, includesPersonal: true)?.id == record.id })
+        #expect(!model.presentation(for: record).warnings.contains(warning))
+        #expect(model.example(in: .all, includesPersonal: false) == nil)
+    }
+}
