@@ -36,6 +36,22 @@ final class FeatureDiscoveryController: ObservableObject {
     private var hasAdvancedHomeQuote = false
     private var hasSavedHomeQuote = false
 
+    private let resetDatastore: () throws -> Void
+    private let configureDatastore: () throws -> Void
+
+    init(
+        resetDatastore: @escaping () throws -> Void = Tips.resetDatastore,
+        configureDatastore: @escaping () throws -> Void = {
+            try Tips.configure([
+                .displayFrequency(.hourly),
+                .datastoreLocation(.applicationDefault),
+            ])
+        },
+    ) {
+        self.resetDatastore = resetDatastore
+        self.configureDatastore = configureDatastore
+    }
+
     func configureForLaunch(processInfo: ProcessInfo = .processInfo) {
         #if DEBUG
             let environment = processInfo.environment
@@ -52,16 +68,20 @@ final class FeatureDiscoveryController: ObservableObject {
         FeatureDiscoveryState.homeQuoteReady = self.isHomeQuoteReady
         self.refreshHomeTestingSequence()
 
-        if environment["TIPKIT_RESET"] == "1" {
+        self.prepareDatastore(reset: environment["TIPKIT_RESET"] == "1")
+    }
+
+    func prepareDatastore(reset: Bool) {
+        if reset {
             do {
-                try Tips.resetDatastore()
+                try self.resetDatastore()
             } catch {
                 Self.logger.error("Failed to reset TipKit datastore: \(error.localizedDescription, privacy: .private)")
             }
         }
 
         do {
-            try Self.configureTipsDatastore()
+            try self.performDatastoreOperation(self.configureDatastore)
             self.applyTestingMode()
         } catch {
             Self.logger.error("Failed to configure TipKit: \(error.localizedDescription, privacy: .private)")
@@ -71,8 +91,8 @@ final class FeatureDiscoveryController: ObservableObject {
     func replayTips() throws {
         self.hasAdvancedHomeQuote = false
         self.hasSavedHomeQuote = false
-        try Self.resetTipsDatastore()
-        try Self.configureTipsDatastore()
+        try self.performDatastoreOperation(self.resetDatastore)
+        try self.performDatastoreOperation(self.configureDatastore)
         self.applyTestingMode()
         FeatureDiscoveryState.hasCompletedOnboarding = self.hasCompletedOnboarding
         FeatureDiscoveryState.homeQuoteReady = self.isHomeQuoteReady
@@ -132,30 +152,11 @@ final class FeatureDiscoveryController: ObservableObject {
         return controller
     }
 
-    private static func configureTipsDatastore() throws {
+    private func performDatastoreOperation(_ operation: () throws -> Void) throws {
         do {
-            try Tips.configure([
-                .displayFrequency(.hourly),
-                .datastoreLocation(.applicationDefault),
-            ])
-        } catch {
-            guard !self.isAlreadyConfiguredError(error) else {
-                return
-            }
-
-            throw error
-        }
-    }
-
-    private static func resetTipsDatastore() throws {
-        do {
-            try Tips.resetDatastore()
-        } catch {
-            guard !self.isAlreadyConfiguredError(error) else {
-                return
-            }
-
-            throw error
+            try operation()
+        } catch let error as TipKitError where error == .tipsDatastoreAlreadyConfigured {
+            return
         }
     }
 
@@ -183,9 +184,5 @@ final class FeatureDiscoveryController: ObservableObject {
         } else {
             self.homeTestingSequence = .nextQuote
         }
-    }
-
-    private static func isAlreadyConfiguredError(_ error: Error) -> Bool {
-        String(describing: error).contains("tipsDatastoreAlreadyConfigured")
     }
 }

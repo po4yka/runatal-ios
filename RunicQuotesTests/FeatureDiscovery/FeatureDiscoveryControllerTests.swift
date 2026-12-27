@@ -100,6 +100,72 @@ struct FeatureDiscoveryControllerTests {
         #expect(controller.homeTestingSequence == .nextQuote)
     }
 
+    @Test
+    func previewIsReadyForTheFirstReadingTip() {
+        let completed = FeatureDiscoveryState.hasCompletedOnboarding
+        let ready = FeatureDiscoveryState.homeQuoteReady
+        defer {
+            FeatureDiscoveryState.hasCompletedOnboarding = completed
+            FeatureDiscoveryState.homeQuoteReady = ready
+        }
+        let preview = FeatureDiscoveryController.preview()
+        #expect(preview.homeTestingSequence == .nextQuote)
+        #expect(!preview.isUITesting)
+        #expect(FeatureDiscoveryState.hasCompletedOnboarding)
+        #expect(FeatureDiscoveryState.homeQuoteReady)
+    }
+
+    @Test
+    func launchAttemptsConfigurationAfterAResetFailureAndCanRetry() {
+        var operations: [String] = []
+        let controller = FeatureDiscoveryController(
+            resetDatastore: {
+                operations.append("reset")
+                throw TipKitError.missingGroupContainerEntitlements
+            },
+            configureDatastore: {
+                operations.append("configure")
+                if operations.count == 2 { throw TipKitError.missingGroupContainerEntitlements }
+            },
+        )
+        let initial = controller.refreshID
+        controller.prepareDatastore(reset: true)
+        #expect(operations == ["reset", "configure"])
+        #expect(controller.refreshID == initial)
+        controller.prepareDatastore(reset: false)
+        #expect(operations == ["reset", "configure", "configure"])
+    }
+
+    @Test
+    func replayAcceptsAnAlreadyConfiguredStoreAndKeepsOtherFailuresVisible() throws {
+        let completed = FeatureDiscoveryState.hasCompletedOnboarding
+        let ready = FeatureDiscoveryState.homeQuoteReady
+        defer {
+            FeatureDiscoveryState.hasCompletedOnboarding = completed
+            FeatureDiscoveryState.homeQuoteReady = ready
+        }
+        var error = TipKitError.missingGroupContainerEntitlements
+        var configurations = 0
+        let controller = FeatureDiscoveryController(
+            resetDatastore: { throw error },
+            configureDatastore: {
+                configurations += 1
+                if configurations == 1 { throw TipKitError.invalidPredicateValueType }
+                throw TipKitError.tipsDatastoreAlreadyConfigured
+            },
+        )
+        let initial = controller.refreshID
+        #expect(throws: TipKitError.missingGroupContainerEntitlements) { try controller.replayTips() }
+        #expect(configurations == 0)
+        #expect(controller.refreshID == initial)
+        error = .tipsDatastoreAlreadyConfigured
+        #expect(throws: TipKitError.invalidPredicateValueType) { try controller.replayTips() }
+        #expect(controller.refreshID == initial)
+        try controller.replayTips()
+        #expect(configurations == 2)
+        #expect(controller.refreshID != initial)
+    }
+
     private func resetTipKitState() throws {
         try? Tips.resetDatastore()
         UserDefaults.standard.removeObject(forKey: AppConstants.onboardingCompletedKey)
