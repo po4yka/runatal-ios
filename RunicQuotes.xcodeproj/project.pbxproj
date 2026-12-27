@@ -169,6 +169,7 @@
 		558E5D11FACA438B904E5AE9 /* AppTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78B218CD2F98CC6AC16F46E0 /* AppTheme.swift */; };
 		570F0275111EA6C284FF03E6 /* PhotoLibraryImageSaver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53F4347211000A72D3156A03 /* PhotoLibraryImageSaver.swift */; };
 		574C8D2B97FBB937C5A7FED7 /* MainTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C98C7A97DC8319C623A1F492 /* MainTabView.swift */; };
+		57992CFB22F01FCAB63192B6 /* LibraryCoverageUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 608B9A6A22742DA657B20DE4 /* LibraryCoverageUITests.swift */; };
 		57EFFF0F1DB3ABC30864C045 /* gold_corpus.json in Resources */ = {isa = PBXBuildFile; fileRef = 3F2281E0B7AF872C12BF47D6 /* gold_corpus.json */; };
 		58ED532CC0A1C130875C53BB /* InputLengthBoundaryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F8CDC5AFBF90BED2A38ECF7 /* InputLengthBoundaryTests.swift */; };
 		59A1192416D1034623DAEFC3 /* ModelContainerHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DA227928089FE875FE01BDE /* ModelContainerHelper.swift */; };
@@ -648,6 +649,7 @@
 		5FE0E29E39746116F3B2814A /* DailyReminderRoutingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyReminderRoutingTests.swift; sourceTree = "<group>"; };
 		603D96BC013E882E70E437E2 /* QuotePacksView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuotePacksView.swift; sourceTree = "<group>"; };
 		605372FBD809242F19184584 /* AppBootstrapViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppBootstrapViewModelTests.swift; sourceTree = "<group>"; };
+		608B9A6A22742DA657B20DE4 /* LibraryCoverageUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryCoverageUITests.swift; sourceTree = "<group>"; };
 		61558C0A5062DD4EC0DCAEA0 /* RunicQuotesWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = RunicQuotesWidget.entitlements; sourceTree = "<group>"; };
 		61645924446BB1A7C083EE28 /* QuoteRepositoryPerformanceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuoteRepositoryPerformanceTests.swift; sourceTree = "<group>"; };
 		61710702EAD8EBB58ADB6E2B /* WidgetRootComponent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetRootComponent.swift; sourceTree = "<group>"; };
@@ -1253,6 +1255,7 @@
 		93B7EFCFD2987EEE92F104A4 /* RunicQuotesUITests */ = {
 			isa = PBXGroup;
 			children = (
+				608B9A6A22742DA657B20DE4 /* LibraryCoverageUITests.swift */,
 				F5826C4E1CBF493DCE3A6E18 /* LibraryInteractionUITests.swift */,
 				EB6E62FA4393E2423F584F30 /* ReadingPreferencesUITests.swift */,
 				D1025E6D342DEC7D474C2C61 /* RunicQuotesUISmokeTests.swift */,
@@ -2081,6 +2084,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				57992CFB22F01FCAB63192B6 /* LibraryCoverageUITests.swift in Sources */,
 				C9545218280B70FFAB31AB4C /* LibraryInteractionUITests.swift in Sources */,
 				BAC9125E05D188911A186528 /* ReadingPreferencesUITests.swift in Sources */,
 				8CFC8C5E1929A8A2F656D12F /* RunicQuotesUISmokeTests.swift in Sources */,
