@@ -67,14 +67,19 @@ struct TranslationBackfillWorker {
             state.updatedAt = Date()
             state.isCompleted = pendingQuotes.count <= self.batchSize
             state.completedAt = state.isCompleted ? Date() : nil
-            guard try SwiftDataTranslationRepository.commitIfCurrent(context, sources: sources, commit: self.commit) else {
-                return (false, false)
-            }
-            return (state.isCompleted, true)
+            return try self.commitBatch(in: context, sources: sources, isComplete: state.isCompleted)
         } catch {
             context.rollback()
             throw error
         }
+    }
+
+    /// On a concurrent edit, discard both the results and the checkpoint. Fetch a fresh batch.
+    func commitBatch(in context: ModelContext, sources: [UUID: String], isComplete: Bool) throws -> (isComplete: Bool, didCommit: Bool) {
+        guard try SwiftDataTranslationRepository.commitIfCurrent(context, sources: sources, commit: self.commit) else {
+            return (false, false)
+        }
+        return (isComplete, true)
     }
 
     private func pendingDescriptor(signature: String) -> FetchDescriptor<Quote> {

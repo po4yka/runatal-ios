@@ -49,6 +49,39 @@ struct TranslationBackfillBatchTests {
     }
 
     @Test
+    func editBeforeTheLastCommitRollsBackTheCheckpointAndRetriesWithNewText() async throws {
+        let context = try TestSupport.makeModelContext()
+        let quotes = SwiftDataQuoteRepository(modelContext: context)
+        let original = try quotes.createQuote(textLatin: "wolf", author: "Reader", source: nil, collection: .stoic)
+        let service = HistoricalTranslationService()
+        let worker = TranslationBackfillWorker(modelContainer: context.container, translationService: service)
+        let pending = ModelContext(context.container)
+        pending.autosaveEnabled = false
+        let result = service.translate(text: original.textLatin, script: .younger)
+        try SwiftDataTranslationRepository.stage(results: [result], for: original.id, sourceText: original.textLatin, in: pending)
+        let checkpoint = TranslationBackfillState(processedCount: 1)
+        checkpoint.isCompleted = true
+        pending.insert(checkpoint)
+        _ = try quotes.updateQuote(id: original.id, textLatin: "king", author: "Reader", source: nil, collection: .stoic)
+
+        let batch = try worker.commitBatch(in: pending, sources: [original.id: original.textLatin], isComplete: true)
+        #expect(!batch.isComplete)
+        #expect(!batch.didCommit)
+        #expect(!pending.hasChanges)
+        #expect(try context.fetchCount(FetchDescriptor<TranslationBackfillState>()) == 0)
+        #expect(try context.fetchCount(FetchDescriptor<TranslationRecord>()) == 0)
+
+        try await worker.run()
+        let reader = ModelContext(context.container)
+        let records = try reader.fetch(FetchDescriptor<TranslationRecord>())
+        #expect(records.count == 2)
+        #expect(records.allSatisfy { $0.quoteID == original.id && $0.sourceText == "king" })
+        let state = try #require(reader.fetch(FetchDescriptor<TranslationBackfillState>()).first)
+        #expect(state.isCompleted)
+        #expect(state.processedCount == 1)
+    }
+
+    @Test
     func exactBatchBoundaryFinishesOnceAndRelaunchSkipsTheCommit() async throws {
         let context = try TestSupport.makeModelContext()
         for _ in 0 ..< 4 { context.insert(Quote(textLatin: "The wolf hunts at night", author: "Audit")) }
