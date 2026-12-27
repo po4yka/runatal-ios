@@ -20,6 +20,8 @@ struct PhotoLibraryImageSaverTests {
         #expect(message == "Photos could not save this image. Try again or share the image.")
         let denied = PhotoLibraryImageSaveError.accessDenied
         #expect(PhotoLibraryImageSaveError.message(for: denied) == denied.errorDescription)
+        let oversized = PhotoLibraryImageSaveError.renderingFailed
+        #expect(PhotoLibraryImageSaveError.message(for: oversized) == "The quote could not fit in an image. Use Share to send the text or shorten the quote.")
     }
 
     @Test
