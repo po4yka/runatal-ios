@@ -88,6 +88,38 @@ struct ReadingContrastTests {
         }
     }
 
+    @Test(arguments: AppTheme.allCases)
+    func defaultPaletteUsesTheDarkReadingColors(theme: AppTheme) {
+        let expected = AppThemePalette.themed(theme, for: .dark)
+        let palette = theme.palette
+        #expect(palette.background == expected.background)
+        #expect(palette.groupedBG == expected.groupedBG)
+        #expect(palette.textPrimary == expected.textPrimary)
+        #expect(palette.textSecondary == expected.textSecondary)
+        #expect(palette.accent == expected.accent)
+        #expect(palette.error == expected.error)
+        #expect(palette.separator == expected.separator)
+    }
+
+    @Test
+    func glassOpacityPreservesTheInkColorAndScalesItsAlpha() {
+        let levels: [(GlassOpacity, Double)] = [
+            (.full, 1.0), (.veryHigh, 0.9), (.high, 0.8), (.mediumHigh, 0.7), (.medium, 0.6),
+            (.mediumLow, 0.5), (.low, 0.4), (.veryLow, 0.3), (.minimal, 0.2), (.faint, 0.1), (.barely, 0.05),
+        ]
+        let environment = EnvironmentValues()
+        let ink = Color.midGray1.opacity(0.5)
+        let original = ink.resolve(in: environment)
+        for (level, alpha) in levels {
+            let result = ink.withGlassOpacity(level).resolve(in: environment)
+            #expect(level.value == alpha)
+            #expect(abs(result.opacity - Float(alpha) * 0.5) < 0.001)
+            #expect(abs(result.linearRed - original.linearRed) < 0.001)
+            #expect(abs(result.linearGreen - original.linearGreen) < 0.001)
+            #expect(abs(result.linearBlue - original.linearBlue) < 0.001)
+        }
+    }
+
     private func luminance(_ color: Color) -> Float {
         let rgb = color.resolve(in: EnvironmentValues())
         return 0.2126 * rgb.linearRed + 0.7152 * rgb.linearGreen + 0.0722 * rgb.linearBlue

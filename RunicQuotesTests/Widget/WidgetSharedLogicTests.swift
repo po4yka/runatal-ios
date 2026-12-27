@@ -21,6 +21,27 @@ struct DeepLinkTests {
     }
 
     @Test
+    func everyWidgetChoiceProducesAnUnambiguousQuoteURL() throws {
+        let id = UUID()
+        var urls = Set<URL>()
+        for script in RunicScript.allCases {
+            let daily = DeepLink.openDailyQuote(script: script)
+            #expect(DeepLink.from(url: daily.url) == daily)
+            for mode in WidgetMode.allCases {
+                for collection in QuoteCollection.allCases {
+                    let link = DeepLink.openQuote(id: id, script: script, mode: mode, collection: collection)
+                    let components = try #require(URLComponents(url: link.url, resolvingAgainstBaseURL: false))
+                    #expect(components.scheme == AppConstants.urlScheme)
+                    #expect(components.host == "quote")
+                    #expect(components.queryItems?.count == 4)
+                    #expect(urls.insert(link.url).inserted)
+                    #expect(DeepLink.from(url: link.url) == link)
+                }
+            }
+        }
+    }
+
+    @Test
     func publishedRoutesAndLegacyQuoteWithoutModeRemainValid() throws {
         for link in [DeepLink.openApp, .openDailyQuote(script: nil), .openDailyQuote(script: .elder), .openSettings, .nextQuote] {
             #expect(DeepLink.from(url: link.url) == link)
