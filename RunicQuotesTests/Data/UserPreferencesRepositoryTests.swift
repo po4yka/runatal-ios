@@ -90,6 +90,19 @@ struct UserPreferencesRepositoryTests {
     }
 
     @Test
+    func resettingReadingSettingsPreservesInstalledPacksAcrossContexts() throws {
+        let context = try TestSupport.makeModelContext()
+        let repository = SwiftDataUserPreferencesRepository(modelContext: context)
+        try repository.apply([.preset(.cirthLore)])
+        try QuotePackInstaller(modelContext: context).install(packID: "havamal")
+        let reset = try repository.apply([.resetReadingSettings])
+        #expect(reset.selectedScript == .elder)
+        #expect(reset.installedPackIDs == ["havamal"])
+        let reopened = SwiftDataUserPreferencesRepository(modelContext: ModelContext(context.container))
+        #expect(try reopened.snapshot().installedPackIDs == reset.installedPackIDs)
+    }
+
+    @Test
     func invalidMutationDoesNotSaveEarlierChangesOrUnrelatedPendingWork() throws {
         let context = try TestSupport.makeModelContext()
         let repository = SwiftDataUserPreferencesRepository(modelContext: context)

@@ -141,9 +141,7 @@ final class SwiftDataUserPreferencesRepository: UserPreferencesRepository {
         if previous.savedQuoteIDs != snapshot.savedQuoteIDs {
             preferences.savedQuoteIDs = snapshot.savedQuoteIDs
         }
-        if previous.installedPackIDs != snapshot.installedPackIDs {
-            preferences.installedPackIDs = snapshot.installedPackIDs
-        }
+        // QuotePackInstaller owns pack membership and writes it with the imported quotes.
         if previous.dailyReminderEnabled != snapshot.dailyReminderEnabled {
             preferences.dailyReminderEnabled = snapshot.dailyReminderEnabled
         }
