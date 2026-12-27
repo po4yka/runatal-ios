@@ -84,6 +84,26 @@ struct TranslationRequestAndResultTests {
 @Suite(.tags(.model))
 struct TranslationRecordTests {
     @Test
+    func corruptMetadataCannotSilentlyChangeTheCachedTranslation() throws {
+        let fields: [ReferenceWritableKeyPath<TranslationRecord, String>] = [
+            \.scriptRaw, \.fidelityRaw, \.derivationKindRaw, \.historicalStageRaw,
+            \.resolutionStatusRaw, \.supportLevelRaw, \.evidenceTierRaw, \.inputLanguageRaw,
+        ]
+        for field in fields {
+            let record = try TranslationRecord(result: TestSupport.makeTranslationResult(), quoteID: UUID())
+            record[keyPath: field] = "UNKNOWN"
+            #expect(throws: TranslationRecordError.invalidMetadata) { try record.decodedResult() }
+        }
+    }
+
+    @Test(arguments: [Double.infinity, -Double.infinity, Double.nan])
+    func nonFiniteConfidenceInvalidatesTheCachedTranslation(confidence: Double) throws {
+        let record = try TranslationRecord(result: TestSupport.makeTranslationResult(), quoteID: UUID())
+        record.confidence = confidence
+        #expect(throws: TranslationRecordError.invalidMetadata) { try record.decodedResult() }
+    }
+
+    @Test
     func makeCacheKeyIncludesVersioningInputs() throws {
         let quoteID = try #require(UUID(uuidString: "AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE"))
 
@@ -126,5 +146,45 @@ struct TranslationRecordTests {
         #expect(try record.decodedResult().unresolvedTokens == ["signal"])
         #expect(try record.decodedResult().attestationRefs == ["ref-1"])
         #expect(try record.decodedResult().userFacingWarnings == ["warning"])
+    }
+}
+
+@Suite(.tags(.model))
+struct TranslationOptionTests {
+    @Test
+    func selectionIdentifiersMatchPersistedValues() {
+        #expect(TranslationMode.allCases.map(\.id) == ["TRANSLITERATE", "TRANSLATE"])
+        #expect(TranslationFidelity.allCases.map(\.id) == ["STRICT", "READABLE", "DECORATIVE"])
+        #expect(TranslationSourceLanguage.allCases.map(\.id) == ["ENGLISH", "UNSUPPORTED"])
+        #expect(TranslationEvidenceCap.allCases.map(\.id) == ["FULL_DATASET", "ATTESTED_ONLY"])
+        #expect(YoungerFutharkVariant.allCases.map(\.id) == ["LONG_BRANCH", "SHORT_TWIG"])
+    }
+
+    @Test
+    func evidenceIdentifiersDistinguishResultAndInventoryStatuses() {
+        #expect(TranslationResolutionStatus.allCases.map(\.id) == ["ATTESTED", "RECONSTRUCTED", "APPROXIMATED", "UNAVAILABLE"])
+        #expect(TranslationEvidenceTier.allCases.map(\.id) == ["ATTESTED", "RECONSTRUCTED", "APPROXIMATE", "UNSUPPORTED"])
+        #expect(TranslationSupportLevel.allCases.map(\.id) == ["SUPPORTED", "PARTIAL", "UNSUPPORTED"])
+        #expect(TranslationAttestationStatus.allCases.map(\.id) == ["ATTESTED", "RECONSTRUCTED", "FALLBACK"])
+        #expect(TranslationInventoryKind.allCases.map(\.id) == ["ATTESTED_FORMULA", "APPROVED_RECONSTRUCTION", "READABLE_PARAPHRASE", "DECORATIVE_FALLBACK"])
+        #expect(TranslationDerivationKind.allCases.map(\.id) == ["GOLD_EXAMPLE", "PHRASE_TEMPLATE", "TOKEN_COMPOSED", "SEQUENCE_TRANSCRIPTION"])
+        #expect(HistoricalStage.allCases.map(\.id) == ["OLD_NORSE", "PROTO_NORSE", "EREBOR_ENGLISH", "MODERN_ENGLISH", "MIXED_HISTORICAL_AND_MODERN"])
+    }
+
+    @Test
+    func selectionLabelsDescribeModesLanguagesAndRuneVariants() {
+        #expect(TranslationMode.allCases.map(\.displayName) == ["Transliterate", "Translate"])
+        #expect(TranslationFidelity.allCases.map(\.displayName) == ["Strict", "Readable", "Decorative"])
+        #expect(TranslationSourceLanguage.allCases.map(\.displayName) == ["English", "Unsupported"])
+        #expect(YoungerFutharkVariant.allCases.map(\.displayName) == ["Long-branch", "Short-twig"])
+    }
+
+    @Test
+    func evidenceLabelsExplainApproximationsAndMixedSpelling() {
+        #expect(TranslationResolutionStatus.allCases.map(\.displayName) == ["Attested", "Reconstructed", "Approximation", "Unavailable"])
+        #expect(TranslationEvidenceTier.allCases.map(\.displayName) == ["Attested", "Reconstructed", "Approximate", "Unsupported"])
+        #expect(TranslationSupportLevel.allCases.map(\.displayName) == ["Supported", "Partial", "Unsupported"])
+        #expect(TranslationDerivationKind.allCases.map(\.displayName) == ["Gold example", "Phrase template", "Token composed", "Sequence transcription"])
+        #expect(HistoricalStage.allCases.map(\.displayName) == ["Old Norse", "Proto-Norse", "Erebor English", "Modern English", "Historical forms and modern spelling"])
     }
 }
