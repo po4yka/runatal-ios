@@ -61,6 +61,32 @@ struct TranslationCacheFreshnessTests {
     }
 
     @Test
+    func concurrentEraseDiscardsStagedRepairsButRetainsHealthyLookupResults() throws {
+        let context = try TestSupport.makeModelContext()
+        let quotes = SwiftDataQuoteRepository(modelContext: context)
+        let erased = try quotes.createQuote(textLatin: "wolf", author: "Reader", source: nil, collection: .stoic)
+        let healthy = try quotes.createQuote(textLatin: "king", author: "Reader", source: nil, collection: .stoic)
+        let service = HistoricalTranslationService()
+        let repair = service.translate(text: erased.textLatin, script: .younger)
+        let trusted = service.translate(text: healthy.textLatin, script: .younger)
+        try SwiftDataTranslationRepository(modelContext: context).cache(result: trusted, for: healthy.id, sourceText: healthy.textLatin)
+        let pending = ModelContext(context.container)
+        pending.autosaveEnabled = false
+        try SwiftDataTranslationRepository.stage(results: [repair], for: erased.id, sourceText: erased.textLatin, in: pending)
+        try quotes.eraseQuote(quotes.softDeleteQuote(id: erased.id))
+
+        let results = try SwiftDataTranslationRepository.finalizeLookup(
+            [erased.id: repair, healthy.id: trusted], repairedSources: [erased.id: erased.textLatin], in: pending,
+        )
+        #expect(results.count == 1)
+        #expect(results[healthy.id]?.glyphOutput == trusted.glyphOutput)
+        #expect(results[erased.id] == nil)
+        #expect(!pending.hasChanges)
+        let persisted = try ModelContext(context.container).fetch(FetchDescriptor<TranslationRecord>())
+        #expect(persisted.map(\.quoteID) == [healthy.id])
+    }
+
+    @Test
     func migrationRemovesOrphanedAndReplacedSourcesButKeepsCurrentResults() throws {
         let context = try TestSupport.makeModelContext()
         let quote = Quote(textLatin: "Current text", author: "Reader", isUserGenerated: true)

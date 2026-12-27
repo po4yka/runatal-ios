@@ -71,8 +71,17 @@ final class SwiftDataTranslationRepository: TranslationRepository {
                 repairedSources[record.quoteID] = quote.textLatin
             }
         }
+        return try Self.finalizeLookup(results, repairedSources: repairedSources, in: context)
+    }
+
+    /// A rejected repair cannot be returned to the reader, even as a transient result.
+    static func finalizeLookup(
+        _ results: [UUID: TranslationResult],
+        repairedSources: [UUID: String],
+        in context: ModelContext,
+    ) throws -> [UUID: TranslationResult] {
         if context.hasChanges {
-            guard try Self.commitIfCurrent(context, sources: repairedSources) else {
+            guard try self.commitIfCurrent(context, sources: repairedSources) else {
                 return results.filter { repairedSources[$0.key] == nil }
             }
             let info: [AnyHashable: Any]? = repairedSources.count == 1 ? ["quoteID": repairedSources.keys.first as Any] : nil
