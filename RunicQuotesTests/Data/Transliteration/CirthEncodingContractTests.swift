@@ -75,6 +75,17 @@ final class CirthEncodingContractTests: XCTestCase {
         XCTAssertEqual(quote.cirthEncodingRaw, "CIRTH_CSUR_V1")
     }
 
+    func testCirthMigrationPreservesUnexpectedJSONAndIncompleteReceiptsVerbatim() {
+        for json in [#"{"script":"CIRTH"}"#, #"[null]"#, #"[{"script":"CIRTH","glyphOutput":"x"}]"#] {
+            let quote = Quote(textLatin: "different source", author: "Owner")
+            quote.cirthEncodingRaw = "ANGERTHAS_LATIN_V1"
+            quote.storedTranslationMetadataData = Data(json.utf8)
+            LegacyCirthEncodingMigration.upgrade(quote)
+            XCTAssertEqual(quote.storedTranslationMetadataData, Data(json.utf8))
+            XCTAssertEqual(quote.cirthEncodingRaw, LegacyCirthEncodingMigration.encoding)
+        }
+    }
+
     func testCirthMigrationRefreshesExactGeneratedOutputOnly() {
         let generated = Quote(textLatin: "x ch j z", author: "Owner")
         generated.runicCirth = "x ç j z"

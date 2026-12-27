@@ -43,10 +43,10 @@ enum LegacyCirthEncodingMigration {
     }
 
     private static func convertArtifacts(_ data: Data) throws -> Data {
-        _ = try JSONDecoder().decode([TranslationResult].self, from: data)
         guard var artifacts = try JSONSerialization.jsonObject(with: data) as? [[String: Any]] else {
             throw CocoaError(.coderReadCorrupt)
         }
+        _ = try JSONDecoder().decode([TranslationResult].self, from: data)
         for index in artifacts.indices where artifacts[index]["script"] as? String == RunicScript.cirth.rawValue {
             if let glyphs = artifacts[index]["glyphOutput"] as? String {
                 artifacts[index]["glyphOutput"] = self.convertSlots(glyphs)
