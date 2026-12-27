@@ -286,3 +286,70 @@ extension DailyReminderViewModelTests {
         #expect(!preferences.value.dailyReminderEnabled)
     }
 }
+
+extension DailyReminderViewModelTests {
+    @Test
+    func failedRollbackCancelsTheNativeRequestAndRetryRestoresThePersistedTime() async throws {
+        let repository = ReminderPreferencesSpy()
+        repository.value.dailyReminderEnabled = true
+        repository.value.dailyReminderTime = try DailyReminderTime(hour: 23, minute: 59)
+        let client = ReminderClientSpy()
+        let model = DailyReminderViewModel(client: client, preferencesRepository: repository)
+        await model.onAppear()
+        repository.saveError = TestError.failure
+        client.schedulingError = TestError.failure
+        #expect(await !model.setEnabled(false))
+        #expect(model.state.errorMessage == DailyReminderError.reconciliationFailed.userMessage)
+        #expect(model.state.isRequested)
+        #expect(!model.state.isEnabled)
+        #expect(!model.state.isWorking)
+        #expect(repository.value.dailyReminderEnabled)
+        #expect(client.cancelCount == 2)
+        client.schedulingError = nil
+        repository.saveError = nil
+        await model.onAppear()
+        #expect(model.state.isEnabled)
+        #expect(model.state.errorMessage == nil)
+        #expect(client.scheduledTimes == [repository.value.dailyReminderTime, repository.value.dailyReminderTime])
+    }
+
+    @Test
+    func changingTimeUsesPersistedEnablementAndRestoresTheLastSuccessfulScheduleOnFailure() async throws {
+        let repository = ReminderPreferencesSpy()
+        let client = ReminderClientSpy()
+        let model = DailyReminderViewModel(client: client, preferencesRepository: repository)
+        let midnight = try DailyReminderTime(hour: 0, minute: 0)
+        #expect(await model.setTime(midnight.date))
+        #expect(!repository.value.dailyReminderEnabled)
+        #expect(repository.value.dailyReminderTime == midnight)
+        #expect(client.scheduledTimes.isEmpty)
+        repository.value.dailyReminderEnabled = true
+        let evening = try DailyReminderTime(hour: 18, minute: 45)
+        #expect(await model.setTime(evening.date))
+        #expect(client.scheduledTimes == [evening])
+        #expect(model.state.isEnabled)
+        repository.saveError = TestError.failure
+        #expect(await !model.setTime(midnight.date))
+        #expect(client.scheduledTimes == [evening, midnight, evening])
+        #expect(model.state.isEnabled)
+        #expect(model.state.time == evening)
+        #expect(repository.value.dailyReminderTime == evening)
+        #expect(model.state.errorMessage != nil)
+    }
+
+    @Test
+    func failedPreferenceReadLeavesTheExistingRequestAlone() async throws {
+        let repository = TestPreferencesRepository()
+        let client = ReminderClientSpy()
+        let model = DailyReminderViewModel(client: client, preferencesRepository: repository)
+        #expect(await model.setEnabled(true))
+        repository.snapshotResult = .failure(TestError.failure)
+        let time = try DailyReminderTime(hour: 12, minute: 30)
+        #expect(await !model.setTime(time.date))
+        #expect(model.state.time == .morning)
+        #expect(model.state.errorMessage != nil)
+        #expect(client.scheduledTimes == [.morning])
+        #expect(client.cancelCount == 0)
+        #expect(repository.saveCalls.count == 1)
+    }
+}
