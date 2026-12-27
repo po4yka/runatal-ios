@@ -175,6 +175,10 @@ struct CreateEditQuoteView: View {
                 get: { self.viewModel.state.collection },
                 set: self.viewModel.updateCollection,
             )) {
+                // Older rows can contain the library filter. Require a real collection on save.
+                if self.viewModel.state.collection == .all {
+                    Text(QuoteCollection.all.displayName).tag(QuoteCollection.all).disabled(true)
+                }
                 ForEach(QuoteCollection.allCases.filter { $0 != .all }) { collection in
                     Text(collection.displayName).tag(collection)
                 }

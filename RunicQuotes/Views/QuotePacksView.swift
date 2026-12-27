@@ -17,6 +17,12 @@ struct QuotePacksView: View {
     @State private var errorMessage: String?
     @State private var searchText = ""
 
+    private let loadCatalog: () throws -> [QuotePack]
+
+    init(loadCatalog: @escaping () throws -> [QuotePack] = QuotePack.loadCatalog) {
+        self.loadCatalog = loadCatalog
+    }
+
     private var palette: AppThemePalette {
         .themed(self.runicTheme, for: self.colorScheme)
     }
@@ -91,7 +97,7 @@ struct QuotePacksView: View {
 
     private func load() {
         do {
-            if self.packs == nil { self.packs = try QuotePack.loadCatalog() }
+            if self.packs == nil { self.packs = try self.loadCatalog() }
             self.installedIDs = try self.preferences.snapshot().installedPackIDs
             self.errorMessage = nil
         } catch {

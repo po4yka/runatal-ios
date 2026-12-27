@@ -27,13 +27,13 @@ struct RuneReferenceView: View {
         .themed(self.runicTheme, for: self.colorScheme)
     }
 
-    private var filteredRunes: [RuneInfo] {
-        let catalog = RuneInfo.runes(for: self.selectedScript)
-        let query = self.searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+    static func matchingRunes(_ searchText: String, script: RunicScript) -> [RuneInfo] {
+        let catalog = RuneInfo.runes(for: script)
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return catalog }
-        if let match = RuneInfo.exactGlyph(query, script: self.selectedScript) { return [match] }
+        if let match = RuneInfo.exactGlyph(query, script: script) { return [match] }
         if let number = Int(query), number > 0 {
-            if self.selectedScript == .cirth {
+            if script == .cirth {
                 let graph = CirthGraph.erebor.first { $0.number == number }
                 return catalog.filter { $0.id == graph?.id }
             }
@@ -56,7 +56,7 @@ struct RuneReferenceView: View {
     }
 
     private var catalog: some View {
-        let matches = self.filteredRunes
+        let matches = Self.matchingRunes(self.searchText, script: self.selectedScript)
         return ScrollView {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.md) {
                 Text("Runes")
@@ -80,6 +80,7 @@ struct RuneReferenceView: View {
                                 .frame(minHeight: 44)
                                 .contentShape(Rectangle())
                         }
+                        .accessibilityIdentifier("rune_clear_empty_search")
                     }
                 } else {
                     self.runeGrid(matches)
@@ -125,11 +126,16 @@ struct RuneReferenceView: View {
 
     private var scriptMenu: some View {
         ScriptMenu(selectedScript: self.$selectedScript, identifier: "rune_script_selector") {
-            do {
-                try self.preferences.apply([.script(self.selectedScript)])
-            } catch {
-                self.settingsError = error.userMessage
-            }
+            self.settingsError = Self.saveDefault(self.selectedScript, in: self.preferences)
+        }
+    }
+
+    static func saveDefault(_ script: RunicScript, in preferences: any UserPreferencesRepository) -> String? {
+        do {
+            try preferences.apply([.script(script)])
+            return nil
+        } catch {
+            return error.userMessage
         }
     }
 

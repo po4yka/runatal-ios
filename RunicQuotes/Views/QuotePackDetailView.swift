@@ -12,6 +12,24 @@ struct QuotePackDetailView: View {
     let pack: QuotePack
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.runicTheme) private var runicTheme
+    let installPack: (String) async throws -> Int
+
+    var body: some View {
+        let palette = AppThemePalette.themed(self.runicTheme, for: self.colorScheme)
+        ScrollView {
+            QuotePackDetailContent(pack: self.pack, palette: palette, installPack: self.installPack)
+        }
+        .background(palette.background)
+        .navigationTitle("Quote Pack")
+        #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+        #endif
+    }
+}
+
+struct QuotePackDetailContent: View {
+    let pack: QuotePack
+    let palette: AppThemePalette
     @Environment(\.userPreferencesRepository) private var preferences
     let installPack: (String) async throws -> Int
     @State private var isInstalling = false
@@ -19,54 +37,43 @@ struct QuotePackDetailView: View {
     @State private var addedCount: Int?
     @State private var errorMessage: String?
 
-    private var palette: AppThemePalette {
-        .themed(self.runicTheme, for: self.colorScheme)
-    }
-
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
-                Text(self.pack.title)
-                    .font(.system(.largeTitle, design: .serif, weight: .semibold))
-                    .foregroundStyle(self.palette.textPrimary)
-                    .accessibilityAddTraits(.isHeader)
+        VStack(alignment: .leading, spacing: DesignTokens.Spacing.lg) {
+            Text(self.pack.title)
+                .font(.system(.largeTitle, design: .serif, weight: .semibold))
+                .foregroundStyle(self.palette.textPrimary)
+                .accessibilityAddTraits(.isHeader)
 
-                Text(self.pack.description)
-                    .foregroundStyle(self.palette.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
+            Text(self.pack.description)
+                .foregroundStyle(self.palette.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
 
-                if let errorMessage {
-                    Label(errorMessage, systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(self.palette.error)
-                }
-
-                if self.installed == true {
-                    self.installedContent
-                } else if self.installed == false {
-                    self.installContent
-                } else if self.errorMessage != nil {
-                    Button("Try again", action: self.loadInstalledState)
-                        .buttonStyle(.bordered)
-                        .controlSize(.large)
-                } else {
-                    ProgressView("Checking library")
-                }
+            if let errorMessage {
+                Label(errorMessage, systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(self.palette.error)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(DesignTokens.Spacing.lg)
+
+            if self.installed == true {
+                self.installedContent
+            } else if self.installed == false {
+                self.installContent
+            } else if self.errorMessage != nil {
+                Button("Try again", action: self.loadInstalledState)
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
+            } else {
+                ProgressView("Checking library")
+            }
         }
-        .background(self.palette.background)
-        .navigationTitle("Quote Pack")
-        #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-        #endif
-            .onAppear(perform: self.loadInstalledState)
-            .onReceive(NotificationCenter.default.publisher(for: .preferencesDidChange).receive(on: RunLoop.main)) { _ in
-                self.loadInstalledState()
-            }
-            .onChange(of: self.errorMessage) { _, error in
-                if let error { AccessibilityNotification.Announcement(error).post() }
-            }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(DesignTokens.Spacing.lg)
+        .onAppear(perform: self.loadInstalledState)
+        .onReceive(NotificationCenter.default.publisher(for: .preferencesDidChange).receive(on: RunLoop.main)) { _ in
+            self.loadInstalledState()
+        }
+        .onChange(of: self.errorMessage) { _, error in
+            if let error { AccessibilityNotification.Announcement(error).post() }
+        }
     }
 
     private var installContent: some View {
