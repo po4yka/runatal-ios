@@ -46,6 +46,17 @@ xcodebuild -scheme RunicQuotes \
   build
 ```
 
+## Test coverage
+
+Use the Xcode schemes for app coverage. The Swift package excludes the app entry point and the widget extension.
+
+- `RunicQuotesCoreCI` tests the app. `RunicQuotesWidgetCI` compiles the widget sources in a hosted test bundle. Both widget targets use the shared source list in `project.yml`. Only the extension defines the widget entry point.
+- `RunicQuotesUICI` measures the app during UI tests. CI also runs the accessibility checks at the largest text size.
+- Xcode replaces the coverage profile for each simulator. Save the first profile before the next run. `scripts/ci/export_coverage.sh` merges the two profiles for each job and exports LCOV.
+- The Codecov job uploads the app and widget report and the UI report when UI validation succeeds. Check the same commit and file list when you compare reports. LLVM and Codecov can count different lines.
+
+The widget tests cover the provider, configuration, layout and privacy rules. Check the system widget gallery, refresh schedule and Lock Screen on a device.
+
 ## What the Generators Handle
 
 ### `project.yml` / XcodeGen

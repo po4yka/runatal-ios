@@ -234,40 +234,8 @@ jobs:
             -derivedDataPath "$DERIVED_DATA_PATH" \
             -resultBundlePath "$RESULTS_DIR/${CORE_SCHEME}.xcresult" \
             2>&1 | tee "$LOGS_DIR/core-tests.log"
-
-      - name: Generate Xcode coverage reports
-        run: |
-          APP_BINARY="$DERIVED_DATA_PATH/Build/Products/Debug-iphonesimulator/RunicQuotes.app/RunicQuotes.debug.dylib"
-          COVERAGE_IGNORE_REGEX='.*/SourcePackages/.*'
-          PROFDATA_FILES=()
-          while IFS= read -r profile; do
-            PROFDATA_FILES+=("$profile")
-          done < <(find "$DERIVED_DATA_PATH" -name 'Coverage.profdata' -type f | sort)
-          if [ ! -f "$APP_BINARY" ]; then
-            echo "Expected app binary missing at $APP_BINARY" >&2
-            exit 1
-          fi
-          if [ "${#PROFDATA_FILES[@]}" -eq 0 ]; then
-            echo "No Coverage.profdata files found under $DERIVED_DATA_PATH" >&2
-            exit 1
-          fi
-          xcrun llvm-profdata merge -sparse "${PROFDATA_FILES[@]}" -o "$REPORTS_DIR/xcode-coverage.profdata"
-          xcrun llvm-cov report "$APP_BINARY" \
-            -ignore-filename-regex="$COVERAGE_IGNORE_REGEX" \
-            -instr-profile="$REPORTS_DIR/xcode-coverage.profdata" \
-            > "$REPORTS_DIR/xcode-coverage-details.txt"
-          xcrun llvm-cov export -summary-only "$APP_BINARY" \
-            -ignore-filename-regex="$COVERAGE_IGNORE_REGEX" \
-            -instr-profile="$REPORTS_DIR/xcode-coverage.profdata" \
-            > "$REPORTS_DIR/xcode-coverage-summary.json"
-          xcrun llvm-cov export -format=lcov "$APP_BINARY" \
-            -ignore-filename-regex="$COVERAGE_IGNORE_REGEX" \
-            -instr-profile="$REPORTS_DIR/xcode-coverage.profdata" \
-            > coverage.lcov
-          python3 scripts/ci/coverage_summary.py \
-            "$REPORTS_DIR/xcode-coverage-summary.json" \
-            "Xcode coverage summary" \
-            > "$REPORTS_DIR/xcode-coverage-summary.md"
+          # Xcode replaces the simulator profile on the next test run.
+          cp "$DERIVED_DATA_PATH/Build/ProfileData/$CI_SIMULATOR_UDID/Coverage.profdata" "$RUNNER_TEMP/core.profdata"
 
       - name: Run widget tests
         shell: bash
@@ -281,9 +249,13 @@ jobs:
             -maximum-concurrent-test-simulator-destinations 1 \
             -jobs 4 \
             -configuration Debug \
+            -enableCodeCoverage YES \
             -derivedDataPath "$DERIVED_DATA_PATH" \
             -resultBundlePath "$RESULTS_DIR/${WIDGET_SCHEME}.xcresult" \
             2>&1 | tee "$LOGS_DIR/widget-tests.log"
+
+      - name: Generate Xcode coverage reports
+        run: bash scripts/ci/export_coverage.sh xcode
 
       - name: Run Xcode analyze
         shell: bash
@@ -340,7 +312,8 @@ jobs:
 
   codecov:
     name: Codecov
-    needs: xcode-validation
+    needs: [xcode-validation, ui-validation]
+    if: ${{ !cancelled() && needs.xcode-validation.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -358,19 +331,46 @@ jobs:
           name: xcode-validation-artifacts
           path: ${{ runner.temp }}/xcode-artifacts
 
-      - name: Prepare and verify LCOV report
+      - name: Download UI coverage
+        if: needs.ui-validation.result == 'success'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ui-coverage
+          path: ${{ runner.temp }}/ui-artifacts
+
+      - name: Prepare and verify LCOV reports
+        id: reports
+        env:
+          UI_RESULT: ${{ needs.ui-validation.result }}
         shell: bash
         run: |
           # Map absolute paths from the macOS build to the Linux checkout.
-          sed -E 's|^SF:.*/RunicQuotes/|SF:RunicQuotes/|' "$RUNNER_TEMP/xcode-artifacts/coverage.lcov" > coverage.lcov
-          grep -q '^SF:RunicQuotes/' coverage.lcov
-          grep -Eq '^DA:[0-9]+,[0-9]+' coverage.lcov
+          normalize() {
+            sed -E 's|^SF:.*/(RunicQuotes(Widget)?/)|SF:\1|' "$1" > "$2"
+          }
+          require_hits() {
+            awk -v prefix="SF:$2/" '
+              /^SF:/ { selected = index($0, prefix) == 1 }
+              selected && /^DA:[0-9]+,[1-9][0-9]*/ { hit = 1 }
+              END { exit !hit }
+            ' "$1" || { echo "Missing coverage for $2 in $1" >&2; return 1; }
+          }
+          normalize "$RUNNER_TEMP/xcode-artifacts/coverage.lcov" coverage.lcov
+          require_hits coverage.lcov RunicQuotes
+          require_hits coverage.lcov RunicQuotesWidget
+          files=./coverage.lcov
+          if [[ "$UI_RESULT" == success ]]; then
+            normalize "$RUNNER_TEMP/ui-artifacts/ui-coverage.lcov" ui-coverage.lcov
+            require_hits ui-coverage.lcov RunicQuotes/Views
+            files+=,./ui-coverage.lcov
+          fi
+          echo "files=$files" >> "$GITHUB_OUTPUT"
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           use_oidc: true
-          files: ./coverage.lcov
+          files: ${{ steps.reports.outputs.files }}
           disable_search: true
           fail_ci_if_error: true
 
@@ -407,9 +407,12 @@ jobs:
             -maximum-concurrent-test-simulator-destinations 1 \
             -jobs 4 \
             -configuration Debug \
+            -enableCodeCoverage YES \
             -derivedDataPath "$DERIVED_DATA_PATH" \
             -resultBundlePath "$RESULTS_DIR/${UI_SCHEME}.xcresult" \
             2>&1 | tee "$LOGS_DIR/ui-validation.log"
+          # Xcode replaces the simulator profile on the next test run.
+          cp "$DERIVED_DATA_PATH/Build/ProfileData/$CI_SIMULATOR_UDID/Coverage.profdata" "$RUNNER_TEMP/ui.profdata"
 
       - name: Validate Studio keyboard controls and onboarding at AX5
         shell: bash
@@ -426,6 +429,7 @@ jobs:
             -maximum-concurrent-test-simulator-destinations 1 \
             -jobs 4 \
             -configuration Debug \
+            -enableCodeCoverage YES \
             -derivedDataPath "$DERIVED_DATA_PATH" \
             -only-testing:RunicQuotesUITests/RunicQuotesUISmokeTests/testOnboardingCanSelectScriptAndSkipReminder \
             -only-testing:RunicQuotesUITests/RunicQuotesUITests/testTranslationScreenCanOpenSourcesSheet \
@@ -446,6 +450,16 @@ jobs:
           assert summary["failedTests"] == 0, summary
           assert summary["skippedTests"] == 0, summary
           PY
+
+      - name: Generate UI coverage
+        run: bash scripts/ci/export_coverage.sh ui
+
+      - name: Upload UI coverage
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui-coverage
+          path: ui-coverage.lcov
+          if-no-files-found: error
 
       - name: Publish UI validation summaries
         run: |
