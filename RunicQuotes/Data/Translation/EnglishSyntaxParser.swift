@@ -253,9 +253,6 @@ struct EnglishSyntaxParser {
         if token.hasSuffix("'s") {
             return String(token.dropLast(2))
         }
-        if token.hasSuffix("s'") {
-            return String(token.dropLast())
-        }
         return nil
     }
 

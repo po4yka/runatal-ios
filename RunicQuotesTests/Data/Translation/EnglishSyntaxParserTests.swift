@@ -38,6 +38,14 @@ struct EnglishSyntaxParserTests {
     }
 
     @Test
+    func trailingApostrophesRemainSeparateFromWordsEndingInS() {
+        let parsed = EnglishSyntaxParser().parse("‘wolves’ and kings’ swords")
+        #expect(parsed.tokens.map(\.normalized) == ["'", "wolves", "'", "and", "kings", "'", "swords"])
+        #expect(parsed.warnings.contains { $0.contains("quotation marks") })
+        #expect(!parsed.warnings.contains { $0.contains("Possessive") })
+    }
+
+    @Test
     func digitsAndSymbolsCannotMergeWithWordsOrSplitGraphemes() {
         let parsed = EnglishSyntaxParser().parse(" \tWolf42B\n  👩🏽‍💻  +12! ")
         #expect(parsed.normalizedText == "Wolf42B 👩🏽‍💻 +12!")
