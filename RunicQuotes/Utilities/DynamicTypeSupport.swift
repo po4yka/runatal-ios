@@ -104,7 +104,12 @@ struct ReduceMotionModifier<V: Equatable>: ViewModifier {
     @Environment(\.accessibilityReduceMotion) var reduceMotion
 
     func body(content: Content) -> some View {
-        if self.reduceMotion {
+        self.apply(to: content, reduceMotion: self.reduceMotion)
+    }
+
+    @ViewBuilder
+    func apply(to content: some View, reduceMotion: Bool) -> some View {
+        if reduceMotion {
             content
         } else {
             content.animation(self.animation, value: self.value)
@@ -115,7 +120,7 @@ struct ReduceMotionModifier<V: Equatable>: ViewModifier {
 // MARK: - Accessibility Environment Helper
 
 /// Helper to retrieve accessibility settings
-struct AccessibilitySettings {
+struct AccessibilitySettings: DynamicProperty {
     @Environment(\.dynamicTypeSize) var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.accessibilityReduceTransparency) var reduceTransparency

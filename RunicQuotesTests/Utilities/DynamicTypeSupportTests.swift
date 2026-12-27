@@ -5,6 +5,7 @@
 //  Created by Claude on 09.10.26.
 //
 
+import Combine
 @testable import RunicQuotes
 import SwiftUI
 import Testing
@@ -35,6 +36,68 @@ struct DynamicTypeSupportTests {
     }
 
     #if os(iOS)
+        @MainActor
+        private final class AnimationTrace: ObservableObject {
+            @Published var expanded = false
+            var animation: Animation?
+            var didUpdate = false
+        }
+
+        private struct AnimationProbe: View {
+            @ObservedObject var trace: AnimationTrace
+            let reduceMotion: Bool
+
+            var body: some View {
+                let expanded = self.trace.expanded
+                let content = Color.blue
+                    .frame(width: expanded ? 140 : 40, height: 44)
+                    .transaction { transaction in
+                        if expanded {
+                            self.trace.animation = transaction.animation
+                            self.trace.didUpdate = true
+                        }
+                    }
+                return ReduceMotionModifier(animation: .linear(duration: 1), value: expanded)
+                    .apply(to: content, reduceMotion: self.reduceMotion)
+            }
+        }
+
+        @Test(arguments: [true, false])
+        func reducedMotionOmitsTheReadingAnimation(reduceMotion: Bool) async throws {
+            let trace = AnimationTrace()
+            let host = await CoverageHost(AnimationProbe(trace: trace, reduceMotion: reduceMotion))
+            defer { host.close() }
+            _ = try #require(host.image())
+            trace.expanded = true
+            try #require(await TestSupport.eventually { trace.didUpdate })
+            #expect(trace.animation == (reduceMotion ? nil : .linear(duration: 1)))
+        }
+
+        private struct ReadingEnvironmentProbe: View {
+            private var settings = RunicQuotes.AccessibilitySettings()
+            @Environment(\.accessibilityReduceMotion) private var reduceMotion
+            @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+            var body: some View {
+                Color.midGray1
+                    .frame(
+                        width: self.settings.isAccessibilitySize ? 120 : 60,
+                        height: self.settings.shouldReduceAnimations == self.reduceMotion &&
+                            self.settings.shouldReduceTransparency == self.reduceTransparency ? 44 : 22,
+                    )
+                    .reduceMotionSensitiveAnimation(.default, value: self.settings.isAccessibilitySize)
+            }
+        }
+
+        @Test
+        func accessibilitySettingsFollowTheMountedReadingEnvironment() throws {
+            for size in [DynamicTypeSize.large, .xxxLarge, .accessibility1, .accessibility5] {
+                let probe = ReadingEnvironmentProbe().dynamicTypeSize(size)
+                let image = try #require(ImageRenderer(content: probe).uiImage)
+                #expect(image.size == CGSize(width: size.isAccessibilitySize ? 120 : 60, height: 44))
+            }
+        }
+
         @Test
         func accessibilityTextWrapsAtCompactWidthWithoutTruncatingThePassage() throws {
             func height(_ size: DynamicTypeSize, lines: Int) throws -> CGFloat {
